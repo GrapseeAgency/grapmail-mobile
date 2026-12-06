@@ -129,22 +129,22 @@ private fun mailDocument(
     // cid: parts from the message's own attachments), so it shows without the
     // remote-image opt-in and tells no sender anything.
     val imageSources = if (allowImages) "data: https:" else "data:"
-    // Use the usual HTML defaults beneath a sender's explicit palette, where
-    // dark ink may expect a light base. Formatting alone uses the app surface.
-    val lightDesign = mailHasAuthoredColours(html)
-    val canvas = if (lightDesign) "#FFFFFF" else "transparent"
-    val foreground = if (lightDesign) "#1F2937" else text
-    val linkColor = if (lightDesign) "#174EA6" else link
-    val mutedColor = if (lightDesign) "#4B5563" else muted
-    val chipColor = if (lightDesign) "#F3F4F6" else chip
+    // Adapt to the app's theme (like Gmail): keep the canvas transparent so
+    // dark mode never forces a stark white box, and honor prefers-color-scheme.
+    val canvas = "transparent"
+    val foreground = text
+    val linkColor = link
+    val mutedColor = muted
+    val chipColor = chip
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
+        "<meta name=\"color-scheme\" content=\"light dark\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src $imageSources; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:$canvas;}" +
         "html{overflow-x:hidden;}" +
-        "body{font-family:Roboto,'Segoe UI',sans-serif;font-size:16px;line-height:1.5;letter-spacing:0.1px;color:" + foreground + ";" +
+        "body{font-family:Roboto,'Segoe UI',sans-serif;font-size:14px;line-height:1.45;letter-spacing:0.1px;color:" + foreground + ";" +
         "-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:break-word;}" +
         // The app's own sideways scroller around the sender's markup (see
         // TEXT SIZE AND WIDTH above). An id, with !important, so no sender

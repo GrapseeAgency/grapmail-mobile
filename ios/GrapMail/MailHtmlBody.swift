@@ -269,14 +269,12 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
     // cid: parts from the message's own attachments), so it shows without the
     // remote-image opt-in and tells no sender anything.
     let imageSources = allowImages ? "data: https:" : "data:"
-    let lightDesign = mailHasAuthoredColours(html)
-    let chrome = lightDesign ? UITraitCollection(userInterfaceStyle: .light) : traits
-    let canvas = lightDesign ? "#FFFFFF" : "transparent"
-    let paletteText = UIColor(GM.textPrimary).resolvedColor(with: traits).hexString
-    let text = lightDesign ? "#1F2937" : paletteText
+    let chrome = traits
+    let canvas = "transparent"
+    let text = UIColor(GM.textPrimary).resolvedColor(with: traits).hexString
     let muted = UIColor(GM.textSecondary).resolvedColor(with: chrome).hexString
     let border = UIColor(GM.border).resolvedColor(with: chrome).hexString
-    let link = lightDesign ? "#174EA6" : UIColor(GM.primarySolid).resolvedColor(with: traits).hexString
+    let link = UIColor(GM.primarySolid).resolvedColor(with: traits).hexString
     let chip = UIColor(GM.bgTinted).resolvedColor(with: chrome).hexString
     let pill = UIColor(GM.softFill).resolvedColor(with: chrome).hexString
     // Plain String constants keep the concatenation below cheap to type-check.
@@ -307,11 +305,12 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         ".gm-quote{margin-top:8px;}"
     return "<!DOCTYPE html><html\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
+        "<meta name=\"color-scheme\" content=\"light dark\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src \(imageSources); style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:\(canvas);}" +
-        "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:16px;line-height:1.55;color:" + text + ";" +
+        "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:14px;line-height:1.45;color:" + text + ";" +
         "word-wrap:break-word;overflow-wrap:break-word;}" +
         "a{color:" + link + ";}" +
         "img{max-width:100%!important;height:auto;}" +
