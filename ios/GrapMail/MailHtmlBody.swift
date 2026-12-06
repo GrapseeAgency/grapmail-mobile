@@ -307,7 +307,7 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
     let isRichLayout = html.range(of: "<table", options: .caseInsensitive) != nil ||
         html.range(of: "width=", options: .caseInsensitive) != nil ||
         html.range(of: "max-width", options: .caseInsensitive) != nil
-    let richZoomCss = isRichLayout ? "#gm-own-x{zoom:0.82;}" : ""
+    let richZoomCss = isRichLayout ? "body{zoom:0.82;}" : ""
     return "<!DOCTYPE html><html\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +
