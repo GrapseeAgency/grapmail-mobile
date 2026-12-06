@@ -566,7 +566,7 @@ fun MessageRow(
                     messageText()
                 }
             } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     identity()
                     Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f)) { messageText() }

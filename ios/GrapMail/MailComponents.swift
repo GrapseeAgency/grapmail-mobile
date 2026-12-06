@@ -347,7 +347,7 @@ struct MessageRow: View, Equatable {
     }
 
     private var inlineRow: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
             selectBox
             avatar
             textColumn(stacked: false)
