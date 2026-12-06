@@ -311,6 +311,19 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private var pinMailWidget = false
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!pinMailWidget) return
+        pinMailWidget = false
+        val manager = android.appwidget.AppWidgetManager.getInstance(this)
+        val provider = android.content.ComponentName(this, com.grapsee.grapmail.widget.UnreadWidgetReceiver::class.java)
+        if (!manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(provider, null, null)) {
+            android.widget.Toast.makeText(this, R.string.shortcut_widget_picker, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // Coming back to the front re-reads the server's configuration (at most
@@ -336,6 +349,10 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun takeComposeRequest(intent: android.content.Intent?) {
+        if (intent?.action == "com.grapsee.grapmail.ADD_WIDGET") {
+            pinMailWidget = true
+            intent.action = null
+        }
         if (intent?.action == COMPOSE_ACTION) composeRequest.value = true
         if (intent?.action == SCHEDULED_ACTION) openScheduledRequest.value = true
         if (intent?.action == SUBSCRIPTIONS_ACTION) openSubscriptionsRequest.value = true
