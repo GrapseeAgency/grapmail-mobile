@@ -313,7 +313,7 @@
     <string name="acct_welcome_back">আবার স্বাগতম 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">আপনার GrapMail অ্যাকাউন্টে সাইন ইন করে গুরুত্বপূর্ণ কাজে ফিরুন।</string>
     <string name="acct_email_address_or_phone_number">ইমেল ঠিকানা বা ফোন নম্বর</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com বা +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">আপনার পাসওয়ার্ড লিখুন</string>
     <string name="acct_forgot_password_2">পাসওয়ার্ড ভুলে গেছেন?</string>
     <string name="acct_use_a_passkey">পাসকি ব্যবহার করুন</string>

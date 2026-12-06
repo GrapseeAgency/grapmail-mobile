@@ -59,7 +59,7 @@ struct SignInView: View {
                         AppTextField(
                             title: String(localized: "Email address or phone number", comment: "Text field label (sign in screen)"),
                             value: $identifier,
-                            hint: String(localized: "you@grapsee.com or +8801XXXXXXXX", comment: "Sign-in field placeholder; keep the example email address and phone number unchanged"),
+                            hint: String(localized: "you@grapsee.com", comment: "Sign-in field placeholder; keep the example email address and phone number unchanged"),
                             keyboardType: .emailAddress,
                             leadingIcon: "envelope",
                             contentType: .username

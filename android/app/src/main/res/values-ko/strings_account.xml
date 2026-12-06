@@ -326,7 +326,7 @@
     <string name="acct_welcome_back">다시 오신 것을 환영합니다 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">GrapMail 계정에 로그인하고 중요한 일로 돌아가세요.</string>
     <string name="acct_email_address_or_phone_number">이메일 주소 또는 전화번호</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com 또는 +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">비밀번호 입력</string>
     <string name="acct_forgot_password_2">비밀번호를 잊으셨나요?</string>
     <string name="acct_use_a_passkey">패스키 사용</string>

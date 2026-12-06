@@ -311,7 +311,7 @@
     <string name="acct_welcome_back">Bentornato 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">Accedi al tuo account GrapMail e torna a ciò che conta.</string>
     <string name="acct_email_address_or_phone_number">Indirizzo email o numero di telefono</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">tu@grapsee.com o +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">Inserisci la password</string>
     <string name="acct_forgot_password_2">Password dimenticata?</string>
     <string name="acct_use_a_passkey">Usa una passkey</string>

@@ -17,7 +17,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "लंबित कोड मान्य रहता है। दोबारा भेजने के अनुरोध से नए कोड की डिलीवरी की पुष्टि नहीं होती।";
 "Backup codes are 10 characters long and can only be used once." = "बैकअप कोड 10 अक्षरों के होते हैं और केवल एक बार इस्तेमाल किए जा सकते हैं।";
 "Email address or phone number" = "ईमेल पता या फ़ोन नंबर";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com या +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "पासवर्ड";
 "Enter your password" = "अपना पासवर्ड दर्ज करें";
 "Sign In" = "साइन इन करें";

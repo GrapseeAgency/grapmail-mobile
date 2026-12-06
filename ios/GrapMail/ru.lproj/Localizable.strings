@@ -20,7 +20,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "Отправленный код остаётся действительным. Повторный запрос не гарантирует новую доставку.";
 "Backup codes are 10 characters long and can only be used once." = "Резервные коды состоят из 10 символов и одноразовые.";
 "Email address or phone number" = "Адрес эл. почты или номер телефона";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com или +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "Пароль";
 "Enter your password" = "Введите пароль";
 "Sign In" = "Войти";

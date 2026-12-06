@@ -311,7 +311,7 @@
     <string name="acct_welcome_back">Selamat datang kembali 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">Login ke akun GrapMail Anda dan kembali ke hal yang penting.</string>
     <string name="acct_email_address_or_phone_number">Alamat email atau nomor telepon</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com atau +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">Masukkan sandi Anda</string>
     <string name="acct_forgot_password_2">Lupa sandi?</string>
     <string name="acct_use_a_passkey">Gunakan kunci sandi</string>

@@ -311,7 +311,7 @@
     <string name="acct_welcome_back">歡迎回來 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">登入您的 GrapMail 帳戶，回到重要的事情上。</string>
     <string name="acct_email_address_or_phone_number">電子郵件地址或電話號碼</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com 或 +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">輸入您的密碼</string>
     <string name="acct_forgot_password_2">忘記密碼？</string>
     <string name="acct_use_a_passkey">使用密碼金鑰</string>

@@ -20,7 +20,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "يظل الرمز المعلّق صالحًا. طلب إعادة الإرسال لا يؤكد وصول رمز جديد.";
 "Backup codes are 10 characters long and can only be used once." = "تتكون الرموز الاحتياطية من 10 أحرف ولا يمكن استخدام كل منها إلا مرة واحدة.";
 "Email address or phone number" = "البريد الإلكتروني أو رقم الهاتف";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com أو +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "كلمة المرور";
 "Enter your password" = "أدخل كلمة المرور";
 "Sign In" = "تسجيل الدخول";

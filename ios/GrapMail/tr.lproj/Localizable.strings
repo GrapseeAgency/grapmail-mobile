@@ -20,7 +20,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "Bekleyen kod geçerli kalır. Yeniden gönderme isteği yeni bir teslimatı onaylamaz.";
 "Backup codes are 10 characters long and can only be used once." = "Yedek kodlar 10 karakter uzunluğundadır ve yalnızca bir kez kullanılabilir.";
 "Email address or phone number" = "E-posta adresi veya telefon numarası";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com veya +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "Parola";
 "Enter your password" = "Parolanızı girin";
 "Sign In" = "Oturum Aç";

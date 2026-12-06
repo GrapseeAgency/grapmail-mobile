@@ -16,7 +16,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "کدی که در انتظار است همچنان معتبر می‌ماند. درخواست ارسال دوباره به معنای تأیید ارسال کد جدید نیست.";
 "Backup codes are 10 characters long and can only be used once." = "کدهای پشتیبان ۱۰ نویسه دارند و فقط یک بار قابل استفاده‌اند.";
 "Email address or phone number" = "نشانی ایمیل یا شماره تلفن";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com یا +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "رمز عبور";
 "Enter your password" = "رمز عبور خود را وارد کنید";
 "Sign In" = "ورود";

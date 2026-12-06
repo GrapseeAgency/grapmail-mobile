@@ -11,7 +11,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "待使用的验证码仍然有效。重新发送请求并不代表新验证码已送达。";
 "Backup codes are 10 characters long and can only be used once." = "备用验证码为 10 个字符，每个只能使用一次。";
 "Email address or phone number" = "电子邮件地址或电话号码";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com 或 +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "密码";
 "Enter your password" = "输入您的密码";
 "Sign In" = "登录";

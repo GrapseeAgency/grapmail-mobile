@@ -92,7 +92,7 @@
     <string name="acct_welcome_back">Que bom ver você de novo 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">Entre na sua conta GrapMail e volte ao que importa.</string>
     <string name="acct_email_address_or_phone_number">E-mail ou número de telefone</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">voce@grapsee.com ou +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">Digite sua senha</string>
     <string name="acct_forgot_password_2">Esqueceu a senha?</string>
     <string name="acct_use_a_passkey">Usar uma chave de acesso</string>

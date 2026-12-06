@@ -18,7 +18,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "অপেক্ষমাণ কোডটি বৈধ থাকবে। আবার পাঠানোর অনুরোধ মানেই নতুন কোড পৌঁছানো নিশ্চিত নয়।";
 "Backup codes are 10 characters long and can only be used once." = "ব্যাকআপ কোড ১০ অক্ষরের এবং প্রতিটি কেবল একবার ব্যবহার করা যায়।";
 "Email address or phone number" = "ইমেইল ঠিকানা বা ফোন নম্বর";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com অথবা +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "পাসওয়ার্ড";
 "Enter your password" = "আপনার পাসওয়ার্ড লিখুন";
 "Sign In" = "সাইন ইন";

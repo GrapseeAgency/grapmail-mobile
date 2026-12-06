@@ -13,7 +13,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "이미 받은 코드는 계속 유효합니다. 재전송을 요청해도 새 코드 전송이 확정되지는 않습니다.";
 "Backup codes are 10 characters long and can only be used once." = "백업 코드는 10자이며 한 번만 사용할 수 있습니다.";
 "Email address or phone number" = "이메일 주소 또는 전화번호";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com 또는 +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "비밀번호";
 "Enter your password" = "비밀번호 입력";
 "Sign In" = "로그인";

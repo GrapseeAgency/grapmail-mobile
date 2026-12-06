@@ -20,7 +20,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "Um código pendente continua válido. Pedir o reenvio não garante uma nova entrega.";
 "Backup codes are 10 characters long and can only be used once." = "Os códigos de backup têm 10 caracteres e só podem ser usados uma vez.";
 "Email address or phone number" = "Endereço de e-mail ou número de telefone";
-"you@grapsee.com or +8801XXXXXXXX" = "voce@grapsee.com ou +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "Senha";
 "Enter your password" = "Digite sua senha";
 "Sign In" = "Entrar";

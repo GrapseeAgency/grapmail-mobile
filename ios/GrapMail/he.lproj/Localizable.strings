@@ -14,7 +14,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "קוד שממתין נשאר בתוקף. בקשה לשליחה חוזרת אינה מאשרת מסירה חדשה.";
 "Backup codes are 10 characters long and can only be used once." = "קודי גיבוי כוללים 10 תווים ואפשר להשתמש בכל אחד פעם אחת בלבד.";
 "Email address or phone number" = "כתובת אימייל או מספר טלפון";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com או ‎+8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "סיסמה";
 "Enter your password" = "יש להזין את הסיסמה";
 "Sign In" = "כניסה";

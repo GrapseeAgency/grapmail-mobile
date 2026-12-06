@@ -15,7 +15,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "Kode yang masih menunggu tetap berlaku. Permintaan kirim ulang tidak menjamin kode baru terkirim.";
 "Backup codes are 10 characters long and can only be used once." = "Kode cadangan terdiri dari 10 karakter dan hanya dapat digunakan sekali.";
 "Email address or phone number" = "Alamat email atau nomor telepon";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com atau +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "Sandi";
 "Enter your password" = "Masukkan sandi Anda";
 "Sign In" = "Login";

@@ -326,7 +326,7 @@
     <string name="acct_welcome_back">おかえりなさい 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">GrapMail アカウントにログインして、大切なことに戻りましょう。</string>
     <string name="acct_email_address_or_phone_number">メールアドレスまたは電話番号</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com または +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">パスワードを入力</string>
     <string name="acct_forgot_password_2">パスワードをお忘れの場合</string>
     <string name="acct_use_a_passkey">パスキーを使用</string>

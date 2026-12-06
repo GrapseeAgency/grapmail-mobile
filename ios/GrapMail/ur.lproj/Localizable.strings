@@ -20,7 +20,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "زیرِ التوا کوڈ درست رہتا ہے۔ دوبارہ بھیجنے کی درخواست نئی ترسیل کی تصدیق نہیں کرتی۔";
 "Backup codes are 10 characters long and can only be used once." = "بیک اپ کوڈ 10 حروف کے ہوتے ہیں اور صرف ایک بار استعمال ہو سکتے ہیں۔";
 "Email address or phone number" = "ای میل ایڈریس یا فون نمبر";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com یا +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "پاس ورڈ";
 "Enter your password" = "اپنا پاس ورڈ درج کریں";
 "Sign In" = "سائن ان";

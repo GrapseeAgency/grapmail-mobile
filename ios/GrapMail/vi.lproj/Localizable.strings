@@ -15,7 +15,7 @@
 "A pending code stays valid. A resend request does not confirm a new delivery." = "Mã đang chờ vẫn còn hiệu lực. Yêu cầu gửi lại không đảm bảo mã mới sẽ được gửi.";
 "Backup codes are 10 characters long and can only be used once." = "Mã dự phòng dài 10 ký tự và chỉ dùng được một lần.";
 "Email address or phone number" = "Địa chỉ email hoặc số điện thoại";
-"you@grapsee.com or +8801XXXXXXXX" = "you@grapsee.com hoặc +8801XXXXXXXX";
+"you@grapsee.com" = "you@grapsee.com";
 "Password" = "Mật khẩu";
 "Enter your password" = "Nhập mật khẩu";
 "Sign In" = "Đăng nhập";

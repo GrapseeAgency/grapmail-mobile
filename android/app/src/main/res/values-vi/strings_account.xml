@@ -311,7 +311,7 @@
     <string name="acct_welcome_back">Chào mừng trở lại 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">Đăng nhập vào tài khoản GrapMail và quay lại với điều quan trọng.</string>
     <string name="acct_email_address_or_phone_number">Địa chỉ email hoặc số điện thoại</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com hoặc +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">Nhập mật khẩu</string>
     <string name="acct_forgot_password_2">Quên mật khẩu?</string>
     <string name="acct_use_a_passkey">Dùng khóa truy cập</string>

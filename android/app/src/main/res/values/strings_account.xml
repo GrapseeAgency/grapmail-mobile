@@ -354,7 +354,7 @@
     <string name="acct_welcome_back">Welcome back 👋</string>
     <string name="acct_sign_in_to_your_grapmail_account_and">Sign in to your GrapMail account and get back to what matters.</string>
     <string name="acct_email_address_or_phone_number">Email address or phone number</string>
-    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com or +8801XXXXXXXX</string>
+    <string name="acct_you_grapsee_com_or_8801xxxxxxxx">you@grapsee.com</string>
     <string name="acct_enter_your_password">Enter your password</string>
     <string name="acct_forgot_password_2">Forgot password?</string>
     <string name="acct_use_a_passkey">Use a passkey</string>
