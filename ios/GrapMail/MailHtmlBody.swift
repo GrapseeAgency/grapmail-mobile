@@ -317,8 +317,8 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "img,video,svg{max-width:100%!important;height:auto;}" +
         "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
         "@media (prefers-color-scheme: dark){" +
-        "body [style*=\"color:#000\"],body [style*=\"color: #000\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
-        "body [style*=\"background-color:#fff\"],body [style*=\"background-color: #fff\"],body [style*=\"background:#fff\"],body [style*=\"background: #fff\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +
+        "body [style*=\"color:#0\"],body [style*=\"color: #0\"],body [style*=\"color:#1\"],body [style*=\"color: #1\"],body [style*=\"color:#2\"],body [style*=\"color: #2\"],body [style*=\"color:#3\"],body [style*=\"color: #3\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
+        "body [style*=\"background-color:#f\"],body [style*=\"background-color: #f\"],body [style*=\"background-color:#F\"],body [style*=\"background-color: #F\"],body [style*=\"background:#f\"],body [style*=\"background: #f\"],body [style*=\"background:#F\"],body [style*=\"background: #F\"],body [style*=\"background-color:white\"],body [style*=\"background-color: white\"],body [style*=\"background:white\"],body [style*=\"background: white\"],body [style*=\"rgb(255\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +
         "img[src$=\".png\" i],img[src$=\".svg\" i],img[src^=\"data:image/png\"],img[src^=\"data:image/svg\"]{filter:drop-shadow(0 0 1px rgba(255,255,255,0.35));}" +
         "}" +
         codeCSS +

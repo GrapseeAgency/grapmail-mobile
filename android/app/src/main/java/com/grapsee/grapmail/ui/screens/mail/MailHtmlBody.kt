@@ -136,8 +136,12 @@ private fun mailDocument(
     val linkColor = link
     val mutedColor = muted
     val chipColor = chip
+    val isRichLayout = html.contains("<table", ignoreCase = true) ||
+        html.contains("width=", ignoreCase = true) ||
+        html.contains("max-width", ignoreCase = true)
+    val viewportMeta = if (isRichLayout) "" else "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>"
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>" +
-        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
+        viewportMeta +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src $imageSources; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
@@ -157,8 +161,8 @@ private fun mailDocument(
         "pre,code{font-family:monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;}" +
         "blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid " + border + ";color:" + mutedColor + ";}" +
         "@media (prefers-color-scheme: dark){" +
-        "body [style*=\"color:#000\"],body [style*=\"color: #000\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
-        "body [style*=\"background-color:#fff\"],body [style*=\"background-color: #fff\"],body [style*=\"background:#fff\"],body [style*=\"background: #fff\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +
+        "body [style*=\"color:#0\"],body [style*=\"color: #0\"],body [style*=\"color:#1\"],body [style*=\"color: #1\"],body [style*=\"color:#2\"],body [style*=\"color: #2\"],body [style*=\"color:#3\"],body [style*=\"color: #3\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
+        "body [style*=\"background-color:#f\"],body [style*=\"background-color: #f\"],body [style*=\"background-color:#F\"],body [style*=\"background-color: #F\"],body [style*=\"background:#f\"],body [style*=\"background: #f\"],body [style*=\"background:#F\"],body [style*=\"background: #F\"],body [style*=\"background-color:white\"],body [style*=\"background-color: white\"],body [style*=\"background:white\"],body [style*=\"background: white\"],body [style*=\"rgb(255\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +
         "img[src$=\".png\" i],img[src$=\".svg\" i],img[src^=\"data:image/png\"],img[src^=\"data:image/svg\"]{filter:drop-shadow(0 0 1px rgba(255,255,255,0.35));}" +
         "}" +
         // A blocked remote image has no `src` at all — Chromium draws its alt
@@ -252,6 +256,9 @@ internal fun HtmlMailBody(
                 settings.displayZoomControls = false
                 settings.useWideViewPort = true
                 settings.loadWithOverviewMode = true
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    settings.isAlgorithmicDarkeningAllowed = true
+                }
                 settings.textZoom = textZoom
                 settings.javaScriptCanOpenWindowsAutomatically = false
                 settings.domStorageEnabled = false

@@ -933,14 +933,14 @@ private fun ThreadMessageCard(
                 val text = message.bodyText?.takeIf { it.isNotBlank() }
                     ?: formatted?.bodyText?.takeIf { it.isNotBlank() }
                 when {
+                    needsFormattedBody && formatted == null ->
+                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("mail-body-loading"))
                     text != null -> PlainMailBody(text, forwarded = QuotedText.isForwardSubject(message.subject),
                         reducedMotion = com.grapsee.grapmail.ui.components.rememberMotionReduced())
                     formatted?.error != null -> {
                         Text(stringResource(R.string.mail_thread_display_failed), fontSize = 13.sp, color = palette.textSecondary)
                         TextButton(onClick = { renderAttempt++ }, enabled = !renderLoading) { Text(stringResource(R.string.mail_common_retry)) }
                     }
-                    needsFormattedBody && formatted == null ->
-                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("mail-body-loading"))
                     else -> Text(stringResource(R.string.mail_share_no_text_body),
                         fontSize = 14.sp, color = palette.textSecondary)
                 }
