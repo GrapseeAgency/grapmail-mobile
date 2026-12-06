@@ -68,10 +68,13 @@ class RootCheckTest {
         assertFalse(RootCheck.shouldWarn(null, dismissed = false))
     }
 
-    @Test fun screenshotsAreBlockedByDefaultWhileSignedIn() {
+    @Test fun screenshotsAreBlockedOnlyOnSensitiveScreensByDefault() {
         assertFalse(ScreenPrivacy.DEFAULT_ALLOW_SCREENSHOTS)
-        assertTrue(ScreenPrivacy.shouldSecure(signedIn = true, allowScreenshots = ScreenPrivacy.DEFAULT_ALLOW_SCREENSHOTS))
-        assertFalse(ScreenPrivacy.shouldSecure(signedIn = true, allowScreenshots = true))
-        assertFalse(ScreenPrivacy.shouldSecure(signedIn = false, allowScreenshots = false))
+        assertTrue(ScreenPrivacy.shouldSecure(sensitiveScreen = true, allowScreenshots = ScreenPrivacy.DEFAULT_ALLOW_SCREENSHOTS))
+        assertFalse(ScreenPrivacy.shouldSecure(sensitiveScreen = true, allowScreenshots = true))
+        assertFalse(ScreenPrivacy.shouldSecure(sensitiveScreen = false, allowScreenshots = false))
+        assertTrue(ScreenPrivacy.isSensitiveRoute("sec_recovery_codes"))
+        assertTrue(ScreenPrivacy.isSensitiveRoute("two_factor"))
+        assertFalse(ScreenPrivacy.isSensitiveRoute("mail_inbox"))
     }
 }

@@ -200,15 +200,14 @@ class MainActivity : FragmentActivity() {
         com.grapsee.grapmail.logic.RemoteConfig.loadCached(this)
         lifecycleScope.launch { com.grapsee.grapmail.logic.RemoteConfig.refresh(this@MainActivity, force = true) }
         // App-switcher / screenshot privacy (security/ScreenPrivacy.kt):
-        // FLAG_SECURE while a session exists, unless "Allow screenshots" is on.
-        // Secured before the first frame when a session is already stored.
+        // FLAG_SECURE only on sensitive security/credential screens, unless "Allow screenshots" is on.
         lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(
-                SessionStore.sessionIds(this@MainActivity),
+                com.grapsee.grapmail.security.ScreenPrivacy.sensitiveScreenFlow(),
                 com.grapsee.grapmail.security.ScreenPrivacy.allowScreenshotsFlow(this@MainActivity),
-            ) { id, allow -> (id != null) to allow }
-                .collect { (signedIn, allow) ->
-                    com.grapsee.grapmail.security.ScreenPrivacy.apply(this@MainActivity, signedIn, allow)
+            ) { sensitive, allow -> sensitive to allow }
+                .collect { (sensitive, allow) ->
+                    com.grapsee.grapmail.security.ScreenPrivacy.apply(this@MainActivity, sensitive, allow)
                 }
         }
         setContent {
@@ -607,6 +606,13 @@ fun GrapMailNav(
     onDeepLinkConsumed: () -> Unit = {},
 ) {
     val nav = rememberNavController()
+    LaunchedEffect(nav) {
+        nav.currentBackStackEntryFlow.collect { entry ->
+            com.grapsee.grapmail.security.ScreenPrivacy.setSensitiveScreen(
+                com.grapsee.grapmail.security.ScreenPrivacy.isSensitiveRoute(entry.destination.route),
+            )
+        }
+    }
     // Compose hands the nav controller a themed ContextWrapper, not the
     // Activity itself, so `nav.context as? Activity` is null in a themed app —
     // which silently skipped every `--es gmSnapshot` screen the CI walk asks

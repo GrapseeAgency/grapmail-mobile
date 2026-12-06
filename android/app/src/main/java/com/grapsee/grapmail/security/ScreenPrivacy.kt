@@ -29,7 +29,39 @@ object ScreenPrivacy {
     const val DEFAULT_ALLOW_SCREENSHOTS = false
 
     private val allow = MutableStateFlow(DEFAULT_ALLOW_SCREENSHOTS)
+    private val sensitive = MutableStateFlow(false)
     private var loaded = false
+
+    private val SENSITIVE_ROUTES = setOf(
+        "two_factor",
+        "backup_code",
+        "recovery_code",
+        "new_password",
+        "security",
+        "sec_center",
+        "sec_passkeys",
+        "sec_recovery_codes",
+        "sec_2fa_enable",
+        "sec_confirm_password",
+        "sec_2fa_on",
+        "sec_backup",
+        "sec_password",
+        "sec_password_required",
+        "sec_password_after",
+        "sec_delete_account",
+    )
+
+    fun isSensitiveRoute(route: String?): Boolean {
+        if (route == null) return false
+        val base = route.substringBefore("?").substringBefore("/")
+        return base in SENSITIVE_ROUTES
+    }
+
+    fun sensitiveScreenFlow(): StateFlow<Boolean> = sensitive.asStateFlow()
+
+    fun setSensitiveScreen(value: Boolean) {
+        sensitive.value = value
+    }
 
     /** The setting as a flow, so the window follows a toggle at once. */
     fun allowScreenshotsFlow(context: Context): StateFlow<Boolean> {
@@ -56,13 +88,13 @@ object ScreenPrivacy {
         loaded = true
     }
 
-    /** Pure: secure the window exactly when signed in and not opted out. */
-    fun shouldSecure(signedIn: Boolean, allowScreenshots: Boolean): Boolean =
-        signedIn && !allowScreenshots
+    /** Pure: secure the window only on sensitive screens when not opted out. */
+    fun shouldSecure(sensitiveScreen: Boolean, allowScreenshots: Boolean): Boolean =
+        sensitiveScreen && !allowScreenshots
 
     /** Main thread only. Idempotent: setting the same flag twice is a no-op. */
-    fun apply(activity: Activity, signedIn: Boolean, allowScreenshots: Boolean) {
-        if (shouldSecure(signedIn, allowScreenshots)) {
+    fun apply(activity: Activity, sensitiveScreen: Boolean, allowScreenshots: Boolean) {
+        if (shouldSecure(sensitiveScreen, allowScreenshots)) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
