@@ -67,6 +67,7 @@ struct MailHtmlBodyView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        configuration.dataDetectorTypes = [.link, .phoneNumber, .address, .trackingNumber]
         // No page script, ever. The sanitizer already stripped every script;
         // this is the engine agreeing with it.
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
