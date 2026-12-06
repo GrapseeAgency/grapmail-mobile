@@ -311,12 +311,11 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "img-src \(imageSources); style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:\(canvas);}" +
-        "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:14px;line-height:1.45;color:" + text + ";" +
+        "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:13px;line-height:1.45;color:" + text + ";" +
         "word-wrap:break-word;overflow-wrap:break-word;}" +
         "a{color:" + link + ";}" +
-        "img{max-width:100%!important;height:auto;}" +
-        "table,div{max-width:100%!important;}" +
-        "table,div,td,th{min-width:0!important;overflow-wrap:anywhere;}" +
+        "img,video,svg{max-width:100%!important;height:auto;}" +
+        "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
         "@media (prefers-color-scheme: dark){" +
         "body [style*=\"color:#000\"],body [style*=\"color: #000\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
         "body [style*=\"background-color:#fff\"],body [style*=\"background-color: #fff\"],body [style*=\"background:#fff\"],body [style*=\"background: #fff\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +

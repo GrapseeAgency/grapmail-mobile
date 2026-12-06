@@ -144,7 +144,7 @@ private fun mailDocument(
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:$canvas;}" +
         "html{overflow-x:hidden;}" +
-        "body{font-family:Roboto,'Segoe UI',sans-serif;font-size:14px;line-height:1.45;letter-spacing:0.1px;color:" + foreground + ";" +
+        "body{font-family:Roboto,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;letter-spacing:0.1px;color:" + foreground + ";" +
         "-webkit-text-size-adjust:100%;word-wrap:break-word;overflow-wrap:break-word;}" +
         // The app's own sideways scroller around the sender's markup (see
         // TEXT SIZE AND WIDTH above). An id, with !important, so no sender
@@ -152,9 +152,8 @@ private fun mailDocument(
         "#gm-own-x{display:block!important;width:100%!important;max-width:100%!important;" +
         "overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;}" +
         "a{color:$linkColor;}" +
-        "img{max-width:100%!important;height:auto;}" +
-        "table,div{max-width:100%!important;}" +
-        "table,div,td,th{min-width:0!important;overflow-wrap:anywhere;}" +
+        "img,video,svg{max-width:100%!important;height:auto;}" +
+        "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
         "pre,code{font-family:monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;}" +
         "blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid " + border + ";color:" + mutedColor + ";}" +
         "@media (prefers-color-scheme: dark){" +
