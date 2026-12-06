@@ -68,11 +68,12 @@ enum GMType {
                            relativeTo style: UIFont.TextStyle? = nil,
                            maxSize: CGFloat? = nil,
                            for dts: DynamicTypeSize) -> CGFloat {
-        let traits = UITraitCollection(preferredContentSizeCategory: dts.gmContentSizeCategory)
+        let bounded = min(dts, .large)
+        let traits = UITraitCollection(preferredContentSizeCategory: bounded.gmContentSizeCategory)
         let value = UIFontMetrics(forTextStyle: style ?? textStyle(for: size))
             .scaledValue(for: size, compatibleWith: traits)
-        if let maxSize { return min(value, maxSize) }
-        return value
+        if let maxSize { return min(value, size, maxSize) }
+        return min(value, size)
     }
 }
 

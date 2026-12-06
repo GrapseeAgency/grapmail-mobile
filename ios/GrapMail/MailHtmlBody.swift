@@ -361,7 +361,7 @@ private func emailTextScale(for size: DynamicTypeSize) -> Int {
     }
     let traits = UITraitCollection(preferredContentSizeCategory: category)
     let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traits)
-    return min(200, max(80, Int(scaled.rounded())))
+    return min(100, max(80, Int(scaled.rounded())))
 }
 
 extension UIColor {

@@ -267,7 +267,15 @@ enum GMFont {
     /// The token's system font, scaled for the current text-size setting.
     private static func scaled(_ token: GMTextToken) -> Font {
         let base = UIFont.systemFont(ofSize: token.size, weight: uiWeight(token.weight))
-        let font = UIFontMetrics(forTextStyle: GMType.textStyle(for: token.size)).scaledFont(for: base)
+        let category = UITraitCollection.current.preferredContentSizeCategory
+        let bounded: UIContentSizeCategory
+        switch category {
+        case .extraSmall, .small, .medium: bounded = category
+        default: bounded = .large
+        }
+        let traits = UITraitCollection(preferredContentSizeCategory: bounded)
+        let font = UIFontMetrics(forTextStyle: GMType.textStyle(for: token.size))
+            .scaledFont(for: base, compatibleWith: traits)
         return Font(font as CTFont)
     }
 
