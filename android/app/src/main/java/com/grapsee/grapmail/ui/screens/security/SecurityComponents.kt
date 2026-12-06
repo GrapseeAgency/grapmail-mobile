@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +89,7 @@ fun SecurityRow(
             Icon(icon, contentDescription = null, tint = tint ?: palette.primarySolid, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            GMCompactLabel(title, 15f, palette.textPrimary, weight = FontWeight.SemiBold)
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(subtitle, fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary)
@@ -367,7 +369,7 @@ fun ToggleRow(
             Icon(icon, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            GMCompactLabel(title, 15f, palette.textPrimary, weight = FontWeight.SemiBold)
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(subtitle, fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary)

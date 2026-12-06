@@ -145,7 +145,7 @@ private struct DrawerRow: View {
                 Text(label)
                     .font(.subheadline.weight(selected ? .semibold : .regular))
                     .foregroundStyle(destructive ? GM.error : selected ? GM.primaryText : GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
                 CountBadge(count: count)
                 if selected {

@@ -341,8 +341,7 @@ struct AccountLink: View {
             Text(title)
                 .gmFont(13, .semibold)
                 .foregroundColor(GM.primaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1).minimumScaleFactor(0.85)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
         }

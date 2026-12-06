@@ -460,11 +460,9 @@ fun OrDivider(modifier: Modifier = Modifier) {
 @Composable
 fun AccountLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Text(
-        text,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = palette.primaryText,
+    GMCompactLabel(
+        text, 13f, palette.primaryText,
+        weight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,
         modifier = modifier
             // 48dp touch target (Play / WCAG) without changing how the link looks.

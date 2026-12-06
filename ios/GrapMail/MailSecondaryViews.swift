@@ -1244,7 +1244,7 @@ private struct SettingRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Text(value).font(.footnote).foregroundColor(GM.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let trailing {

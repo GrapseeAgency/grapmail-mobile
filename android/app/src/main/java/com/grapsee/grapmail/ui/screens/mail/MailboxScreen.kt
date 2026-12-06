@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -1401,7 +1403,7 @@ private fun SwitcherActionRow(icon: androidx.compose.ui.graphics.vector.ImageVec
     ) {
         Icon(icon, null, tint = palette.textPrimary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+        GMCompactLabel(label, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
         Icon(GrapGlyph.Chevron.vector, null, tint = palette.textSecondary,
             modifier = Modifier.size(18.dp))
     }
@@ -1770,9 +1772,8 @@ private fun DrawerRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         GrapIconBadge(glyph, tone, compact = true)
-        Text(text, fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = color, modifier = Modifier.weight(1f))
+        GMCompactLabel(text, 15f, color, modifier = Modifier.weight(1f),
+            weight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
         CountBadge(count)
         if (selected) Icon(GrapGlyph.Check.vector, null, tint = color, modifier = Modifier.size(15.dp))
     }

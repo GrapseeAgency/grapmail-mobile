@@ -166,7 +166,8 @@ private struct AccountRadioRow: View {
                     .opacity(selected ? 1 : 0)
             }
             Text(title).gmFont(15).foregroundColor(GM.textPrimary)
-            Spacer()
+                .lineLimit(1).minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onClick)
@@ -1686,6 +1687,7 @@ private struct AccountControlRow: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).gmFont(15).foregroundColor(GM.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                     Text(value).gmFont(12).foregroundColor(GM.textSecondary)
                 }
                 Spacer()

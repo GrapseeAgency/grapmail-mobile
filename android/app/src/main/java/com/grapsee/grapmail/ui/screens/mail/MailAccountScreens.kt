@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -127,7 +129,7 @@ private fun RadioRow(title: String, selected: Boolean, onClick: () -> Unit) {
                 modifier = Modifier.size(13.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Text(title, fontSize = 15.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+        GMCompactLabel(title, 15f, palette.textPrimary, modifier = Modifier.weight(1f))
     }
 }
 

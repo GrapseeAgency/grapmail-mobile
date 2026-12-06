@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import androidx.compose.foundation.layout.offset
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import com.grapsee.grapmail.ui.components.GrapIconTone
@@ -128,7 +130,7 @@ internal fun MailScaffold(
                 Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = palette.textPrimary)
             }
             Spacer(Modifier.width(4.dp))
-            Text(title, modifier = Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            GMCompactLabel(title, 17f, palette.textPrimary, modifier = Modifier.weight(1f), weight = FontWeight.SemiBold)
         }
         // Every secondary screen says when the device is offline, over whatever
         // it is still showing (ScreenStates.kt). Draws nothing while online.
@@ -1157,7 +1159,7 @@ internal fun SettingRow(
         Icon(icon, null, tint = palette.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary)
+            GMCompactLabel(title, 15f, palette.textPrimary, weight = FontWeight.Medium)
             Text(subtitle, fontSize = 13.sp, color = palette.textSecondary)
             trailing?.let { Text(it, fontSize = 12.sp, color = palette.warnInk) }
         }

@@ -48,7 +48,7 @@ struct SecurityRowView: View {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote)
@@ -108,7 +108,7 @@ struct SecurityToggleRowView: View {
                     Text(title)
                         .gmFont(15, .semibold)
                         .foregroundColor(GM.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                     if let subtitle {
                         Text(subtitle)
                             .gmFont(12)
