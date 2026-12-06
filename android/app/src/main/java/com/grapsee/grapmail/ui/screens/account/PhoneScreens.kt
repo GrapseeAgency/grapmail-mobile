@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.account
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
@@ -19,11 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -180,20 +176,22 @@ fun PhoneVerificationScreen(
                 // afterwards spent the challenge and then told the person to sign
                 // in, so their retry failed with "wrong code" — an instruction
                 // that could not work.
-                val token = SessionStore.token(context)
-                if (token == null) {
+                val session = SessionStore.snapshot(context)
+                if (session == null) {
                     busy = false
                     error = context.getString(R.string.acct_sign_in_first_so_the_number_can_be)
                     return@launch
                 }
                 val verified = Api.verifyPhone(challenge, code)
+                if (!SessionStore.isCurrent(context, session.id)) return@launch
                 val proof = verified.phoneToken
                 if (proof == null) {
                     busy = false
                     error = context.getString(R.string.acct_that_code_is_not_correct)
                     return@launch
                 }
-                Api.linkPhone(token, proof)
+                Api.linkPhone(session.token, proof)
+                if (!SessionStore.isCurrent(context, session.id)) return@launch
                 busy = false
                 val phone = verified.phone ?: state.phone
                 flow.update { copy(verifiedPhone = phone) }
@@ -231,7 +229,7 @@ fun PhoneVerificationScreen(
                     busy = busy,
                     trailing = {
                         Spacer(Modifier.size(10.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                     },
                 )
                 if (error != null) {
@@ -251,7 +249,7 @@ fun PhoneVerificationScreen(
                     busy = busy,
                     trailing = {
                         Spacer(Modifier.size(10.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                     },
                 )
                 if (error != null) {
@@ -291,7 +289,7 @@ fun PhoneVerificationScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(country.dial, fontSize = 15.sp, color = palette.textPrimary)
                     Icon(
-                        Icons.Rounded.ExpandMore,
+                        GrapGlyph.Expand.vector,
                         contentDescription = stringResource(R.string.acct_country_code),
                         tint = palette.textTertiary,
                         modifier = Modifier.size(18.dp),
@@ -395,7 +393,7 @@ fun PhoneVerifiedScreen(
                 onClick = onGoToSecurity,
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
             Spacer(Modifier.height(8.dp))
@@ -437,7 +435,7 @@ fun PhoneVerifiedScreen(
                         .background(palette.softFill),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Phone, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(20.dp))
+                    Icon(GrapGlyph.Handset.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -452,7 +450,7 @@ fun PhoneVerifiedScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = palette.successInk, modifier = Modifier.size(14.dp))
+                    Icon(GrapGlyph.CheckCircle.vector, contentDescription = null, tint = palette.successInk, modifier = Modifier.size(14.dp))
                     Text(stringResource(R.string.acct_verified), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.successInk)
                 }
             }

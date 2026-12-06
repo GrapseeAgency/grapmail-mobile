@@ -134,7 +134,7 @@ private struct AccountAddRow: View {
                     if busy {
                         ProgressView().controlSize(.small).tint(.white)
                     } else {
-                        Image(systemName: "plus").gmFont(16, .semibold, maxSize: 24)
+                        GrapInterfaceIcon("plus", size: 16, maximumSize: 24)
                             .foregroundColor(.white)
                     }
                 }
@@ -184,7 +184,7 @@ private struct AccountListRow: View {
             Text(text).gmFont(15).foregroundColor(GM.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onRemove) {
-                Image(systemName: "trash").gmFont(15)
+                GrapInterfaceIcon("trash").gmFont(15)
                     .foregroundColor(GM.textTertiary)
             }
             .accessibilityLabel("Remove")
@@ -908,7 +908,7 @@ struct AddressesView: View {
                     Button {
                         pendingDelete = a.address
                     } label: {
-                        Image(systemName: "trash").foregroundColor(GM.error)
+                        GrapInterfaceIcon("trash").foregroundColor(GM.error)
                     }
                     .accessibilityLabel("Remove \(a.address)")
                     .accessibilityIdentifier("gm-alias-row")
@@ -1581,7 +1581,7 @@ struct PrivacyView: View {
                     .accessibilityIdentifier("gm-privacy-support")
                     AccountSectionLabel(text: "The documents")
                     Button {
-                        openExternal("https://grapsee.com/legal/privacy-policy")
+                        openExternal("https://grapsee.com/legal/grapmail-privacy-policy")
                     } label: {
                         Text("Privacy Policy · Terms of Service")
                             .gmFont(14).foregroundColor(GM.primarySolid)
@@ -1689,7 +1689,7 @@ private struct AccountControlRow: View {
                     Text(value).gmFont(12).foregroundColor(GM.textSecondary)
                 }
                 Spacer()
-                Image(systemName: "chevron.forward").gmFont(13, maxSize: 24)
+                GrapInterfaceIcon("chevron.forward", size: 13, maximumSize: 24)
                     .foregroundColor(GM.textTertiary)
             }
             .contentShape(Rectangle())

@@ -176,7 +176,7 @@ struct SafetyRing: View {
             if checkVisible {
                 // Scale 0.6 → 1 on the settle spring; a plain crossfade under
                 // Reduce Motion (§4.4).
-                Image(systemName: "checkmark")
+                GrapInterfaceIcon("checkmark")
                     .font(.system(size: size * 0.32, weight: .bold))
                     .foregroundColor(SecPalette.success)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
@@ -362,8 +362,7 @@ struct SafetyChecklistRow: View {
             HStack(alignment: .center, spacing: 12) {
                 Group {
                     if item.isDone {
-                        Image(systemName: "checkmark.circle.fill")
-                            .resizable()
+                        GrapSymbol(.checkCircle, size: icon)
                             .foregroundColor(SecPalette.successFill)
                     } else {
                         Circle().strokeBorder(GM.border, lineWidth: 2)

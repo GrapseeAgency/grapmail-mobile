@@ -386,6 +386,8 @@
     <string name="mail_import_starting">Starting…</string>
     <string name="mail_import_start">Start import</string>
     <string name="mail_import_could_not_start">The import could not start.</string>
+    <string name="mail_import_could_not_refresh">Import progress could not be refreshed.</string>
+    <string name="mail_import_could_not_stop">The import could not be stopped.</string>
     <string name="mail_import_outlook_note">Outlook.com and Microsoft 365 no longer allow importing with a password, so they are not listed. Mail from Outlook can be forwarded to your GrapMail address instead.</string>
     <string name="mail_import_connecting">Connecting to %1$s…</string>
     <string name="mail_import_importing">Importing from %1$s</string>
@@ -503,6 +505,7 @@
     <string name="mail_compose_to">To</string>
     <string name="mail_compose_to_placeholder">Search contacts or type email…</string>
     <string name="mail_compose_add_recipient">Add recipient</string>
+    <string name="mail_compose_cc_bcc">Cc and Bcc</string>
     <string name="mail_compose_cc">Cc</string>
     <string name="mail_compose_bcc">Bcc</string>
     <string name="mail_compose_addresses">Addresses</string>

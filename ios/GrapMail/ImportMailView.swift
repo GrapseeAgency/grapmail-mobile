@@ -101,6 +101,7 @@ struct ImportMailView: View {
     @State private var months = 12
     @State private var job: ImportJob?
     @State private var error: String?
+    @State private var statusError: String?
     @State private var busy = false
 
     private var running: Bool { job != nil && job?.finishedAt == nil }
@@ -108,25 +109,35 @@ struct ImportMailView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-            GMOfflineBanner()
-            Form {
-                if let job { progress(job) }
-                if !running { form }
-            }
+                GMOfflineBanner()
+                Form {
+                    if let job { progress(job) }
+                    if let notice = error ?? statusError {
+                        Text(notice).foregroundColor(GM.error).accessibilityIdentifier("import-error")
+                    }
+                    if !running { form }
+                }
             }
             .navigationTitle("Import mail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .task(id: running) { await poll() }
+        .task(id: busy ? nil : running) { if !busy { await poll() } }
     }
 
     private func poll() async {
+        guard let token = SessionStore.token else { return }
+        let generation = SessionStore.generation
         repeat {
-            guard let token = SessionStore.token,
-                  let status = try? await ApiClient.importStatus(token: token), status.success else { return }
-            job = status.job
-            guard let current = job, current.finishedAt == nil else { return }
+            let status = try? await ApiClient.importStatus(token: token)
+            guard !busy, !Task.isCancelled, generation == SessionStore.generation else { return }
+            if let status, status.success {
+                job = status.job
+                statusError = nil
+            } else {
+                statusError = status?.error ?? String(localized: "Import progress could not be refreshed.")
+            }
+            guard running else { return }
             try? await Task.sleep(nanoseconds: 2_000_000_000)
         } while !Task.isCancelled
     }
@@ -159,12 +170,8 @@ struct ImportMailView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("import-progress")
             if job.finishedAt == nil {
-                Button("Stop the import", role: .destructive) {
-                    Task {
-                        guard let token = SessionStore.token else { return }
-                        if let r = try? await ApiClient.importCancel(token: token) { self.job = r.job ?? self.job }
-                    }
-                }
+                Button("Stop the import", role: .destructive, action: stop)
+                .disabled(busy)
                 .accessibilityIdentifier("import-cancel")
             }
         }
@@ -232,7 +239,6 @@ struct ImportMailView: View {
             )
         }
         Section {
-            if let error { Text(error).foregroundColor(GM.error).accessibilityIdentifier("import-error") }
             Button(busy ? "Starting…" : "Start import", action: start).disabled(busy)
         } footer: {
             Text("Outlook.com and Microsoft 365 no longer allow importing with a password, so they are not listed. Mail from Outlook can be forwarded to your GrapMail address instead.")
@@ -240,12 +246,14 @@ struct ImportMailView: View {
     }
 
     private func start() {
+        guard !busy else { return }
         let h = host.trimmingCharacters(in: .whitespaces), u = username.trimmingCharacters(in: .whitespaces)
         if h.isEmpty { error = String(localized: "Enter the IMAP server name."); return }
         if u.isEmpty { error = String(localized: "Enter the email address of that account."); return }
         if password.isEmpty { error = String(localized: "Enter the app password."); return }
         if !inbox && !sent && !archive { error = String(localized: "Choose at least one folder."); return }
         guard let token = SessionStore.token else { error = String(localized: "Sign in again."); return }
+        let generation = SessionStore.generation
         error = nil
         busy = true
         Task {
@@ -253,9 +261,32 @@ struct ImportMailView: View {
             do {
                 let r = try await ApiClient.importStart(token: token, host: h, username: u, password: password,
                                                        inbox: inbox, sent: sent, archive: archive, sinceMonths: months)
-                if r.success { job = r.job; password = "" } else { error = r.error ?? String(localized: "The import could not start.") }
+                guard generation == SessionStore.generation else { return }
+                if r.success, let started = r.job { job = started; password = "" }
+                else { error = r.error ?? String(localized: "The import could not start.") }
             } catch {
+                guard generation == SessionStore.generation else { return }
                 self.error = (error as? ApiError)?.userMessage ?? String(localized: "The import could not start.")
+            }
+        }
+    }
+
+    private func stop() {
+        guard !busy else { return }
+        guard let token = SessionStore.token else { error = String(localized: "Sign in again."); return }
+        let generation = SessionStore.generation
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                let response = try await ApiClient.importCancel(token: token)
+                guard generation == SessionStore.generation else { return }
+                if response.success { job = response.job }
+                else { error = response.error ?? String(localized: "The import could not be stopped.") }
+            } catch {
+                guard generation == SessionStore.generation else { return }
+                self.error = (error as? ApiError)?.userMessage ?? String(localized: "The import could not be stopped.")
             }
         }
     }

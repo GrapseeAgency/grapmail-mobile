@@ -59,9 +59,8 @@ struct SendLaterSheet: View {
                     withAnimation(.easeOut(duration: 0.2)) { picking = false }
                     pickError = nil
                 } label: {
-                    Image(systemName: "chevron.left").gmFont(17, maxSize: 28)
+                    GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                         .foregroundColor(GM.textPrimary)
-                        .flipsForRightToLeftLayoutDirection(true)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -117,8 +116,7 @@ struct SendLaterSheet: View {
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 14) {
-                Image(systemName: symbol)
-                    .gmFont(17, maxSize: 30)
+                GrapInterfaceIcon(symbol, size: 17, maximumSize: 30)
                     .foregroundColor(GM.primarySolid)
                     .frame(width: min(iconColumn, 44))
                     .accessibilityHidden(true)

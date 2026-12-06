@@ -1339,37 +1339,54 @@ class MailboxViewModel @JvmOverloads constructor(
      * bulk "delete" — the reference's Delete button trashes; this is the second,
      * explicit step the design's confirmation screen is for.
      */
-    fun deletePermanently() {
+    fun deletePermanently(messageId: String? = null, onResult: (String?) -> Unit = {}) {
         val current = _state.value
-        val ids = current.selection.toList()
-        if (current.box != MailBox.Trash || ids.isEmpty() || current.busy || pendingRowActions.isNotEmpty()) return
+        val ids = messageId?.let { listOf(it) } ?: current.selection.toList()
+        val blocked = when {
+            current.box != MailBox.Trash || ids.isEmpty() ->
+                CoreStrings.get(R.string.core_message_not_deleted) { "That message could not be deleted." }
+            current.busy || pendingRowActions.isNotEmpty() ->
+                CoreStrings.get(R.string.core_action_in_progress) { "A message action is already in progress." }
+            else -> null
+        }
+        if (blocked != null) {
+            _state.update { it.copy(actionError = blocked) }
+            onResult(blocked)
+            return
+        }
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val t = token() ?: run {
-                _state.update { it.copy(busy = false, actionError = CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }) }
+            val app = getApplication<Application>()
+            val session = SessionStore.snapshot(app) ?: run {
+                val reason = CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }
+                _state.update { it.copy(busy = false, actionError = reason) }
+                onResult(reason)
                 return@launch
             }
-            val (removedIds, failure) = parallelWrites(ids, null, getApplication(), defaultFailure = CoreStrings.get(R.string.core_message_not_deleted) { "That message could not be deleted." }) { id ->
-                Api.mailDeletePermanent(t, id)
-                MailStore.remove(id, MailBox.Trash)
-                MailStore.forgetBody(id)
+            val (removedIds, failure) = parallelWrites(ids, session, app, defaultFailure = CoreStrings.get(R.string.core_message_not_deleted) { "That message could not be deleted." }) { id ->
+                Api.mailDeletePermanent(session.token, id)
+                MailStore.remove(id, MailBox.Trash, app, session.id)
+                MailStore.forgetBody(id, app, session.id)
                 // The message is gone, so its label pairs are gone with it.
                 // Left in the map they would be resurrected if the same id
                 // ever appeared again, showing a tick for mail that does not
                 // exist — and the next read would say nothing about it.
-                MailStore.forgetAssignments(id)
+                MailStore.forgetAssignments(id, app, session.id)
+            }
+            if (!SessionStore.isCurrent(app, session.id)) {
+                _state.update { it.copy(busy = false) }
+                return@launch
             }
             val removed = removedIds.toSet()
             if (removed.isNotEmpty()) {
-                SessionStore.snapshot(getApplication())?.address?.let {
-                    MailHandledToday.record(getApplication(), it, removed)
-                }
+                MailHandledToday.record(app, session.address, removed)
             }
             _state.update {
                 it.copy(busy = false, selection = it.selection - removed, actionError = failure,
                     rows = it.rows.filterNot { row -> row.id in removed })
             }
             if (removed.isNotEmpty()) load(replace = true)
+            onResult(failure)
         }
     }
 
@@ -1543,6 +1560,8 @@ class MailboxViewModel @JvmOverloads constructor(
         val to: String = "", val cc: String = "", val bcc: String = "",
         val subject: String = "", val body: String = "",
         val bodyHtml: String? = null,
+        val draftPreviewHtml: String? = null,
+        val attachments: List<MailAttachmentDto> = emptyList(),
         val inReplyTo: String? = null,
         /** The draft row this compose was opened FROM. Non-empty means the
          *  person is continuing a saved message, and a successful send
@@ -1550,11 +1569,8 @@ class MailboxViewModel @JvmOverloads constructor(
          *  first autosave records the id its insert produced, and every later
          *  one updates that row. */
         val draftId: String = "",
+        val requestReadReceipt: Boolean = false,
         val sending: Boolean = false,
-        /** The undo-send window: the message is held on-device for five
-         *  seconds after Send, with Undo offered the whole time. Nothing is
-         *  on the wire and nothing claims sent during it. */
-        val pendingSend: Boolean = false,
         /** The server's own verdict, shown verbatim. Never a local "Sent". */
         val result: String? = null,
         val resultStatus: String? = null,
@@ -1575,10 +1591,7 @@ class MailboxViewModel @JvmOverloads constructor(
         val scheduledId: String? = null,
         val scheduledFor: String? = null,
     ) {
-        /** "outbox": no connection at Send; the message is held encrypted on this
-         *  device and goes out on its own when the device is online (data/Outbox.kt).
-         *  Accepted, so the composer closes and Send cannot queue it twice. */
-        val accepted: Boolean get() = resultStatus == "sent" || resultStatus == "queued" || resultStatus == "delivered" || resultStatus == "outbox" || resultStatus == "scheduled"
+        val accepted: Boolean get() = resultStatus == "sent" || resultStatus == "queued" || resultStatus == "delivered" || resultStatus == "sending" || resultStatus == "scheduled"
     }
 
     private val _compose = MutableStateFlow(ComposeState())
@@ -1587,7 +1600,10 @@ class MailboxViewModel @JvmOverloads constructor(
     fun composeUpdate(transform: (ComposeState) -> ComposeState) {
         // A person's own change: the compose is now theirs, so the autosave
         // may carry it.
-        _compose.update { s -> transform(s).copy(userEdited = true) }
+        _compose.update { s ->
+            val changed = transform(s)
+            changed.copy(userEdited = true, draftPreviewHtml = s.draftPreviewHtml.takeIf { changed.bodyHtml == s.bodyHtml })
+        }
         scheduleAutosave()
     }
 
@@ -1629,33 +1645,40 @@ class MailboxViewModel @JvmOverloads constructor(
             return
         }
         autosaveJob?.cancel()
-        if (s.to.isBlank() && s.cc.isBlank() && s.subject.isBlank() && s.body.isBlank()) return
+        if (s.to.isBlank() && s.cc.isBlank() && s.bcc.isBlank() && s.subject.isBlank() && s.body.isBlank() && s.bodyHtml.isNullOrBlank() && s.attachments.isEmpty()) return
+        val generation = composeGeneration
         autosaveJob = viewModelScope.launch {
             kotlinx.coroutines.delay(2_000)
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val session = SessionStore.snapshot(app) ?: return@launch
             val cur = _compose.value
-            if (cur.sending || autosaveInFlight) return@launch
+            if (generation != composeGeneration || cur.sending || autosaveInFlight) return@launch
             autosaveInFlight = true
             autosaveNeedsFollowUp = false
             _compose.update { it.copy(autosaving = true) }
             try {
-                val r = Api.mailDraft(t, MailDraftRequest(
-                    to = splitAddresses(cur.to), cc = splitAddresses(cur.cc),
+                val r = Api.mailDraft(session.token, MailDraftRequest(
+                    to = splitAddresses(cur.to), cc = splitAddresses(cur.cc), bcc = splitAddresses(cur.bcc),
+                    attachmentIds = draftFileIds(cur),
                     subject = cur.subject, bodyText = cur.body, bodyHtml = cur.bodyHtml, inReplyTo = cur.inReplyTo,
                     id = cur.draftId.takeIf { it.isNotEmpty() },
                 ))
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (!SessionStore.isCurrent(app, session.id) || generation != composeGeneration) return@launch
+                val filesSaved = draftFileIds(cur).isEmpty() || r.attachmentsSaved
                 _compose.update {
                     it.copy(
                         autosaving = false,
-                        autosaveNote = CoreStrings.get(R.string.core_draft_autosaved) { "Draft saved" },
+                        autosaveNote = if (filesSaved) CoreStrings.get(R.string.core_draft_autosaved) { "Draft saved" }
+                            else CoreStrings.get(R.string.core_draft_files_not_saved) { "The draft files were not saved." },
                         draftId = r.id ?: it.draftId,
                     )
                 }
                 loadedBoxes.remove(MailBox.Drafts)
-                MailStore.invalidate(MailBox.Drafts)
+                MailStore.invalidate(MailBox.Drafts, app, session.id)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!SessionStore.isCurrent(app, session.id) || generation != composeGeneration) return@launch
                 _compose.update {
                     it.copy(autosaving = false, autosaveNote = CoreStrings.get(R.string.core_draft_autosave_failed) { "Draft not saved — it will be saved on the next change." })
                 }
@@ -1687,19 +1710,20 @@ class MailboxViewModel @JvmOverloads constructor(
      * who will read it. Forward carries no In-Reply-To: the server threads
      * replies by that header, and a forwarded message is not a reply.
      */
-    fun prepareReply(id: String, mode: String, signature: String) {
+    fun prepareReply(id: String, mode: String, signature: String, inlineReply: Boolean = false) {
         val generation = composeGeneration
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val context = getApplication<Application>()
+            val session = SessionStore.snapshot(context) ?: return@launch
+            if (generation != composeGeneration) return@launch
             _compose.update { it.copy(error = null) }
-            val cached = if (mode == "draft") null else MailStore.body(id)
-                ?: getApplication<Application>().let { context ->
-                    SessionStore.snapshot(context)?.let { MailStore.notificationMessage(context, id, it.id) }
-                }
-            val full = cached ?: runCatching { Api.mailMessage(t, id) }
+            val cached = if (mode == "draft") null else _thread.value.messages.firstOrNull { it.id == id }
+                ?: MailStore.body(id)
+                ?: MailStore.notificationMessage(context, id, session.id)
+            val full = cached ?: runCatching { Api.mailMessage(session.token, id) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 .getOrNull()?.message
-            if (generation != composeGeneration) return@launch
+            if (!SessionStore.isCurrent(context, session.id) || generation != composeGeneration) return@launch
             if (full == null) {
                 _compose.update { it.copy(error = if (mode == "draft")
                     CoreStrings.get(R.string.core_compose_draft_open_failed) { "Could not open this draft." }
@@ -1707,18 +1731,24 @@ class MailboxViewModel @JvmOverloads constructor(
                     CoreStrings.get(R.string.core_compose_original_load_failed) { "Could not load the original message." }) }
                 return@launch
             }
-            val draftHtml = if (mode == "draft" && full.hasHtml) {
-                runCatching { Api.mailBody(t, id, false).bodyHtml }
+            val renderedDraft = if (mode == "draft" && full.hasHtml) {
+                runCatching { Api.mailBody(session.token, id, false, editingDraft = true) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     .getOrNull()
             } else null
-            if (generation != composeGeneration) return@launch
+            if (!SessionStore.isCurrent(context, session.id) || generation != composeGeneration) return@launch
+            val draftHtml = renderedDraft?.draftHtml ?: renderedDraft?.bodyHtml
             if (mode == "draft" && full.hasHtml && draftHtml.isNullOrBlank()) {
                 _compose.update { it.copy(error = CoreStrings.get(R.string.core_compose_draft_formatting_failed) { "Could not load the draft formatting." }) }
                 return@launch
             }
-            val me = _state.value.accountAddress?.lowercase()
-            val quoted = quoteOf(full)
+            val me = (listOfNotNull(_state.value.accountAddress, session.address)
+                + _aliases.value.list.map { it.address })
+                .map { it.trim().lowercase() }.toSet()
+            val quoted = if (inlineReply) "" else quoteOf(full)
+            val sentByMe = full.direction == "outbound"
+            val primary = if (sentByMe) full.to else listOfNotNull(full.from?.address)
+            val recipients = primary.map(String::trim).filter { it.isNotEmpty() && it.lowercase() !in me }
             when (mode) {
                 // A draft is not a reply: the row IS the person's own
                 // half-written message, so it loads verbatim — no quote
@@ -1729,26 +1759,26 @@ class MailboxViewModel @JvmOverloads constructor(
                 "draft" -> _compose.update { it.copy(
                     to = full.to.joinToString(", "),
                     cc = full.cc.joinToString(", "),
-                    // No bcc: the message DTO has no bcc field, because the
-                    // route strips it before storing — a draft's hidden
-                    // recipients are genuinely not recoverable, so the
-                    // composer leaves the field empty rather than showing
-                    // a list it invented. The person re-adds them; sending
-                    // to a Bcc they cannot see would be the worse error.
+                    bcc = full.bcc.joinToString(", "),
                     subject = full.subject ?: "",
                     body = full.bodyText ?: "",
                     bodyHtml = draftHtml,
+                    draftPreviewHtml = renderedDraft?.bodyHtml,
+                    attachments = full.attachments,
                     inReplyTo = full.inReplyTo,
                     draftId = full.id,
                     result = null, resultStatus = null, error = null,
                 ) }
                 "all" -> {
-                    val others = (listOfNotNull(full.from?.address) + full.to + full.cc)
-                        .map { it.trim() }.filter { it.isNotEmpty() }
-                        .filterNot { it.lowercase() == me }
-                        .distinct()
+                    val seen = mutableSetOf<String>()
+                    fun addresses(values: List<String>) = values.map(String::trim).filter {
+                        it.isNotEmpty() && it.lowercase() !in me && seen.add(it.lowercase())
+                    }
+                    val to = addresses(primary + full.to)
+                    val cc = addresses(full.cc)
                     _compose.update { it.copy(
-                        to = others.joinToString(", "),
+                        to = to.joinToString(", "),
+                        cc = cc.joinToString(", "),
                         subject = replySubject(full.subject),
                         body = quoted + signatureBlock(signature),
                         inReplyTo = full.id,
@@ -1764,7 +1794,7 @@ class MailboxViewModel @JvmOverloads constructor(
                 }
                 else -> {
                     _compose.update { it.copy(
-                        to = full.from?.address ?: "",
+                        to = (recipients.firstOrNull() ?: primary.firstOrNull()).orEmpty(),
                         subject = replySubject(full.subject),
                         body = quoted + signatureBlock(signature),
                         inReplyTo = full.id,
@@ -1828,7 +1858,6 @@ class MailboxViewModel @JvmOverloads constructor(
         autosaveNeedsFollowUp = false
         autosaveJob?.cancel()
         autosaveJob = null
-        requestReadReceipt = false
         _compose.value = ComposeState(to = initialRecipient)
     }
 
@@ -1845,16 +1874,7 @@ class MailboxViewModel @JvmOverloads constructor(
      * and saying otherwise is the exact dishonesty the send-status test exists to
      * pin.
      */
-    // ── undo send ────────────────────────────────────────────────────────────
-    //
-    // The reference's signature safety net, and the one guarantee a mail app
-    // can make that nothing else can: for five seconds after Send the message
-    // exists ONLY on this device. Nothing is on the wire, nothing is claimed
-    // sent, and the composer offers Undo the whole time. Undo restores the
-    // text exactly as Send left it; the window's end fires the real send, and
-    // only the server's own answer produces a receipt.
-
-    private data class HeldSend(
+    private data class SendSnapshot(
         val to: String, val cc: String, val bcc: String,
         val subject: String, val body: String, val bodyHtml: String?, val inReplyTo: String?,
         val draftId: String, val e2eEnvelope: String?, val attachmentIds: List<String>,
@@ -1865,71 +1885,36 @@ class MailboxViewModel @JvmOverloads constructor(
     )
 
     /** Compose toggle "Request read receipt". Sent with /send; reset with each new compose. */
-    var requestReadReceipt: Boolean = false
-
-    private var undoSendJob: kotlinx.coroutines.Job? = null
-    private var heldSend: HeldSend? = null
+    fun toggleComposeReadReceipt() {
+        _compose.update { it.copy(requestReadReceipt = !it.requestReadReceipt) }
+    }
 
     fun send(e2eEnvelope: String? = null, attachmentIds: List<String> = emptyList()) {
         val s = _compose.value
-        if (s.sending || s.accepted || s.pendingSend) return
-        // An empty To is refused here, not by the server: a message with no
-        // recipient is not a send, and a receipt naming the server's 422 after
-        // the person pressed Send twice is worse than a button that says why
-        // it is waiting. Cc and Bcc do not count -- the route requires `to`.
-        if (splitAddresses(s.to).isEmpty()) {
-            _compose.update { it.copy(error = CoreStrings.get(R.string.core_compose_need_recipient) { "Add at least one recipient in To." }) }
+        if (s.sending || s.accepted) return
+        if (!hasComposeRecipient(s)) {
+            _compose.update { it.copy(error = CoreStrings.get(R.string.core_api_no_recipient) { "Add at least one recipient." }) }
             return
         }
-        val held = HeldSend(
+        val send = SendSnapshot(
             to = s.to, cc = s.cc, bcc = s.bcc, subject = s.subject, body = s.body, bodyHtml = s.bodyHtml,
-            inReplyTo = s.inReplyTo, draftId = _compose.value.draftId,
+            inReplyTo = s.inReplyTo, draftId = s.draftId,
             e2eEnvelope = e2eEnvelope, attachmentIds = attachmentIds,
             generation = composeGeneration,
-            requestReadReceipt = requestReadReceipt && e2eEnvelope == null,
+            requestReadReceipt = s.requestReadReceipt && e2eEnvelope == null,
         )
-        heldSend = held
-        stopAutosaveDebounce()
-        // sending stays FALSE through the window: no network call is in
-        // flight, and the composer's own text is left untouched so Undo hands
-        // back exactly what the person wrote.
-        _compose.update { it.copy(pendingSend = true, error = null, result = null, resultStatus = null) }
-        undoSendJob?.cancel()
-        undoSendJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(5_000)
-            // In-flight autosave settles first, then the draft id is captured
-            // live — the receipt's cleanup targets the row that exists NOW.
-            val pending = stopAutosaveDebounce()
-            pending?.join()
-            val draftId = _compose.value.draftId
-            executeSend(held.copy(draftId = draftId))
-        }
-    }
-
-    /** The undo-send window's tap. Cancels the held send before it touches the
-     *  network; the composer text was never cleared, so this hands back the
-     *  message exactly as Send received it — editable, re-sendable. */
-    fun undoSend() {
-        undoSendJob?.cancel()
-        undoSendJob = null
-        heldSend = null
-        _compose.update { it.copy(pendingSend = false) }
-        GMHaptics.marking()
+        executeSend(send)
     }
 
     // ── send later ───────────────────────────────────────────────────────────
     //
     // Scheduling is the same `POST /send` with a `sendAt`, so it is validated
     // the way Send is (a To, the screen's own upload / sealing gates) and goes
-    // out through [executeSend]. There is no five-second hold: nothing leaves
-    // the account until the chosen time anyway, and the receipt's Undo
+    // out through [executeSend]. Nothing leaves
+    // the account until the chosen time, and the receipt's Undo
     // (`DELETE /scheduled/:id`, [undoScheduledSend]) is the take-back.
     //
-    // Offline it is NOT queued in the Outbox. The Outbox worker counts only
-    // sent/queued/delivered as accepted (OutboxWorker.OutboxRetryPolicy), so a
-    // scheduled answer would be reported to the person as a failure and the
-    // draft left behind, and a time that passes while offline would 400 later
-    // with nobody watching. The composer keeps the message and says why.
+    // If scheduling fails offline, the composer keeps the message.
 
     /**
      * Schedule the composed message for [at]. Refuses here, with the server's
@@ -1939,9 +1924,9 @@ class MailboxViewModel @JvmOverloads constructor(
      */
     fun scheduleSend(at: java.time.Instant, e2eEnvelope: String? = null, attachmentIds: List<String> = emptyList()) {
         val s = _compose.value
-        if (s.sending || s.accepted || s.pendingSend) return
-        if (splitAddresses(s.to).isEmpty()) {
-            _compose.update { it.copy(error = CoreStrings.get(R.string.core_compose_need_recipient) { "Add at least one recipient in To." }) }
+        if (s.sending || s.accepted) return
+        if (!hasComposeRecipient(s)) {
+            _compose.update { it.copy(error = CoreStrings.get(R.string.core_api_no_recipient) { "Add at least one recipient." }) }
             return
         }
         when (com.grapsee.grapmail.data.MailSchedule.check(at, System.currentTimeMillis())) {
@@ -1957,23 +1942,19 @@ class MailboxViewModel @JvmOverloads constructor(
             }
             com.grapsee.grapmail.data.MailSchedule.Verdict.OK -> Unit
         }
-        undoSendJob?.cancel()
-        undoSendJob = null
-        heldSend = null
         val generation = composeGeneration
         val pending = stopAutosaveDebounce()
         _compose.update { it.copy(sending = true, error = null, result = null, resultStatus = null) }
         viewModelScope.launch {
-            // As Send does: an in-flight autosave settles first so the draft
-            // cleanup after acceptance targets the row that exists now.
+            // Capture the draft id after any in-flight autosave settles.
             pending?.join()
             if (generation != composeGeneration) return@launch
-            executeSend(HeldSend(
+            executeSend(SendSnapshot(
                 to = s.to, cc = s.cc, bcc = s.bcc, subject = s.subject, body = s.body, bodyHtml = s.bodyHtml,
                 inReplyTo = s.inReplyTo, draftId = _compose.value.draftId,
                 e2eEnvelope = e2eEnvelope, attachmentIds = attachmentIds,
                 generation = generation,
-                requestReadReceipt = requestReadReceipt && e2eEnvelope == null,
+                requestReadReceipt = s.requestReadReceipt && e2eEnvelope == null,
                 sendAt = com.grapsee.grapmail.data.MailSchedule.toWire(at),
             ))
         }
@@ -2069,22 +2050,13 @@ class MailboxViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun executeSend(held: HeldSend) {
-        if (held.generation != composeGeneration) return
-        val s = held
-        heldSend = null
-        undoSendJob = null
+    private fun executeSend(send: SendSnapshot) {
+        if (send.generation != composeGeneration) return
         val pending = stopAutosaveDebounce()
-        _compose.update { it.copy(pendingSend = false, sending = true, error = null, result = null, resultStatus = null) }
+        _compose.update { it.copy(sending = true, error = null, result = null, resultStatus = null) }
         viewModelScope.launch {
-            pending?.join()
-            // No generation gate here on purpose: once the window expired
-            // without Undo, the send is owed — a composer the person closed
-            // in the meantime must not swallow the mail. Only the UI updates
-            // below are generation-gated.
-            val draftId = held.draftId
             val t = token() ?: run {
-                if (held.generation == composeGeneration) _compose.update { it.copy(sending = false, error = CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }) }
+                if (send.generation == composeGeneration) _compose.update { it.copy(sending = false, error = CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }) }
                 return@launch
             }
             // The envelope goes on the wire as the JSON OBJECT the route
@@ -2093,37 +2065,41 @@ class MailboxViewModel @JvmOverloads constructor(
             // body. Unparseable text refuses the send whole: the alternative
             // reading of "no envelope" would send the plaintext the envelope
             // exists to keep private.
-            val envelope = held.e2eEnvelope?.let {
+            val envelope = send.e2eEnvelope?.let {
                 try { Json.parseToJsonElement(it).jsonObject }
                 catch (e: Exception) {
                     _compose.update { s -> s.copy(sending = false, error = CoreStrings.get(R.string.core_compose_envelope_failed) { "The encrypted envelope could not be prepared — nothing was sent." }) }
                     null
                 }
             }
-            if (held.e2eEnvelope != null && envelope == null) return@launch
+            if (send.e2eEnvelope != null && envelope == null) return@launch
             val request = MailSendRequest(
-                    to = splitAddresses(held.to), cc = splitAddresses(held.cc),
-                    bcc = splitAddresses(held.bcc), subject = held.subject,
+                    to = splitAddresses(send.to), cc = splitAddresses(send.cc),
+                    bcc = splitAddresses(send.bcc), subject = send.subject,
                     // With an envelope the plaintext does not travel: the
                     // route stores its notice in place of a body, and a
                     // client that sent both would leak exactly what the
                     // envelope exists to keep private.
-                    bodyText = if (envelope != null) "" else s.body,
-                    bodyHtml = if (envelope != null) null else held.bodyHtml,
-                    inReplyTo = held.inReplyTo,
+                    bodyText = if (envelope != null) "" else send.body,
+                    bodyHtml = if (envelope != null) null else send.bodyHtml,
+                    inReplyTo = send.inReplyTo,
                     e2eEnvelope = envelope,
-                    attachmentIds = held.attachmentIds,
-                    requestReadReceipt = held.requestReadReceipt,
-                    sendAt = held.sendAt,
+                    attachmentIds = send.attachmentIds,
+                    requestReadReceipt = send.requestReadReceipt,
+                    sendAt = send.sendAt,
                 )
             runCatching {
                 Api.mailSend(t, request)
             }.onSuccess { r ->
-                val generation = held.generation
-                val accepted = r.status in listOf("sent", "queued", "delivered", "scheduled")
+                // The request is already submitted. Let any in-flight autosave
+                // finish before looking up the draft to remove on acceptance.
+                pending?.join()
+                val generation = send.generation
+                val draftId = if (generation == composeGeneration) _compose.value.draftId else send.draftId
+                val accepted = r.status in listOf("sent", "queued", "delivered", "sending", "scheduled")
                 val scheduled = r.status == "scheduled"
                 // The server's own echo of the instant, then the one asked for.
-                val scheduledAt = if (scheduled) r.scheduledFor ?: held.sendAt else null
+                val scheduledAt = if (scheduled) r.scheduledFor ?: send.sendAt else null
                 if (!accepted) android.util.Log.w("GrapMailApi", "Send was not accepted; delivery error present=${r.deliveryError != null}")
                 // One write, framed by the server: its message (or error /
                 // deliveryError) verbatim. The local sentence survives only
@@ -2145,29 +2121,28 @@ class MailboxViewModel @JvmOverloads constructor(
                 // accepted the message, so a failed send leaves the draft
                 // exactly where it was. Deleting first would trade a
                 // half-written mail for an error message.
-                // The live server answers a delivered self-send with status
-                // "delivered" — a third success word, measured by the walk in
-                // 2026-11-08's run (the receipt said "Server reported:
-                // delivered" in warn ink beneath a failure tap). Without it
-                // here, every delivered message buzzed as a failure.
-                val sent = r.status == "sent" || r.status == "queued" || r.status == "delivered" || scheduled
                 // Send later: the Scheduled list shows the new row at once,
                 // before its next `GET /scheduled` replaces it with the server's.
                 val newScheduledId = r.id
                 if (scheduled && newScheduledId != null) {
                     _scheduled.update { st ->
                         st.copy(messages = (st.messages.filterNot { m -> m.id == newScheduledId } + MailScheduledDto(
-                            id = newScheduledId, subject = held.subject, to = splitAddresses(held.to), scheduledFor = scheduledAt,
+                            id = newScheduledId, subject = send.subject, to = splitAddresses(send.to), scheduledFor = scheduledAt,
                         )).sortedBy { m -> com.grapsee.grapmail.data.MailSchedule.parse(m.scheduledFor) ?: java.time.Instant.MAX })
                     }
                 }
-                if (sent) {
+                if (accepted) {
                     loadedBoxes.remove(MailBox.Sent)
                     loadedBoxes.remove(MailBox.Inbox)
                     MailStore.invalidate(MailBox.Sent)
                     MailStore.invalidate(MailBox.Inbox)
                 }
-                if (draftId.isNotEmpty() && sent) {
+                val replyId = r.id
+                val parentId = send.inReplyTo
+                if (accepted && !scheduled && replyId != null && parentId != null) {
+                    addReplyToOpenReader(replyId, parentId)
+                }
+                if (draftId.isNotEmpty() && accepted) {
                     runCatching { Api.mailDeleteMessage(t, draftId) }
                         .onSuccess {
                             loadedBoxes.remove(MailBox.Drafts)
@@ -2179,44 +2154,21 @@ class MailboxViewModel @JvmOverloads constructor(
                         .onFailure { }
                     if (generation == composeGeneration) _compose.update { it.copy(draftId = "") }
                 }
-                if (sent) load(replace = true)
+                if (accepted) load(replace = true)
                 // The feel follows the answer. A send the relay has only
                 // QUEUED gets the same tap a delivered one would, and the
                 // receipt already says in words that those are different
                 // claims; a refused send gets the failure tap.
-                if (sent) GMHaptics.success() else GMHaptics.failure()
+                if (accepted) GMHaptics.success() else GMHaptics.failure()
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                // Send later with no answer: not the Outbox (see "send later"
-                // above). Nothing was scheduled and the composer keeps it all.
-                if (e !is ApiException && held.sendAt != null) {
-                    if (held.generation == composeGeneration) _compose.update { it.copy(sending = false,
-                        error = CoreStrings.get(R.string.compose_send_later_offline) { "No connection, so nothing was scheduled. Your message is still here." }) }
+                if ((e !is ApiException || e.status == 408) && send.sendAt != null) {
+                    if (send.generation == composeGeneration) _compose.update { it.copy(sending = false,
+                        error = CoreStrings.get(R.string.compose_send_unconfirmed) { "GrapMail could not confirm the send. Check Sent or Scheduled before retrying." }) }
                     GMHaptics.failure()
                     return@onFailure
                 }
-                // No answer at all (no connection, a timeout): the server never
-                // decided, so the message goes to the Outbox and is sent when the
-                // device is online. A refusal (ApiException) is the server's
-                // decision and stays an error in the composer.
-                if (e !is ApiException) {
-                    val app = getApplication<Application>()
-                    val sessionId = SessionStore.snapshot(app)?.id
-                    if (sessionId != null) {
-                        val queued = runCatching {
-                            com.grapsee.grapmail.data.Outbox.enqueue(app, sessionId, request, draftId)
-                        }.isSuccess
-                        if (queued) {
-                            com.grapsee.grapmail.logic.OutboxWorker.schedule(app)
-                            if (held.generation == composeGeneration) _compose.update { it.copy(sending = false,
-                                error = null, resultStatus = "outbox",
-                                result = CoreStrings.get(R.string.core_compose_saved_to_outbox) { "No connection. Saved in the Outbox: it sends by itself when you are back online." }) }
-                            GMHaptics.success()
-                            return@onFailure
-                        }
-                    }
-                }
-                if (held.generation != composeGeneration) return@onFailure
+                if (send.generation != composeGeneration) return@onFailure
                 _compose.update { it.copy(sending = false,
                     error = e.message ?: CoreStrings.get(R.string.core_compose_send_failed) { "The message could not be sent." }) }
                 GMHaptics.failure()
@@ -2234,21 +2186,31 @@ class MailboxViewModel @JvmOverloads constructor(
         _compose.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
             pending?.join()
-            val t = token()
+            val app = getApplication<Application>()
+            val session = SessionStore.snapshot(app)
             val draftId = _compose.value.draftId
             // A close may have opened another composer while the save waited.
             if (generation != composeGeneration) return@launch
-            if (t == null) {
+            if (session == null) {
                 _compose.update { it.copy(sending = false, error = CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }) }
                 return@launch
             }
             runCatching {
-                Api.mailDraft(t, MailDraftRequest(
-                    to = splitAddresses(s.to), cc = splitAddresses(s.cc),
+                Api.mailDraft(session.token, MailDraftRequest(
+                    to = splitAddresses(s.to), cc = splitAddresses(s.cc), bcc = splitAddresses(s.bcc),
+                    attachmentIds = draftFileIds(s),
                     subject = s.subject, bodyText = s.body, bodyHtml = s.bodyHtml, inReplyTo = s.inReplyTo,
                     id = draftId.takeIf { it.isNotEmpty() },
                 ))
             }.onSuccess { r ->
+                if (!SessionStore.isCurrent(app, session.id)) return@onSuccess
+                if (draftFileIds(s).isNotEmpty() && !r.attachmentsSaved) {
+                    if (generation == composeGeneration) _compose.update {
+                        it.copy(sending = false, draftId = r.id ?: it.draftId,
+                            error = CoreStrings.get(R.string.core_draft_files_not_saved) { "The draft files were not saved." })
+                    }
+                    return@onSuccess
+                }
                 // The manual save keeps the draft's id current too: continuing
                 // a saved message and pressing Save updates that row now
                 // instead of inserting a second one.
@@ -2259,16 +2221,29 @@ class MailboxViewModel @JvmOverloads constructor(
                     )
                 }
                 loadedBoxes.remove(MailBox.Drafts)
-                MailStore.invalidate(MailBox.Drafts)
-                if (generation == composeGeneration) onSaved()
+                MailStore.invalidate(MailBox.Drafts, app, session.id)
+                if (SessionStore.isCurrent(app, session.id) && generation == composeGeneration) onSaved()
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                if (generation == composeGeneration) {
+                if (SessionStore.isCurrent(app, session.id) && generation == composeGeneration) {
                     _compose.update { it.copy(sending = false, error = e.message ?: CoreStrings.get(R.string.core_compose_draft_not_saved) { "The draft was not saved." }) }
                 }
             }
         }
     }
+
+    private fun draftFileIds(state: ComposeState): List<String> =
+        state.attachments.filter { it.contentId == null || state.bodyHtml?.contains("cid:${it.contentId}") == true }
+            .map { it.id }
+
+    fun addComposeAttachment(file: MailAttachmentDto) =
+        composeUpdate { it.copy(attachments = it.attachments + file) }
+
+    fun removeComposeAttachment(id: String) =
+        composeUpdate { it.copy(attachments = it.attachments.filterNot { file -> file.id == id }) }
+
+    fun hasComposeRecipient(state: ComposeState): Boolean =
+        listOf(state.to, state.cc, state.bcc).any { splitAddresses(it).isNotEmpty() }
 
     private fun splitAddresses(raw: String): List<String> =
         raw.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
@@ -2536,13 +2511,15 @@ class MailboxViewModel @JvmOverloads constructor(
             val response = Api.mailBody(t, messageId, allowImages)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val render = BodyRender(
-                html = response.bodyHtml,
+                html = response.bodyHtml?.takeIf { it.isNotBlank() },
                 bodyText = response.bodyText,
                 blockedImages = response.blockedImages,
                 allowImages = allowImages,
-                error = if (response.bodyHtml.isNullOrBlank()) CoreStrings.get(R.string.core_reader_formatted_empty) { "The formatted body was empty." } else null,
+                error = if (response.hasHtml && response.bodyHtml.isNullOrBlank() && response.bodyText.isNullOrBlank())
+                    CoreStrings.get(R.string.core_reader_formatted_empty) { "The formatted body was empty." } else null,
             )
-            if (!allowImages && render.error == null && (render.html?.length ?: 0) <= 262_144) {
+            if (!allowImages && render.error == null &&
+                render.html.orEmpty().length + render.bodyText.orEmpty().length <= 262_144) {
                 formattedBodyCache.put(messageId, render)
             }
             render
@@ -2605,6 +2582,23 @@ class MailboxViewModel @JvmOverloads constructor(
                         messages = initial, nextCursor = cached?.nextCursor, hasMore = cached?.hasMore ?: false,
                     ) else ThreadState(error = e.message ?: CoreStrings.get(R.string.core_thread_open_failed) { "This conversation could not be opened." })
                 }
+        }
+    }
+
+    private fun addReplyToOpenReader(id: String, parentId: String) {
+        val target = readerTarget ?: return
+        if (_thread.value.messages.none { it.id == parentId }) return
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val session = SessionStore.snapshot(context) ?: return@launch
+            val reply = runCatching { Api.mailMessage(session.token, id).message }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrNull()?.takeIf { it.id == id } ?: return@launch
+            if (readerTarget != target || !SessionStore.isCurrent(context, session.id)) return@launch
+            _thread.update { current ->
+                if (current.messages.none { it.id == parentId } || current.messages.any { it.id == id }) current
+                else current.copy(messages = (current.messages + reply).sortedBy { it.createdAt.orEmpty() })
+            }
         }
     }
 

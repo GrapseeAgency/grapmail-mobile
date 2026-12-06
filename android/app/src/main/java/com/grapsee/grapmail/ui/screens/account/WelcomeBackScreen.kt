@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.account
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -44,9 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -475,7 +473,7 @@ internal fun WelcomeBackContent(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.WifiOff, contentDescription = null, tint = palette.warnInk, modifier = Modifier.size(16.dp))
+                    Icon(GrapGlyph.WifiOff.vector, contentDescription = null, tint = palette.warnInk, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.wb_offline), style = Caption, color = palette.warnInk)
                 }
@@ -562,7 +560,7 @@ internal fun WelcomeBackContent(
             color = palette.textSecondary,
             style = CaptionMedium,
             minHeight = 44.dp,
-            icon = Icons.Rounded.PersonRemove,
+            icon = GrapGlyph.AccountRemove.vector,
             enabled = !busy,
             onClick = { confirmRemove = true },
             modifier = Modifier.wbEntrance(5, playEntrance, reduced),

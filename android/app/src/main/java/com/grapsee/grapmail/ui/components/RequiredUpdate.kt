@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +58,7 @@ fun RequiredUpdateScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Column(Modifier.widthIn(max = GMLayout.Form), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Rounded.SystemUpdate, null, tint = palette.primarySolid, modifier = Modifier.size(48.dp))
+        Icon(GrapGlyph.Download.vector, null, tint = palette.primarySolid, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(if (short) 12.dp else 20.dp))
         Text(stringResource(R.string.mail_update_required_title), fontSize = 20.sp, fontWeight = FontWeight.Bold,
             color = palette.textPrimary, textAlign = TextAlign.Center)
@@ -101,7 +98,7 @@ fun ServerNoticeBanner(text: String, warning: Boolean, onDismiss: () -> Unit) {
             .testTag("gm-server-notice"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Info, null, tint = if (warning) palette.warnInk else palette.primarySolid,
+        Icon(GrapGlyph.Info.vector, null, tint = if (warning) palette.warnInk else palette.primarySolid,
             modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(text, fontSize = 13.sp, color = if (warning) palette.warnInk else palette.textPrimary,

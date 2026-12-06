@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Handler
@@ -27,9 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,7 +100,7 @@ fun HumanVerifyScreen(vm: SignUpViewModel, onBack: () -> Unit, onDone: () -> Uni
             IconButton(onClick = {
                 if (showChallenge) showChallenge = false else onBack()
             }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.acct_back), tint = palette.textPrimary)
+                Icon(GrapGlyph.Back.vector, stringResource(R.string.acct_back), tint = palette.textPrimary)
             }
         }
 
@@ -239,6 +237,6 @@ private fun VerificationShield(diameter: androidx.compose.ui.unit.Dp) {
             }
             drawPath(shield, Brush.verticalGradient(listOf(palette.primarySolid, palette.primarySolid.copy(alpha = .72f))))
         }
-        Icon(Icons.Rounded.Lock, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(32.dp))
+        Icon(GrapGlyph.Lock.vector, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(32.dp))
     }
 }

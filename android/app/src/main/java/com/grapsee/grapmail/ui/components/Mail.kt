@@ -24,6 +24,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,27 +39,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.rounded.MarkunreadMailbox
-import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.MoveToInbox
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PersonAddAlt1
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -309,13 +289,12 @@ fun SenderAvatar(display: String, address: String?, size: Dp = 40.dp, modifier: 
     // exactly like a sender with no picture.
     val context = androidx.compose.ui.platform.LocalContext.current
     val firstPhoto = remember(address) { com.grapsee.grapmail.data.SenderPhotos.cached(address) }
-    val photo by androidx.compose.runtime.produceState(
-        initialValue = firstPhoto,
-        address,
-    ) {
-        val wanted = address?.trim().orEmpty()
-        if (wanted.isNotEmpty() && value == null) {
-            value = com.grapsee.grapmail.data.SenderPhotos.photo(context, wanted)
+    val photo by androidx.compose.runtime.key(address) {
+        androidx.compose.runtime.produceState(initialValue = firstPhoto) {
+            val wanted = address?.trim().orEmpty()
+            if (wanted.isNotEmpty() && value == null) {
+                value = com.grapsee.grapmail.data.SenderPhotos.photo(context, wanted)
+            }
         }
     }
     val reduced = rememberMotionReduced()
@@ -336,7 +315,7 @@ fun SenderAvatar(display: String, address: String?, size: Dp = 40.dp, modifier: 
         contentAlignment = Alignment.Center,
     ) {
         if (initials.isEmpty()) {
-            Icon(Icons.Rounded.Person, contentDescription = null, tint = AvatarInk, modifier = Modifier.size(size * 0.5f))
+            Icon(GrapGlyph.Account.vector, contentDescription = null, tint = AvatarInk, modifier = Modifier.size(size * 0.5f))
         } else {
             Text(
                 initials.joinToString(""),
@@ -472,126 +451,48 @@ fun MessageRow(
     val palette = LocalPalette.current
     val compact = com.grapsee.grapmail.data.MailDisplayPrefs.compact
     val reduced = rememberMotionReduced()
-    // Keyed by the message, so the row's small animations only ever answer a
-    // change to THIS message (read, starred) and never a row slot being
-    // handed a different message.
     key(message.id) {
-    val senderWeight = easedWeight(message.isRead, FontWeight.Medium, FontWeight.SemiBold, reduced)
-    val subjectWeight = easedWeight(message.isRead, FontWeight.Normal, FontWeight.Medium, reduced)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(if (selected) palette.infoFill else Color.Transparent)
-            .combinedClickable(
-                onClick = { if (selecting) onSelect() else onOpen() },
-                onLongClick = onSelect,
-            )
-            // Mail settings → list density. Compact trims the row and drops the
-            // preview line, so more messages fit on a screen.
-            .padding(horizontal = 16.dp, vertical = if (compact) 7.dp else 12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        // Selection checkbox or nothing — the unread dot moved to the time
-        // column, where the reference puts it (beside the clock), so this slot
-        // is only ever a picking affordance.
-        if (selecting) {
-            Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
-                .border(1.5.dp, if (selected) palette.primarySolid else palette.border, RoundedCornerShape(6.dp))
-                .background(if (selected) palette.primarySolid else palette.card),
-                contentAlignment = Alignment.Center) {
-                if (selected) Icon(Icons.Rounded.Check, null, tint = palette.onPrimary, modifier = Modifier.size(15.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-        } else {
-            Spacer(Modifier.width(4.dp))
+        val senderWeight = easedWeight(message.isRead, FontWeight.Medium, FontWeight.SemiBold, reduced)
+        val subjectWeight = easedWeight(message.isRead, FontWeight.Normal, FontWeight.Medium, reduced)
+        val chipCode = signInCode?.takeIf {
+            !compact && !selecting && !message.isE2eEncrypted && !message.snippet.isNullOrBlank()
         }
+        val sender = message.from?.display?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mail_unknown_sender)
+        val time = mailTime(message.createdAt, yesterday = stringResource(R.string.mail_time_yesterday))
 
-        SenderAvatar(message.from?.display ?: "", message.from?.address)
-        Spacer(Modifier.width(12.dp))
-
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    message.from?.display?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mail_unknown_sender),
-                    fontSize = 15.sp,
-                    fontWeight = senderWeight,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                // The clock and the unread dot live in the right-hand column
-                // now, the reference's own position: date at the top of the
-                // row, dot beside it, star underneath. One fixed-width column
-                // also means a long date can no longer squeeze the sender line.
-            }
-            Text(
-                message.subjectOrNone,
-                fontSize = 14.sp,
-                fontWeight = subjectWeight,
-                color = palette.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-            // The code chip: only where the preview itself is shown, never on
-            // sealed mail, never while picking (a tap there selects). At large
-            // text it moves under the preview instead of squeezing it.
-            val chipCode = signInCode?.takeIf {
-                !compact && !selecting && !message.isE2eEncrypted && !message.snippet.isNullOrBlank()
-            }
-            val chipStacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                if (!compact && !message.snippet.isNullOrBlank()) {
-                    Text(
-                        message.snippet!!,
-                        fontSize = 13.sp,
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+        val identity: @Composable () -> Unit = {
+            if (selecting) {
+                Box(
+                    Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                        .border(1.5.dp, if (selected) palette.primarySolid else palette.border, RoundedCornerShape(6.dp))
+                        .background(if (selected) palette.primarySolid else palette.card),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) Icon(GrapGlyph.Check.vector, null, tint = palette.onPrimary, modifier = Modifier.size(15.dp))
                 }
-                if (chipCode != null && !chipStacked) {
-                    Spacer(Modifier.width(6.dp))
-                    SignInCodeChip(chipCode)
-                }
-                if (message.isE2eEncrypted) {
-                    Text(stringResource(R.string.mail_row_encrypted_suffix), fontSize = 11.sp, color = palette.successInk, maxLines = 1)
-                }
-                // Server read-receipt status, present only on sent-list rows (routes/grapmail-sent-receipts.ts).
-                if (message.direction == "outbound" && message.readReceiptStatus == "read") {
-                    Text(stringResource(R.string.mail_row_receipt_read_suffix), fontSize = 11.sp, color = palette.successInk, maxLines = 1)
-                } else if (message.direction == "outbound" && message.readReceiptStatus == "requested") {
-                    Text(stringResource(R.string.mail_row_receipt_requested_suffix), fontSize = 11.sp, color = palette.textTertiary, maxLines = 1)
-                }
+                Spacer(Modifier.width(10.dp))
+            } else {
+                Spacer(Modifier.width(4.dp))
             }
-            if (chipCode != null && chipStacked) {
-                SignInCodeChip(chipCode, Modifier.padding(top = 6.dp))
-            }
+            SenderAvatar(sender, message.from?.address, size = if (compact) 40.dp else 44.dp)
         }
-
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
+        val timestamp: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 UnreadDot(unread = !message.isRead, reduced = reduced)
-                val time = mailTime(message.createdAt, yesterday = stringResource(R.string.mail_time_yesterday))
                 if (time != null) {
-                    Text(time, fontSize = 12.sp, color = palette.textTertiary, maxLines = 1)
+                    Text(time, fontSize = 12.sp, color = palette.textTertiary, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.height(6.dp))
+        }
+        val actions: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (message.hasAttachments) {
-                    Icon(Icons.Rounded.AttachFile, stringResource(R.string.mail_row_has_attachments), tint = palette.textTertiary,
-                        modifier = Modifier.size(15.dp))
+                    Icon(GrapGlyph.Attachment.vector, stringResource(R.string.mail_row_has_attachments),
+                        tint = palette.textTertiary, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
                 }
-                androidx.compose.material3.IconButton(
-                    onClick = onStar,
-                    modifier = Modifier.size(48.dp),
-                ) {
+                androidx.compose.material3.IconButton(onClick = onStar, modifier = Modifier.size(48.dp)) {
                     AnimatedStarIcon(
                         starred = message.isStarred,
                         contentDescription = if (message.isStarred) stringResource(R.string.mail_action_unstar)
@@ -601,7 +502,82 @@ fun MessageRow(
                 }
             }
         }
-    }
+        val status: @Composable () -> Unit = {
+            if (message.isE2eEncrypted) {
+                Text(stringResource(R.string.mail_row_encrypted_suffix), fontSize = 11.sp, color = palette.successInk)
+            }
+            if (message.direction == "outbound" && message.readReceiptStatus == "read") {
+                Text(stringResource(R.string.mail_row_receipt_read_suffix), fontSize = 11.sp, color = palette.successInk)
+            } else if (message.direction == "outbound" && message.readReceiptStatus == "requested") {
+                Text(stringResource(R.string.mail_row_receipt_requested_suffix), fontSize = 11.sp, color = palette.textTertiary)
+            }
+        }
+        BoxWithConstraints(
+            modifier.fillMaxWidth()
+                .background(if (selected) palette.infoFill else Color.Transparent)
+                .combinedClickable(
+                    onClick = { if (selecting) onSelect() else onOpen() },
+                    onLongClick = onSelect,
+                )
+                .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 6.dp),
+        ) {
+            // Use the actual row width, including in a two-pane layout.
+            val largeText = LocalDensity.current.fontScale >= 1.3f
+            val stacked = maxWidth < 264.dp || largeText
+            val textLines = if (largeText) 2 else 1
+            val timeWidth = maxWidth * 0.30f
+            val messageText: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(sender, fontSize = 15.sp, fontWeight = senderWeight, color = palette.textPrimary,
+                        maxLines = textLines, overflow = TextOverflow.Ellipsis)
+                    Text(message.subjectOrNone, fontSize = 14.sp, fontWeight = subjectWeight, color = palette.textPrimary,
+                        maxLines = textLines, overflow = TextOverflow.Ellipsis)
+
+                    val snippet = message.snippet?.takeIf { !compact && it.isNotBlank() }
+                    if (stacked) {
+                        if (snippet != null) {
+                            Text(snippet, fontSize = 13.sp, color = palette.textSecondary,
+                                maxLines = textLines, overflow = TextOverflow.Ellipsis)
+                        }
+                        status()
+                        if (chipCode != null) SignInCodeChip(chipCode, Modifier.padding(top = 4.dp))
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (snippet != null) {
+                                Text(snippet, fontSize = 13.sp, color = palette.textSecondary, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            }
+                            status()
+                            if (chipCode != null) SignInCodeChip(chipCode)
+                        }
+                    }
+                }
+            }
+            if (stacked) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        identity()
+                        Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            timestamp()
+                        }
+                        actions()
+                    }
+                    messageText()
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    identity()
+                    Spacer(Modifier.width(12.dp))
+                    Box(Modifier.weight(1f)) { messageText() }
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.widthIn(max = timeWidth), horizontalAlignment = Alignment.End) {
+                        timestamp()
+                        actions()
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -657,7 +633,7 @@ private fun SignInCodeChip(code: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy, null,
+            if (copied) GrapGlyph.Check.vector else GrapGlyph.Copy.vector, null,
             tint = ink, modifier = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(5.dp))
@@ -747,7 +723,7 @@ private fun AnimatedStarIcon(starred: Boolean, contentDescription: String, reduc
         }
     }
     Icon(
-        if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+        if (starred) GrapGlyph.Star.filledVector else GrapGlyph.Star.vector,
         contentDescription,
         tint = colour.value,
         modifier = Modifier.size(19.dp).graphicsLayer {
@@ -824,48 +800,6 @@ fun LabelChip(
 
 // ── compose affordance ───────────────────────────────────────────────────────
 
-@Composable
-fun BoxTab(
-    title: String,
-    icon: ImageVector,
-    tint: Color,
-    badgeColor: Color,
-    count: Int?,
-    active: Boolean,
-    /**
-     * The word drawn on the tab. `title` stays the English box key, because the
-     * CI walk finds the tab by its `mail-box-tab-$title` tag in every locale.
-     */
-    label: String = title,
-    onClick: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.testTag("mail-box-tab-$title")
-            .clip(CircleShape)
-            .background(if (active) tint.copy(alpha = 0.14f) else palette.card)
-            .border(1.dp, if (active) tint else palette.border, CircleShape)
-            .selectable(selected = active, role = Role.Tab, onClick = onClick)
-            .height(44.dp)
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-        Text(label, color = palette.textPrimary, fontSize = 13.sp,
-            fontWeight = FontWeight.Medium, softWrap = false, maxLines = 1)
-        if (count != null && count > 0) {
-            Text(
-                if (count > 99) "99+" else count.toString(),
-                color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                softWrap = false, maxLines = 1,
-                modifier = Modifier.background(badgeColor, CircleShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
-    }
-}
-
 /**
  * The floating compose button.
  *
@@ -876,6 +810,7 @@ fun BoxTab(
 fun MailFab(onClick: () -> Unit, modifier: Modifier = Modifier, expanded: Boolean = true) {
     val palette = LocalPalette.current
     val composeLabel = stringResource(R.string.mail_compose)
+    val showLabel = expanded && !gmPrefersStackedRows()
     Row(
         modifier
             .clip(RoundedCornerShape(24.dp))
@@ -884,13 +819,14 @@ fun MailFab(onClick: () -> Unit, modifier: Modifier = Modifier, expanded: Boolea
             .semantics { contentDescription = composeLabel }
             .animateContentSize(alignment = Alignment.CenterEnd)
             .height(48.dp)
-            .padding(horizontal = if (expanded) 20.dp else 14.dp),
+            .padding(horizontal = if (showLabel) 20.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Edit, null, tint = palette.onPrimary, modifier = Modifier.size(20.dp))
-        if (expanded) {
+        Icon(GrapGlyph.Edit.vector, null, tint = palette.onPrimary, modifier = Modifier.size(20.dp))
+        if (showLabel) {
             Spacer(Modifier.width(10.dp))
-            Text(composeLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.onPrimary)
+            Text(composeLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = palette.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -948,7 +884,7 @@ fun SelectionToolbar(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             // A real 48dp button: the bare 22dp glyph was too small a target.
             androidx.compose.material3.IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.mail_selection_close), tint = palette.textPrimary,
+                Icon(GrapGlyph.Close.vector, stringResource(R.string.mail_selection_close), tint = palette.textPrimary,
                     modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(4.dp))
@@ -966,14 +902,14 @@ fun SelectionToolbar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ToolAction(Icons.Rounded.Archive, stringResource(R.string.mail_action_archive), onArchive)
-            ToolAction(Icons.Rounded.Delete, stringResource(R.string.mail_action_delete), onDelete)
-            ToolAction(Icons.Rounded.MoveToInbox, stringResource(R.string.mail_action_move), onMove)
-            ToolAction(Icons.AutoMirrored.Rounded.Label, stringResource(R.string.mail_action_label), onLabel)
-            ToolAction(Icons.Rounded.DoneAll, stringResource(R.string.mail_action_mark_read), onMarkRead)
-            ToolAction(Icons.Rounded.MarkunreadMailbox, stringResource(R.string.mail_action_mark_unread), onMarkUnread)
-            onSender?.let { ToolAction(Icons.Rounded.PersonAddAlt1, stringResource(R.string.mail_action_sender), it) }
-            ToolAction(Icons.Rounded.MoreVert, stringResource(R.string.mail_action_more), onMore)
+            ToolAction(GrapGlyph.Archive.vector, stringResource(R.string.mail_action_archive), onArchive)
+            ToolAction(GrapGlyph.Trash.vector, stringResource(R.string.mail_action_delete), onDelete)
+            ToolAction(GrapGlyph.Inbox.vector, stringResource(R.string.mail_action_move), onMove)
+            ToolAction(GrapGlyph.Label.vector, stringResource(R.string.mail_action_label), onLabel)
+            ToolAction(GrapGlyph.DoubleCheck.vector, stringResource(R.string.mail_action_mark_read), onMarkRead)
+            ToolAction(GrapGlyph.Unread.vector, stringResource(R.string.mail_action_mark_unread), onMarkUnread)
+            onSender?.let { ToolAction(GrapGlyph.Address.vector, stringResource(R.string.mail_action_sender), it) }
+            ToolAction(GrapGlyph.MoreVertical.vector, stringResource(R.string.mail_action_more), onMore)
         }
     }
 }

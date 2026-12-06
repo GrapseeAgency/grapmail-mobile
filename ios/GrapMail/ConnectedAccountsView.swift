@@ -41,11 +41,19 @@ final class ConnectedAccountsModel: ObservableObject {
     func disconnect(_ id: String) async { await act(id) { try await ApiClient.providersDisconnect(token: $0, id: id) } }
 
     private func act(_ id: String, _ block: (String) async throws -> ProviderSimpleResponse) async {
+        guard busyId == nil else { return }
         guard let token = SessionStore.token else { problem = .signedOut; return }
         busyId = id; problem = nil
-        do { _ = try await block(token) } catch { fail(error) }
-        busyId = nil
-        await load()
+        defer { busyId = nil }
+        do {
+            let response = try await block(token)
+            guard response.success else { problem = .server(response.error); return }
+            await load()
+        } catch is CancellationError {
+            return
+        } catch {
+            fail(error)
+        }
     }
 
     /// Returns true on success. The password is blanked whatever the outcome.

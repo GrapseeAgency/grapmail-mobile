@@ -247,9 +247,6 @@ enum SessionStore {
         // teardown stays deferred inside there: it must not unregister a
         // registration that belongs to a sign-in completed in the meantime.
         NotificationRegistration.shared.sessionEnding()
-        // The reader's per-sender "Show original colours" memory is per
-        // account; it goes with the account, read while its address is still
-        // stored (the block below removes it).
         ReaderColourPrefs.clear(account: address)
         credentialsLock.withLock {
             if let id = activeAccount()?.id {

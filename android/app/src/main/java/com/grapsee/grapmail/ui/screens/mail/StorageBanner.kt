@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.grapsee.grapmail.data.Api
 import com.grapsee.grapmail.data.MailStorageResponse
 import com.grapsee.grapmail.data.SessionStore
@@ -56,9 +57,12 @@ fun StorageBanner(onOpenFiles: () -> Unit) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var usage by remember { mutableStateOf<MailStorageResponse?>(null) }
-    var dismissedLevel by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastRead by remember { mutableStateOf(0L) }
+    val sessionIds = remember(context) { SessionStore.sessionIds(context) }
+    val activeId by sessionIds.collectAsStateWithLifecycle(initialValue = null)
+    val sessionId = activeId ?: return
+    var usage by remember(sessionId) { mutableStateOf<MailStorageResponse?>(null) }
+    var dismissedWarning by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
+    var lastRead by remember(sessionId) { mutableStateOf(0L) }
     val owner = LocalLifecycleOwner.current
 
     fun read() {
@@ -66,21 +70,23 @@ fun StorageBanner(onOpenFiles: () -> Unit) {
         if (now - lastRead < 60_000) return
         lastRead = now
         scope.launch {
-            val token = SessionStore.token(context) ?: return@launch
-            usage = runCatching { Api.mailStorage(token) }
+            val session = SessionStore.snapshotAll(context).firstOrNull()?.takeIf { it.id == sessionId } ?: return@launch
+            val response = runCatching { Api.mailStorage(session.token) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 .getOrNull()?.takeIf { it.success }
+            if (SessionStore.isCurrent(context, sessionId)) usage = response
         }
     }
 
-    DisposableEffect(owner) {
+    DisposableEffect(owner, sessionId) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) read() }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
     val u = usage ?: return
-    if (u.level == "ok" || u.level == dismissedLevel) return
+    val warningId = "$sessionId:${u.level}"
+    if (u.level == "ok" || warningId == dismissedWarning) return
     val full = u.level == "full"
     val title = if (full) stringResource(R.string.mail_storage_full)
     else stringResource(R.string.mail_storage_almost_full)
@@ -100,7 +106,7 @@ fun StorageBanner(onOpenFiles: () -> Unit) {
         // Wraps at large text instead of pushing "Not now" off the banner.
         FlowRow {
             TextButton(onClick = onOpenFiles) { Text(stringResource(R.string.mail_storage_see_files)) }
-            TextButton(onClick = { dismissedLevel = u.level }) { Text(stringResource(R.string.mail_common_not_now)) }
+            TextButton(onClick = { dismissedWarning = warningId }) { Text(stringResource(R.string.mail_common_not_now)) }
         }
     }
 }

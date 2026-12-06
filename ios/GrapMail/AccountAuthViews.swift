@@ -115,7 +115,7 @@ struct SignInView: View {
                         enabled: !identifier.isEmpty && !password.isEmpty,
                         busy: busy,
                         trailing: AnyView(
-                            Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                            GrapInterfaceIcon("arrow.right")
                                 .gmFont(15, .semibold, maxSize: 24)
                                 .foregroundColor(.white)
                         )
@@ -418,7 +418,7 @@ struct TwoFactorView: View {
                     enabled: code.count == 6,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -549,7 +549,7 @@ struct BackupCodeView: View {
             content: {
                 CodeCells(length: 10, value: $code, alphanumeric: true, groupGap: true)
                 HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "info.circle")
+                    GrapInterfaceIcon("info.circle")
                         .gmFont(13)
                         .foregroundColor(GM.textTertiary)
                     Text("Backup codes are 10 characters long and can only be used once.")
@@ -569,7 +569,7 @@ struct BackupCodeView: View {
                     enabled: code.count == 10,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )

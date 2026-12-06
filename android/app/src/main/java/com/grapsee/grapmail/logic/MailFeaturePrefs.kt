@@ -31,7 +31,7 @@ class MailFeaturePrefs(context: Context) {
         set(value) { prefs.edit().putBoolean(K_SMART, value).apply() }
 
     var trackerShieldEnabled: Boolean
-        get() = prefs.getBoolean(K_SHIELD, true)
+        get() = prefs.getBoolean(K_SHIELD, false)
         set(value) { prefs.edit().putBoolean(K_SHIELD, value).apply() }
 
     var allowRemoteImages: Boolean

@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,12 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -174,7 +169,7 @@ fun RecoveryCodesScreen(onBack: () -> Unit) {
                 } else {
                     GradientButton(
                         stringResource(R.string.acct_download_codes),
-                        trailing = { Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                        trailing = { Icon(GrapGlyph.Download.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                         onClick = {
                             try {
                                 download.launch("grapmail-recovery-codes.txt")
@@ -203,7 +198,7 @@ fun RecoveryCodesScreen(onBack: () -> Unit) {
             // read is outstanding — "no" invites a generate, "unknown" must not.
             InfoCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.Key, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Key.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.acct_recovery_codes_available), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                         Text(
@@ -230,9 +225,9 @@ fun RecoveryCodesScreen(onBack: () -> Unit) {
             InfoCard {
                 Text(stringResource(R.string.acct_whats_included), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                 Spacer(Modifier.height(10.dp))
-                RecoveryPoint(Icons.Rounded.Key, stringResource(R.string.acct_10_one_time_codes), stringResource(R.string.acct_each_code_resets_the_password_once))
-                RecoveryPoint(Icons.Rounded.Download, stringResource(R.string.acct_use_at_forgot_password), stringResource(R.string.acct_enter_a_code_instead_of_the_texted))
-                RecoveryPoint(Icons.Rounded.Refresh, stringResource(R.string.acct_regenerate_anytime), stringResource(R.string.acct_a_new_set_retires_the_old_one))
+                RecoveryPoint(GrapGlyph.Key.vector, stringResource(R.string.acct_10_one_time_codes), stringResource(R.string.acct_each_code_resets_the_password_once))
+                RecoveryPoint(GrapGlyph.Download.vector, stringResource(R.string.acct_use_at_forgot_password), stringResource(R.string.acct_enter_a_code_instead_of_the_texted))
+                RecoveryPoint(GrapGlyph.Refresh.vector, stringResource(R.string.acct_regenerate_anytime), stringResource(R.string.acct_a_new_set_retires_the_old_one))
             }
             if (error != null) {
                 Spacer(Modifier.height(8.dp))
@@ -261,7 +256,7 @@ fun RecoveryCodesScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            if (copied) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                            if (copied) GrapGlyph.CheckCircle.vector else GrapGlyph.Copy.vector,
                             contentDescription = null,
                             tint = palette.primarySolid,
                             modifier = Modifier.size(14.dp),

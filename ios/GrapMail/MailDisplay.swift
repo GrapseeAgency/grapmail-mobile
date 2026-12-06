@@ -27,13 +27,20 @@ final class MailDisplay: ObservableObject {
         static let timezone = "grapmail.display.timezone"
     }
 
-    private var refreshed = false
+    private init() {}
 
-    private init() {
+    /// Load the selected account's cached appearance, or system defaults.
+    func selectAccount() {
+        guard let account = SessionStore.address?.lowercased() else {
+            compact = false
+            dateFormat = ""
+            timezone = ""
+            return
+        }
         let d = UserDefaults.standard
-        compact = d.string(forKey: Key.density) == "compact"
-        dateFormat = Self.normalized(d.string(forKey: Key.dateFormat) ?? "")
-        timezone = d.string(forKey: Key.timezone) ?? ""
+        compact = d.string(forKey: Key.density + "." + account) == "compact"
+        dateFormat = Self.normalized(d.string(forKey: Key.dateFormat + "." + account) ?? "")
+        timezone = d.string(forKey: Key.timezone + "." + account) ?? ""
     }
 
     /// The zone timestamps are drawn in.
@@ -46,29 +53,19 @@ final class MailDisplay: ObservableObject {
 
     /// Take the account's settings as the new truth and remember them.
     func apply(_ settings: ProfileSettings?) {
-        guard let settings else { return }
+        guard let settings, let account = SessionStore.address?.lowercased() else { return }
+        let generation = SessionStore.generation
         let apply = {
+            guard generation == SessionStore.generation else { return }
             self.compact = settings.density == "compact"
             self.dateFormat = Self.normalized(settings.locale.dateFormat)
             self.timezone = Self.zone(settings.locale.timezone) == nil ? "" : settings.locale.timezone
             let d = UserDefaults.standard
-            d.set(self.compact ? "compact" : "comfortable", forKey: Key.density)
-            d.set(self.dateFormat, forKey: Key.dateFormat)
-            d.set(self.timezone, forKey: Key.timezone)
+            d.set(self.compact ? "compact" : "comfortable", forKey: Key.density + "." + account)
+            d.set(self.dateFormat, forKey: Key.dateFormat + "." + account)
+            d.set(self.timezone, forKey: Key.timezone + "." + account)
         }
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
-    }
-
-    /// Re-read the account once per launch, so a change made on the website or
-    /// another device reaches this list. Called by the first row that draws.
-    func refreshOnce() {
-        guard !refreshed, let token = SessionStore.token else { return }
-        refreshed = true
-        Task {
-            if let settings = try? await ApiClient.profile(token: token).profile?.settings {
-                self.apply(settings)
-            }
-        }
     }
 
     private static func normalized(_ value: String) -> String {

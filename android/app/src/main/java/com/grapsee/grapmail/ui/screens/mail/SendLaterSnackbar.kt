@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -21,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -185,7 +184,7 @@ private fun ReceiptBar(
                 }
                 if (phase != ReceiptPhase.Undoing) {
                     IconButton(onClick = onGone) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.compose_send_later_dismiss))
+                        Icon(GrapGlyph.Close.vector, stringResource(R.string.compose_send_later_dismiss))
                     }
                 }
             }

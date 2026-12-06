@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,14 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Forward
-import androidx.compose.material.icons.automirrored.rounded.Reply
-import androidx.compose.material.icons.automirrored.rounded.ReplyAll
-import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -267,7 +260,7 @@ internal fun EarlierMessagesPill(hidden: Int, onReveal: () -> Unit, modifier: Mo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Rounded.UnfoldMore, contentDescription = null, tint = palette.textSecondary,
+            Icon(GrapGlyph.SwapVertical.vector, contentDescription = null, tint = palette.textSecondary,
                 modifier = Modifier.size(16.dp))
             Text(pluralStringResource(R.plurals.reader_earlier_messages, hidden, hidden),
                 fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.textSecondary, maxLines = 2)
@@ -339,7 +332,7 @@ internal fun ConversationHeader(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (index == 1 && facts.size > 1) {
-                            Icon(Icons.Rounded.Group, contentDescription = null, tint = palette.textSecondary,
+                            Icon(GrapGlyph.People.vector, contentDescription = null, tint = palette.textSecondary,
                                 modifier = Modifier.size(13.dp))
                         }
                         Text(fact, fontSize = 11.sp, fontWeight = FontWeight.Medium,
@@ -424,7 +417,7 @@ internal fun QuickReplyBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = null, tint = palette.primaryText,
+                Icon(GrapGlyph.Reply.vector, contentDescription = null, tint = palette.primaryText,
                     modifier = Modifier.size(18.dp))
                 Text(
                     if (targetName != null) stringResource(R.string.reader_reply_to, targetName)
@@ -435,7 +428,7 @@ internal fun QuickReplyBar(
             }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("mail-reply-more")) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.reader_reply_options),
+                    Icon(GrapGlyph.MoreVertical.vector, stringResource(R.string.reader_reply_options),
                         tint = palette.textPrimary, modifier = Modifier.size(21.dp))
                 }
                 DropdownMenu(
@@ -446,13 +439,13 @@ internal fun QuickReplyBar(
                 ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.mail_reply_all)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ReplyAll, null, tint = palette.primaryText) },
+                        leadingIcon = { Icon(GrapGlyph.ReplyAll.vector, null, tint = palette.primaryText) },
                         modifier = Modifier.testTag("mail-reply-all"),
                         onClick = { menu = false; onReplyAll() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.mail_forward)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Forward, null, tint = palette.primaryText) },
+                        leadingIcon = { Icon(GrapGlyph.Forward.vector, null, tint = palette.primaryText) },
                         modifier = Modifier.testTag("mail-forward"),
                         onClick = { menu = false; onForward() },
                     )
@@ -520,7 +513,7 @@ internal fun CollapsedMessageCard(
         if (own) {
             Box(Modifier.size(32.dp).background(palette.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Person, contentDescription = null, tint = palette.onPrimaryContainer,
+                Icon(GrapGlyph.Account.vector, contentDescription = null, tint = palette.onPrimaryContainer,
                     modifier = Modifier.size(16.dp))
             }
         } else {

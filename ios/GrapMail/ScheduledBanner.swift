@@ -252,7 +252,7 @@ private struct ScheduledBannerView: View {
             if center.phase == .cancelling {
                 ProgressView().controlSize(.small)
             } else {
-                Image(systemName: center.phase == .cancelled ? "tray.and.arrow.down" : "clock")
+                GrapInterfaceIcon(center.phase == .cancelled ? "tray.and.arrow.down" : "clock")
                     .gmFont(15, maxSize: 26)
                     .foregroundColor(GM.primarySolid)
                     .accessibilityHidden(true)
@@ -280,8 +280,7 @@ private struct ScheduledBannerView: View {
         }
         if center.phase != .cancelling {
             Button { center.dismiss() } label: {
-                Image(systemName: "xmark")
-                    .gmFont(13, .semibold, maxSize: 24)
+                GrapInterfaceIcon("xmark", size: 13, maximumSize: 24)
                     .foregroundColor(GM.textSecondary)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())

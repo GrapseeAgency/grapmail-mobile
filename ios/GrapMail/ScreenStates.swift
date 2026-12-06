@@ -158,7 +158,7 @@ private struct GMStatePanel: View {
     var body: some View {
         if #available(iOS 17.0, *) {
             ContentUnavailableView {
-                Label { title } icon: { Image(systemName: icon) }
+                Label { title } icon: { GrapInterfaceIcon(icon) }
             } description: {
                 if let message { message }
             } actions: {
@@ -172,7 +172,7 @@ private struct GMStatePanel: View {
             }
         } else {
             VStack(spacing: 10) {
-                Image(systemName: icon)
+                GrapInterfaceIcon(icon)
                     .font(.largeTitle)
                     .foregroundColor(GM.textTertiary)
                     .accessibilityHidden(true)
@@ -217,7 +217,7 @@ struct GMOfflineBanner: View {
     var body: some View {
         if network.online == false {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "wifi.slash")
+                GrapInterfaceIcon("wifi.slash")
                     .font(.footnote.weight(.semibold))
                     .accessibilityHidden(true)
                 Text("You're offline. Showing what was last loaded; changes need a connection.")

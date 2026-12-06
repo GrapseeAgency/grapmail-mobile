@@ -148,8 +148,7 @@ struct SecPasswordRequiredBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.shield")
-                    .gmFont(15, .semibold, maxSize: 24)
+                GrapInterfaceIcon("exclamationmark.shield", size: 15, maximumSize: 24)
                     .foregroundColor(SecPalette.error)
                     .accessibilityHidden(true)
                 Text(secL("Finish securing your account"))
@@ -214,8 +213,7 @@ struct SafetyNudgeCard: View {
             }
             Spacer(minLength: 0)
             Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .gmFont(13, .semibold, maxSize: 22)
+                GrapInterfaceIcon("xmark", size: 13, maximumSize: 22)
                     .foregroundColor(GM.textSecondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())

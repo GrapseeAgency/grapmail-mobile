@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -84,7 +83,7 @@ fun WizardScaffold(
             Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                 if (onBack != null) {
                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.acct_back), tint = palette.textPrimary)
+                        Icon(GrapGlyph.Back.vector, contentDescription = stringResource(R.string.acct_back), tint = palette.textPrimary)
                     }
                 }
                 Row(

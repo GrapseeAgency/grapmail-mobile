@@ -72,7 +72,7 @@ enum ApiError: Error, LocalizedError {
     /// Codes whose server sentence is written for the person reading it (it names the
     /// limit, the wait or the field). For these the server's words are shown; every
     /// other code keeps the app's own phrasing.
-    static let serverWordedCodes: Set<String> = ["FEATURE_PAUSED", "DAILY_LIMIT_REACHED", "HOURLY_LIMIT_REACHED", "SEND_LIMIT_REACHED", "TOO_MANY_RECIPIENTS", "RESET_ON_HOLD", "REFRESH_TOKEN_REUSED", "DPOP_REQUIRED", "BAD_IMPORT", "IMPORT_RUNNING", "IMPORT_BUSY", "BAD_NOTIFICATIONS", "BAD_SENDER", "BAD_TIMEZONE", "BAD_RECOVERY_KIT", "BAD_SETTINGS", "BAD_VACATION", "BAD_FORWARDING", "SENDER_IN_BOTH_LISTS", "BAD_LOCALE", "BAD_DENSITY", "BAD_SIGNATURE"]
+    static let serverWordedCodes: Set<String> = ["ATTACHMENT_UNAVAILABLE", "MAIL_DELIVERY_FAILED", "SEND_IN_PROGRESS", "FEATURE_PAUSED", "DAILY_LIMIT_REACHED", "HOURLY_LIMIT_REACHED", "SEND_LIMIT_REACHED", "TOO_MANY_RECIPIENTS", "RESET_ON_HOLD", "REFRESH_TOKEN_REUSED", "DPOP_REQUIRED", "BAD_IMPORT", "IMPORT_RUNNING", "IMPORT_BUSY", "BAD_NOTIFICATIONS", "BAD_SENDER", "BAD_TIMEZONE", "BAD_RECOVERY_KIT", "BAD_SETTINGS", "BAD_VACATION", "BAD_FORWARDING", "SENDER_IN_BOTH_LISTS", "BAD_LOCALE", "BAD_DENSITY", "BAD_SIGNATURE"]
 
     var userMessage: String {
         switch self {
@@ -86,6 +86,7 @@ enum ApiError: Error, LocalizedError {
             case "INVALID_CREDENTIALS": return String(localized: "Check your email address and password.")
             case "WEAK_PASSWORD": return String(localized: "Use at least 8 characters with a letter, a number and a symbol.")
             case "INVALID_RESET_CHALLENGE": return String(localized: "Request a new password reset code and try again.")
+            case "VERIFY_FAILED": return String(localized: "That code is not correct, or it has expired.")
             case "TWO_FACTOR_REJECTED": return String(localized: "Check your verification code and try again.")
             case "INVALID_PHONE": return String(localized: "Check the phone number and country code.")
             case "PHONE_IN_USE": return String(localized: "That phone number is already linked to another account.")
@@ -105,6 +106,7 @@ enum ApiError: Error, LocalizedError {
             case "ADDRESS_REJECTED": return String(localized: "That email address is unavailable.")
             case "ALIAS_REJECTED": return String(localized: "That email address is unavailable.")
             case "NO_RECIPIENT": return String(localized: "Add at least one recipient.")
+            case "SEND_UNCONFIRMED": return String(localized: "GrapMail could not confirm the send. Check Sent or Scheduled before retrying.")
             case "TOO_MANY_RECIPIENTS": return String(localized: "Remove some recipients and try again.")
             case "EMPTY_BODY": return String(localized: "Write a message before sending.")
             case "QUOTA_EXCEEDED": return String(localized: "Your mailbox is full. Free up some storage and try again.")
@@ -141,6 +143,7 @@ struct ErrorCarrier: Codable {
     var code: String?
     var message: String?
     var error: String?
+    var reason: String?
 }
 
 private struct EmailVerificationChallenge: Decodable {
@@ -1995,6 +1998,13 @@ struct ApiClient {
         return req
     }
 
+    private static func isSessionRejection(_ http: HTTPURLResponse, data: Data) -> Bool {
+        guard http.statusCode == 401 else { return false }
+        let error = try? decoder.decode(ErrorCarrier.self, from: data)
+        if error?.code == "WRONG_PASSWORD" || error?.code == "CODE_REJECTED" { return false }
+        return !(http.url?.path.hasSuffix("/auth/phone/verify") == true && error?.reason == "mismatch")
+    }
+
     static func authenticatedResponse(for request: URLRequest, bearer: String?) async throws -> (Data, HTTPURLResponse) {
         let generation = SessionStore.generation
         var request = request
@@ -2012,7 +2022,7 @@ struct ApiClient {
             guard let http = response as? HTTPURLResponse else {
                 throw ApiError.http(status: -1, code: nil, message: "No response")
             }
-            guard http.statusCode == 401, let rejected = sentBearer, generation == SessionStore.generation else {
+            guard let rejected = sentBearer, generation == SessionStore.generation, isSessionRejection(http, data: data) else {
                 return (data, http)
             }
 
@@ -2345,7 +2355,9 @@ struct ApiClient {
     /// Step 2: the code and the new password are checked together, by design.
     static func resetPassword(challengeId: String, code: String, password: String) async throws -> ResetPasswordResponse {
         let body = try encoder.encode(ResetPasswordRequest(challengeId: challengeId, code: code, password: password))
-        return try await request("/grapsee/auth/reset-password", method: "POST", body: body)
+        let response: ResetPasswordResponse = try await request("/grapsee/auth/reset-password", method: "POST", body: body)
+        guard response.success else { throw ApiError.http(status: 200, code: response.code, message: response.error ?? "") }
+        return response
     }
 
     /// Step 1 of adding a recovery email: a 6-digit code goes to `email`, and a
@@ -2359,7 +2371,11 @@ struct ApiClient {
     /// Step 2: the code proves the address, and only then is it saved as verified.
     static func confirmRecoveryEmail(token: String, verificationToken: String, code: String) async throws -> RecoveryEmailConfirmResponse {
         let body = try encoder.encode(RecoveryEmailConfirmRequest(token: verificationToken, code: code))
-        return try await request("/grapsee/auth/account/recovery-email/confirm", method: "POST", body: body, bearer: token)
+        let response: RecoveryEmailConfirmResponse = try await request("/grapsee/auth/account/recovery-email/confirm", method: "POST", body: body, bearer: token)
+        guard response.success == true, response.recoveryEmailVerified == true else {
+            throw ApiError.http(status: 200, code: nil, message: "")
+        }
+        return response
     }
 
     /// Phone -> partially hidden address. A full address only ever reaches the
@@ -2386,7 +2402,9 @@ struct ApiClient {
     /// the proof of possession, the bearer token is who it belongs to.
     static func linkPhone(sessionToken: String, phoneToken: String) async throws -> LinkPhoneResponse {
         let body = try encoder.encode(LinkPhoneRequest(phoneToken: phoneToken))
-        return try await request("/grapsee/auth/account/profile", method: "PATCH", body: body, bearer: sessionToken)
+        let response: LinkPhoneResponse = try await request("/grapsee/auth/account/profile", method: "PATCH", body: body, bearer: sessionToken)
+        guard response.success else { throw ApiError.http(status: 200, code: response.code, message: response.error ?? "") }
+        return response
     }
 
     // ── Security sector ─────────────────────────────────────────────────────
@@ -2437,7 +2455,12 @@ struct ApiClient {
             }
         }
         let data = try JSONSerialization.data(withJSONObject: body)
-        return try await request("/grapsee/auth/account/profile", method: "PATCH", body: data, bearer: token)
+        let response: ProfileResponse = try await request("/grapsee/auth/account/profile", method: "PATCH", body: data, bearer: token)
+        guard response.success else {
+            throw ApiError.http(status: 200, code: response.code,
+                                message: response.error ?? String(localized: "The change could not be saved. Try again."))
+        }
+        return response
     }
 
     /// A profile-settings write is `patchProfile` with the `settings` object
@@ -2540,11 +2563,15 @@ struct ApiClient {
 
     private static func requestFailure(data: Data, http: HTTPURLResponse) -> ApiError {
         let carrier = try? decoder.decode(ErrorCarrier.self, from: data)
+        let path = http.url?.path ?? ""
+        let phoneChallenge = path.hasSuffix("/auth/reset-password") || path.hasSuffix("/auth/phone/verify")
+        let verificationCode = phoneChallenge && carrier?.reason != nil && (http.statusCode == 401 || http.statusCode == 410)
+            ? "VERIFY_FAILED" : nil
         Logger(subsystem: "com.grapsee.grapmail", category: "API")
             .error("HTTP \(http.statusCode) code=\(carrier?.code ?? "-", privacy: .private)")
         return ApiError.http(
             status: http.statusCode,
-            code: carrier?.code,
+            code: carrier?.code ?? verificationCode,
             message: carrier?.message ?? carrier?.error ?? "")
     }
 
@@ -2621,7 +2648,9 @@ struct ApiClient {
 
     static func revokeSession(token: String, id: String) async throws -> ProfileResponse {
         let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id
-        return try await request("/grapsee/auth/account/sessions?id=\(encoded)", method: "DELETE", bearer: token)
+        let response: ProfileResponse = try await request("/grapsee/auth/account/sessions?id=\(encoded)", method: "DELETE", bearer: token)
+        guard response.success else { throw ApiError.http(status: 200, code: nil, message: response.error ?? "") }
+        return response
     }
 
     static func activity(token: String) async throws -> ActivityResponse {
@@ -2666,7 +2695,9 @@ struct ApiClient {
     /// phone goes quiet immediately.
     static func revokeDevice(token: String, id: String) async throws -> DeviceRevokeResponse {
         let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id
-        return try await request("/grapsee/auth/devices/\(encoded)/revoke", method: "POST", bearer: token)
+        let response: DeviceRevokeResponse = try await request("/grapsee/auth/devices/\(encoded)/revoke", method: "POST", bearer: token)
+        guard response.success else { throw ApiError.http(status: 200, code: response.code, message: response.error ?? "") }
+        return response
     }
 
     /// Record this device's attestation level ("none", "app_attest",

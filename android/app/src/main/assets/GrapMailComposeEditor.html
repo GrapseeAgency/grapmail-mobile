@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>
-:root { color-scheme: light dark; font: 15px system-ui; }
+:root { color-scheme: light dark; font: normal 16px/1.5 system-ui; -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-bottom: 1px solid GrayText; }
-button, select { min-height: 40px; min-width: 40px; border: 0; border-radius: 6px; background: ButtonFace; color: ButtonText; font-size: 14px; }
-#message { padding: 12px 8px; min-height: 145px; outline: none; overflow-wrap: anywhere; white-space: pre-wrap; }
+nav { display: flex; overflow-x: auto; gap: 4px; padding: 6px; border-bottom: 1px solid GrayText; }
+button, select { flex: 0 0 auto; min-height: 44px; min-width: 40px; border: 0; border-radius: 6px; background: ButtonFace; color: ButtonText; font: inherit; font-size: 0.875rem; }
+#message { min-width: 0; font-size: var(--gm-draft-font, 1rem); padding: 12px 8px; min-height: 145px; outline: none; overflow-wrap: anywhere; white-space: pre-wrap; }
 #message:empty::before { content: attr(aria-label); color: GrayText; pointer-events: none; }
 #message img { max-width: 100%; height: auto; border-radius: 4px; }
 #message img[data-missing] { min-width: 60px; min-height: 30px; outline: 1px dashed GrayText; }
@@ -53,7 +53,7 @@ const CID = /^[^\s"'<>]{1,250}$/;
 function cidOf(element) {
   const own = element.getAttribute('data-cid');
   if (own && CID.test(own)) return own;
-  const src = element.getAttribute('src') || '';
+  const src = element.getAttribute('data-cid-src') || element.getAttribute('src') || '';
   return src.startsWith('cid:') && CID.test(src.slice(4)) ? src.slice(4) : null;
 }
 function copyImage(child, publishing) {
@@ -69,6 +69,8 @@ function copyImage(child, publishing) {
     image.setAttribute('style', 'max-width:100%;height:auto;border:0');
   } else {
     image.setAttribute('data-cid', cid);
+    const restored = child.getAttribute('src') || '';
+    if (/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(restored)) previews.set(cid, restored);
     const preview = previews.get(cid);
     if (preview) image.setAttribute('src', preview);
     else image.setAttribute('data-missing', '');
@@ -226,6 +228,8 @@ function applyFormat(command, value) {
   publish();
 }
 message.addEventListener('input', publish);
+message.addEventListener('focus', () => window.GrapMailDraft?.editingFocus(true));
+message.addEventListener('blur', () => window.GrapMailDraft?.editingFocus(false));
 message.addEventListener('paste', event => {
   event.preventDefault();
   document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') ?? '');

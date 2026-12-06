@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -13,16 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.MarkEmailRead
-import androidx.compose.material.icons.rounded.MoveToInbox
-import androidx.compose.material.icons.rounded.Snooze
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -103,7 +94,7 @@ private fun SwipeChoiceRow(title: String, current: SwipeAction, tag: String, onP
                 Text(title, fontSize = 15.sp, color = palette.textPrimary)
                 Text(currentLabel, fontSize = 13.sp, color = palette.textSecondary)
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = palette.textTertiary,
+            Icon(GrapGlyph.Chevron.vector, null, tint = palette.textTertiary,
                 modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -115,7 +106,7 @@ private fun SwipeChoiceRow(title: String, current: SwipeAction, tag: String, onP
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                     },
                     leadingIcon = { Icon(swipeActionIcon(action), null, tint = swipeActionTint(action)) },
-                    trailingIcon = if (selected) ({ Icon(Icons.Rounded.Check, null, tint = palette.primarySolid) }) else null,
+                    trailingIcon = if (selected) ({ Icon(GrapGlyph.Check.vector, null, tint = palette.primarySolid) }) else null,
                     onClick = {
                         open = false
                         if (!selected) onPick(action)
@@ -153,13 +144,13 @@ internal fun swipeActionLabel(action: SwipeAction): String = stringResource(
 )
 
 internal fun swipeActionIcon(action: SwipeAction): ImageVector = when (action) {
-    SwipeAction.Archive -> Icons.Rounded.Archive
-    SwipeAction.Trash -> Icons.Rounded.Delete
-    SwipeAction.ReadToggle -> Icons.Rounded.MarkEmailRead
-    SwipeAction.Star -> Icons.Rounded.Star
-    SwipeAction.Snooze -> Icons.Rounded.Snooze
-    SwipeAction.Move -> Icons.Rounded.MoveToInbox
-    SwipeAction.None -> Icons.Rounded.Block
+    SwipeAction.Archive -> GrapGlyph.Archive.vector
+    SwipeAction.Trash -> GrapGlyph.Trash.vector
+    SwipeAction.ReadToggle -> GrapGlyph.Read.vector
+    SwipeAction.Star -> GrapGlyph.Star.filledVector
+    SwipeAction.Snooze -> GrapGlyph.Clock.vector
+    SwipeAction.Move -> GrapGlyph.Inbox.vector
+    SwipeAction.None -> GrapGlyph.Block.vector
 }
 
 /** The ink each action is drawn in, here and behind the row (MailSwipeRow.kt). */

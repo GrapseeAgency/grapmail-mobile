@@ -522,14 +522,14 @@ struct MailSnapshotView: View {
                 )
             case "mail-thread":
                 return AnyView(
-                secondary(ThreadView(vm: model, e2e: e2e, id: "t-m1",
-                                     isThread: true, onBack: {}, onReply: { _, _ in },
+                secondary(ThreadView(vm: model, account: profile, e2e: e2e, id: "t-m1",
+                                     isThread: true, onBack: {}, onForward: { _ in },
                                      onStepPrev: { _ in }, onStepNext: { _ in }, onContacts: {}))
                 )
             case "mail-thread-encrypted":
                 return AnyView(
-                secondary(ThreadView(vm: model, e2e: e2e, id: "t-m9",
-                                     isThread: true, onBack: {}, onReply: { _, _ in },
+                secondary(ThreadView(vm: model, account: profile, e2e: e2e, id: "t-m9",
+                                     isThread: true, onBack: {}, onForward: { _ in },
                                      onStepPrev: { _ in }, onStepNext: { _ in }, onContacts: {}))
                 )
             // The live reader again, over a message whose only part is HTML: the
@@ -540,8 +540,8 @@ struct MailSnapshotView: View {
             // bytes on a reserved address, which proves nothing about the gate.
             case "mail-thread-images":
                 return AnyView(
-                secondary(ThreadView(vm: model, e2e: e2e, id: "t-n2",
-                                     isThread: true, onBack: {}, onReply: { _, _ in },
+                secondary(ThreadView(vm: model, account: profile, e2e: e2e, id: "t-n2",
+                                     isThread: true, onBack: {}, onForward: { _ in },
                                      onStepPrev: { _ in }, onStepNext: { _ in }, onContacts: {}))
                 )
             case "mail-compose":

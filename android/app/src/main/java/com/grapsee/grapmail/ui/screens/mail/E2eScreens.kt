@@ -1,6 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
-import com.grapsee.grapmail.ui.components.gmIsNarrowWindow
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
 import com.grapsee.grapmail.ui.components.GMLayout
 import androidx.compose.foundation.layout.heightIn
@@ -23,10 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,7 +100,7 @@ private fun E2eRow(label: String, value: String, mono: Boolean = true) {
     val palette = LocalPalette.current
     // A 150dp label column leaves a fingerprint too little room at large text
     // or on a cover screen: there the value goes under its label instead.
-    if (gmPrefersStackedRows() || gmIsNarrowWindow()) {
+    if (gmPrefersStackedRows()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, fontSize = 13.sp, color = palette.textSecondary)
             Text(value, fontSize = 13.sp, color = palette.textPrimary,
@@ -214,7 +210,7 @@ fun E2eStatusScreen(vm: E2eViewModel, onBack: () -> Unit, onSetup: () -> Unit,
                     modifier = Modifier.padding(vertical = 16.dp).testTag("gm-e2e-probing"))
                 false -> E2eCard(stringResource(R.string.mail_e2e_encryption_not_available_device)) {
                     Row {
-                        Icon(Icons.Rounded.Warning, null, tint = palette.error,
+                        Icon(GrapGlyph.Warning.vector, null, tint = palette.error,
                             modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -238,8 +234,8 @@ fun E2eStatusScreen(vm: E2eViewModel, onBack: () -> Unit, onSetup: () -> Unit,
                     }
                     E2eCard(headline, tag = "gm-e2e-state-${state.state3}") {
                         Row {
-                            Icon(if (state.state3 == "unlocked") Icons.Rounded.Shield
-                            else Icons.Rounded.Lock,
+                            Icon(if (state.state3 == "unlocked") GrapGlyph.Shield.vector
+                            else GrapGlyph.Lock.vector,
                                 null, tint = if (state.state3 == "unlocked") palette.primarySolid
                                 else palette.textSecondary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))

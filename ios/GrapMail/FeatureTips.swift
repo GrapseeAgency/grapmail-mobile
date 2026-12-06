@@ -321,7 +321,7 @@ struct SnoozeTip: Tip {
     var id: String { "gm.tip.snooze" }
     var title: Text { Text("Snooze for later") }
     var message: Text? { Text("Tap More to snooze the selected mail until a better time.") }
-    var image: Image? { Image(systemName: "clock") }
+    var image: Image? { GrapInterfaceIcon("clock") }
     var actions: [Action] { FeatureTipState.actions }
     var rules: [Rule] {
         [
@@ -340,7 +340,7 @@ struct SafetyScoreTip: Tip {
     var id: String { "gm.tip.safety-score" }
     var title: Text { Text("Your account safety score", tableName: "SecurityCenter") }
     var message: Text? { Text("Tap a step to make your account harder to break into.", tableName: "SecurityCenter") }
-    var image: Image? { Image(systemName: "checkmark.shield") }
+    var image: Image? { GrapInterfaceIcon("checkmark.shield") }
     var actions: [Action] { FeatureTipState.actions }
     var rules: [Rule] {
         [

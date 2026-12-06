@@ -51,17 +51,16 @@ object MailDisplayPrefs {
     var matchWallpaper by mutableStateOf(false)
         private set
 
-    @Volatile private var loaded = false
+    private var loadedAccount: String? = null
     @Volatile private var appearanceLoaded = false
 
-    fun ensureLoaded(context: Context) {
-        if (loaded) return
+    private fun loadAccount(context: Context, account: String) {
+        if (loadedAccount == account) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        compact = prefs.getString(K_DENSITY, "comfortable") == "compact"
-        dateFormat = normalizeDateFormat(prefs.getString(K_DATE, "") ?: "")
-        timezone = prefs.getString(K_ZONE, "") ?: ""
-        loaded = true
-        ensureAppearanceLoaded(context)
+        compact = prefs.getString("$K_DENSITY.$account", "comfortable") == "compact"
+        dateFormat = normalizeDateFormat(prefs.getString("$K_DATE.$account", "") ?: "")
+        timezone = prefs.getString("$K_ZONE.$account", "") ?: ""
+        loadedAccount = account
     }
 
     /** Reads only the device-local appearance setting. Cheap, and safe to call from the theme. */
@@ -82,26 +81,28 @@ object MailDisplayPrefs {
     }
 
     /** Take the account's settings as the new truth and remember them. */
-    fun apply(context: Context, settings: ProfileSettingsDto?) {
+    fun apply(context: Context, address: String, settings: ProfileSettingsDto?) {
         settings ?: return
+        val account = address.lowercase()
         compact = settings.density == "compact"
         dateFormat = normalizeDateFormat(settings.locale.dateFormat)
         timezone = settings.locale.timezone.trim().takeIf { zoneOrNull(it) != null } ?: ""
-        loaded = true
+        loadedAccount = account
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(K_DENSITY, if (compact) "compact" else "comfortable")
-            .putString(K_DATE, dateFormat)
-            .putString(K_ZONE, timezone)
+            .putString("$K_DENSITY.$account", if (compact) "compact" else "comfortable")
+            .putString("$K_DATE.$account", dateFormat)
+            .putString("$K_ZONE.$account", timezone)
             .apply()
     }
 
     /** Re-read the account so a change made on another device shows up here. */
     suspend fun refresh(context: Context) {
-        ensureLoaded(context)
-        val token = SessionStore.token(context) ?: return
-        runCatching { Api.profile(token).profile?.settings }
+        val session = SessionStore.snapshot(context) ?: return
+        loadAccount(context, session.address.lowercase())
+        runCatching { Api.profile(session.token).profile?.settings }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .getOrNull()
-            ?.let { apply(context, it) }
+            ?.let { if (SessionStore.isCurrent(context, session.id)) apply(context, session.address, it) }
     }
 
     /** The zone timestamps are drawn in. */

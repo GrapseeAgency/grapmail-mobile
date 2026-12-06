@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -33,20 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.FolderZip
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Slideshow
-import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -274,7 +261,7 @@ private fun ImageAttachmentTile(
         } else {
             Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Rounded.Image, contentDescription = null, tint = palette.primarySolid,
+                Icon(GrapGlyph.Photo.vector, contentDescription = null, tint = palette.primarySolid,
                     modifier = Modifier.size(24.dp))
                 Text(name, fontSize = 11.sp, color = palette.textSecondary, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
@@ -342,9 +329,9 @@ private fun FileAttachmentCard(
                     fontSize = 12.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            AttachmentAction(Icons.Rounded.Download, stringResource(R.string.reader_attach_save_named, name),
+            AttachmentAction(GrapGlyph.Download.vector, stringResource(R.string.reader_attach_save_named, name),
                 busy = saving, tag = "mail-attachment-save", onClick = onSave)
-            AttachmentAction(Icons.Rounded.Share, stringResource(R.string.reader_attach_share_named, name),
+            AttachmentAction(GrapGlyph.Share.vector, stringResource(R.string.reader_attach_share_named, name),
                 busy = sharing, tag = "mail-attachment-share", onClick = onShare)
         }
         // The outcome is the app's own words about what happened, shown against
@@ -383,20 +370,20 @@ private fun fileTypeIcon(a: MailAttachmentDto): ImageVector {
     val mime = a.mimeType?.lowercase().orEmpty()
     val ext = a.extension()
     return when {
-        a.isPdf() -> Icons.Rounded.PictureAsPdf
-        mime.startsWith("image/") -> Icons.Rounded.Image
-        mime.startsWith("video/") -> Icons.Rounded.VideoFile
-        mime.startsWith("audio/") -> Icons.Rounded.AudioFile
-        mime == "text/calendar" || ext == "ics" -> Icons.Rounded.Event
+        a.isPdf() -> GrapGlyph.FilePdf.vector
+        mime.startsWith("image/") -> GrapGlyph.Photo.vector
+        mime.startsWith("video/") -> GrapGlyph.FileVideo.vector
+        mime.startsWith("audio/") -> GrapGlyph.FileAudio.vector
+        mime == "text/calendar" || ext == "ics" -> GrapGlyph.Calendar.vector
         ext in setOf("zip", "rar", "7z", "gz", "tgz", "tar") || mime.contains("zip") || mime.contains("compressed") ->
-            Icons.Rounded.FolderZip
+            GrapGlyph.FileZip.vector
         ext in setOf("xls", "xlsx", "csv", "ods", "numbers") || mime.contains("spreadsheet") || mime.contains("excel") ->
-            Icons.Rounded.TableChart
+            GrapGlyph.Table.vector
         ext in setOf("ppt", "pptx", "key", "odp") || mime.contains("presentation") || mime.contains("powerpoint") ->
-            Icons.Rounded.Slideshow
+            GrapGlyph.Presentation.vector
         ext in setOf("doc", "docx", "odt", "rtf", "txt", "md", "pages") || mime.startsWith("text/") ||
-            mime.contains("word") -> Icons.Rounded.Description
-        else -> Icons.Rounded.AttachFile
+            mime.contains("word") -> GrapGlyph.Note.vector
+        else -> GrapGlyph.Attachment.vector
     }
 }
 
@@ -590,7 +577,7 @@ private fun AttachmentImageViewer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onDismiss, modifier = Modifier.testTag("mail-image-viewer-close")) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.mail_common_close), tint = palette.textPrimary)
+                    Icon(GrapGlyph.Close.vector, stringResource(R.string.mail_common_close), tint = palette.textPrimary)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(current.name ?: stringResource(R.string.mail_attachment), fontSize = 15.sp,
@@ -602,9 +589,9 @@ private fun AttachmentImageViewer(
                     }
                 }
                 val name = current.name ?: stringResource(R.string.mail_attachment)
-                AttachmentAction(Icons.Rounded.Download, stringResource(R.string.reader_attach_save_named, name),
+                AttachmentAction(GrapGlyph.Download.vector, stringResource(R.string.reader_attach_save_named, name),
                     busy = saving(current.id), tag = "mail-image-viewer-save") { onSave(current) }
-                AttachmentAction(Icons.Rounded.Share, stringResource(R.string.reader_attach_share_named, name),
+                AttachmentAction(GrapGlyph.Share.vector, stringResource(R.string.reader_attach_share_named, name),
                     busy = sharing(current.id), tag = "mail-image-viewer-share") { onShare(current) }
             }
             notices[current.id]?.let { note ->
@@ -632,7 +619,7 @@ private fun ZoomableAttachmentPage(
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             if (tooLarge || failed) {
-                Icon(Icons.Rounded.Image, null, tint = palette.primarySolid, modifier = Modifier.size(40.dp))
+                Icon(GrapGlyph.Photo.vector, null, tint = palette.primarySolid, modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.reader_viewer_too_large), fontSize = 14.sp, color = palette.textSecondary)
                 TextButton(onClick = onOpenElsewhere) { Text(stringResource(R.string.mail_attach_open_another_app)) }

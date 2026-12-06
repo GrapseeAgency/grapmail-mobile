@@ -39,13 +39,13 @@ actor Outbox {
     /// The failure table, pure so GrapMailTests/OutboxTests can hold it (and
     /// Android's OutboxRetryPolicy says the same): a 4xx the server decided on
     /// is final; 408, 429, 5xx and no answer at all are retried later.
-    static func isFinalRefusal(status: Int) -> Bool {
-        (400..<500).contains(status) && status != 408 && status != 429
+    static func isFinalRefusal(status: Int, code: String? = nil) -> Bool {
+        (400..<500).contains(status) && status != 408 && status != 429 && code != "SEND_IN_PROGRESS"
     }
 
     /// The delivery states the server reports for a send it accepted.
     static func accepted(_ status: String?) -> Bool {
-        status == "sent" || status == "queued" || status == "delivered"
+        status == "sent" || status == "queued" || status == "delivered" || status == "sending"
     }
 
     /// Older than `maxAge`: handed back as a failure rather than sent days late.
@@ -133,7 +133,7 @@ actor Outbox {
                 }
                 if !item.draftId.isEmpty { _ = try? await ApiClient.mailDeleteMessage(token: token, id: item.draftId) }
                 sentAny = true
-            } catch let ApiError.http(status, _, message) where Self.isFinalRefusal(status: status) {
+            } catch let ApiError.http(status, code, message) where Self.isFinalRefusal(status: status, code: code) {
                 // The server decided: retrying would get the same answer.
                 done.insert(item.id)
                 await notifyFailed(item, reason: message.isEmpty ? String(localized: "The server refused it.") : message)

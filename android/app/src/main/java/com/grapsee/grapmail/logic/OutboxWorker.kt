@@ -39,12 +39,12 @@ internal object OutboxRetryPolicy {
 
     /** What a failed send means: an HTTP answer by its status, anything else (no connection) is a retry. */
     fun shouldRetry(error: Throwable): Boolean = when (error) {
-        is ApiException -> retryableStatus(error.status)
+        is ApiException -> error.code == "SEND_IN_PROGRESS" || retryableStatus(error.status)
         else -> true
     }
 
     /** The delivery states the server reports for a send it accepted. */
-    fun accepted(status: String?): Boolean = status == "sent" || status == "queued" || status == "delivered"
+    fun accepted(status: String?): Boolean = status == "sent" || status == "queued" || status == "delivered" || status == "sending"
 
     /** Older than [Outbox.MAX_AGE_MS]: given up on, because mail is time-sensitive. */
     fun expired(createdAt: Long, now: Long): Boolean = now - createdAt > Outbox.MAX_AGE_MS

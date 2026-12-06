@@ -1,14 +1,12 @@
 package com.grapsee.grapmail.ui.screens.account
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,6 +128,7 @@ fun RecoveryEmailScreen(
             }
             try {
                 Api.confirmRecoveryEmail(session.token, tokenValue, code)
+                if (!SessionStore.isCurrent(context, session.id)) return@launch
                 busy = false
                 verificationToken = null
                 confirmed = true
@@ -185,7 +184,7 @@ fun RecoveryEmailScreen(
                     busy = busy,
                     trailing = {
                         Spacer(Modifier.size(10.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                     },
                 )
                 if (error != null) {
@@ -236,7 +235,7 @@ fun RecoveryEmailScreen(
                     busy = busy,
                     trailing = {
                         Spacer(Modifier.size(10.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                     },
                 )
                 if (error != null) {
@@ -265,7 +264,7 @@ fun RecoveryEmailScreen(
                 showLabel = false,
                 keyboard = KeyboardType.Email,
                 leading = {
-                    Icon(Icons.Rounded.Mail, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(20.dp))
+                    Icon(GrapGlyph.Mail.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(20.dp))
                 },
             )
             Spacer(Modifier.height(16.dp))

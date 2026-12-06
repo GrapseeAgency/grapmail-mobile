@@ -71,7 +71,7 @@ struct RecoveryEmailView: View {
                     title: String(localized: "Why it matters", comment: "Info panel title (recovery email screen)"),
                     body: String(localized: "GrapMail resets passwords by email only. Without a verified recovery email, a forgotten password can lock you out.", comment: "Info panel text (recovery email screen)"),
                     icon: {
-                        Image(systemName: "lock.shield")
+                        GrapInterfaceIcon("lock.shield")
                             .gmFont(15, .medium)
                             .foregroundColor(GM.primarySolid)
                     }
@@ -85,7 +85,7 @@ struct RecoveryEmailView: View {
                     enabled: looksLikeEmail,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -137,7 +137,7 @@ struct RecoveryEmailView: View {
                     enabled: code.count == 6,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -216,15 +216,18 @@ struct RecoveryEmailView: View {
 
     private func confirm() {
         guard let signed = verificationToken, code.count == 6, !busy else { return }
+        let generation = SessionStore.generation
         guard let token = SessionStore.token else { error = String(localized: "Your session has expired. Sign in again.", comment: "Error when the session has expired"); return }
         busy = true; error = nil; notice = nil
         Task {
             defer { busy = false }
             do {
                 _ = try await ApiClient.confirmRecoveryEmail(token: token, verificationToken: signed, code: code)
+                guard generation == SessionStore.generation else { return }
                 verificationToken = nil
                 withAnimation { confirmed = true }
             } catch {
+                guard generation == SessionStore.generation else { return }
                 self.error = apiMessage(error, fallback: String(localized: "That code is not correct.", comment: "Error message shown when the server gives no reason (recovery email screen)"))
                 if apiCode(error) == "CODE_EXPIRED" { code = "" }
             }

@@ -132,7 +132,7 @@ struct NotificationFiltersView: View {
                             }
                             Spacer()
                             if s.mode == mode.value {
-                                Image(systemName: "checkmark").foregroundColor(GM.primarySolid)
+                                GrapInterfaceIcon("checkmark").foregroundColor(GM.primarySolid)
                             }
                         }
                         .contentShape(Rectangle())

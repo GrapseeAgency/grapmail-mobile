@@ -3,12 +3,17 @@ package com.grapsee.grapmail.logic
 import com.grapsee.grapmail.R
 import com.grapsee.grapmail.ui.i18n.CoreStrings
 import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Validation rules mirroring the real backend exactly — the UI enforces what
  * the server enforces, so no round-trip is ever wasted on a predictable 4xx.
  */
 object Validators {
+
+    private val birthdayTimeZone = TimeZone.getTimeZone("UTC")
 
     private fun realBirthday() = CoreStrings.get(R.string.core_validator_birthday_invalid) { "Enter a real birthday." }
 
@@ -22,11 +27,13 @@ object Validators {
     fun birthday(year: Int?, month: Int?, day: Int?): Pair<String?, String?> {
         if (year == null || month == null || day == null) return null to null
         if (year < 1900 || month !in 1..12 || day !in 1..31) return null to realBirthday()
-        val cal = Calendar.getInstance()
-        cal.setLenient(false)
+        // Birthdays are calendar dates. Use the same Gregorian UTC day as the server.
+        val cal = GregorianCalendar(birthdayTimeZone).apply {
+            clear()
+            isLenient = false
+        }
         return try {
             cal.set(year, month - 1, day, 0, 0, 0)
-            cal.timeInMillis
             val time = cal.timeInMillis
             if (time > System.currentTimeMillis()) return null to realBirthday()
             val age = ageFrom(time)
@@ -37,11 +44,11 @@ object Validators {
         }
     }
 
-    private fun iso(y: Int, m: Int, d: Int) = "%04d-%02d-%02d".format(y, m, d)
+    private fun iso(y: Int, m: Int, d: Int) = String.format(Locale.ROOT, "%04d-%02d-%02d", y, m, d)
 
     fun ageFrom(timeMillis: Long): Int {
-        val now = Calendar.getInstance()
-        val then = Calendar.getInstance().apply { timeInMillis = timeMillis }
+        val now = GregorianCalendar(birthdayTimeZone)
+        val then = GregorianCalendar(birthdayTimeZone).apply { timeInMillis = timeMillis }
         var age = now.get(Calendar.YEAR) - then.get(Calendar.YEAR)
         val beforeBirthday = now.get(Calendar.MONTH) < then.get(Calendar.MONTH) ||
             (now.get(Calendar.MONTH) == then.get(Calendar.MONTH) && now.get(Calendar.DAY_OF_MONTH) < then.get(Calendar.DAY_OF_MONTH))

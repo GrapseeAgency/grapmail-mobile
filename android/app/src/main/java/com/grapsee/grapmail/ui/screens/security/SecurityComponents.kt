@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,16 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -110,7 +101,7 @@ fun SecurityRow(
             trailing != null -> trailing()
             chip != null && !stackBadge -> StatusChip(chip, chipTone)
             onClick != null -> Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                GrapGlyph.Chevron.vector,
                 contentDescription = null,
                 tint = palette.textTertiary,
                 modifier = Modifier.size(20.dp),
@@ -201,7 +192,7 @@ fun SessionCard(
         }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(13.dp))
+            Icon(GrapGlyph.Clock.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(13.dp))
             // The reference row is "browser · city" over an absolute date and time.
             // There is no GeoIP source, so the city is omitted rather than invented;
             // the browser and the masked IP are real, and an absolute time is what a
@@ -240,10 +231,10 @@ fun SessionCard(
 fun ActivityRow(event: ActivityDto) {
     val palette = LocalPalette.current
     val (icon, tint) = when {
-        event.severity == "critical" -> Icons.Rounded.ErrorOutline to palette.error
-        event.severity == "warning" -> Icons.Rounded.WarningAmber to palette.warnInk
-        event.type == "signin" -> Icons.Rounded.CheckCircle to palette.success
-        else -> Icons.Rounded.Info to palette.primarySolid
+        event.severity == "critical" -> GrapGlyph.Alert.vector to palette.error
+        event.severity == "warning" -> GrapGlyph.Warning.vector to palette.warnInk
+        event.type == "signin" -> GrapGlyph.CheckCircle.vector to palette.success
+        else -> GrapGlyph.Info.vector to palette.primarySolid
     }
     Row(
         Modifier
@@ -443,7 +434,7 @@ fun BulletCard(title: String, bullets: List<String>) {
         Spacer(Modifier.height(10.dp))
         bullets.forEach { line ->
             Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.success, modifier = Modifier.size(15.dp))
+                Icon(GrapGlyph.Check.vector, contentDescription = null, tint = palette.success, modifier = Modifier.size(15.dp))
                 Text(line, fontSize = 13.sp, lineHeight = 18.sp, color = palette.textSecondary, modifier = Modifier.weight(1f))
             }
         }
@@ -460,7 +451,7 @@ fun CannotBeUndoneCard(text: String = stringResource(R.string.acct_cannot_be_und
             .border(1.dp, palette.error.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top,
     ) {
-        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = palette.error, modifier = Modifier.size(17.dp))
+        Icon(GrapGlyph.Alert.vector, contentDescription = null, tint = palette.error, modifier = Modifier.size(17.dp))
         Text(text, fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary, modifier = Modifier.weight(1f))
     }
 }
@@ -474,7 +465,7 @@ fun InfoNoteCard(title: String? = null, body: String) {
             .background(palette.softFill).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top,
     ) {
-        Icon(Icons.Rounded.Info, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(17.dp))
+        Icon(GrapGlyph.Info.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(17.dp))
         Column(Modifier.weight(1f)) {
             if (title != null) Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Text(body, fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary)
@@ -491,7 +482,7 @@ fun BackLink(label: String, onClick: () -> Unit) {
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+        Icon(GrapGlyph.Back.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
         Text(" $label", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.primarySolid)
     }
 }
@@ -583,7 +574,7 @@ fun CodeListGrid(
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                                 Icon(
-                                    if (copiedOne == code) Icons.Rounded.CheckCircle else androidx.compose.material.icons.Icons.Rounded.ContentCopy,
+                                    if (copiedOne == code) GrapGlyph.CheckCircle.vector else GrapGlyph.Copy.vector,
                                     contentDescription = stringResource(R.string.acct_copy_code, code),
                                     tint = palette.textTertiary,
                                     modifier = Modifier.size(14.dp),

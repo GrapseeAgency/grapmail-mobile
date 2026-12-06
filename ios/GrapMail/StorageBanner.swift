@@ -45,10 +45,11 @@ struct StorageBanner: View {
     @State private var usage: MailStorageResponse?
     @State private var dismissedLevel: String?
     @State private var lastRead = Date.distantPast
+    @State private var usageGeneration: UUID?
 
     var body: some View {
         Group {
-            if let u = usage, u.level != "ok", u.level != dismissedLevel {
+            if usageGeneration == SessionStore.generation, let u = usage, u.level != "ok", u.level != dismissedLevel {
                 let warning = u.level == "warning"
                 VStack(alignment: .leading, spacing: 4) {
                     Text(u.level == "full" ? "Your storage is full" : "Your storage is almost full")
@@ -76,16 +77,25 @@ struct StorageBanner: View {
                 .accessibilityIdentifier("mail-storage-banner")
             }
         }
-        .task { await read() }
+        .task(id: SessionStore.generation) { await read() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { Task { await read() } }
         }
     }
 
     private func read() async {
+        let generation = SessionStore.generation
+        if usageGeneration != generation {
+            usage = nil
+            dismissedLevel = nil
+            lastRead = .distantPast
+            usageGeneration = generation
+        }
         guard Date().timeIntervalSince(lastRead) >= 60, let token = SessionStore.token else { return }
         lastRead = Date()
-        if let read = try? await ApiClient.mailStorage(token), read.success { usage = read }
+        let read = try? await ApiClient.mailStorage(token)
+        guard !Task.isCancelled, generation == SessionStore.generation else { return }
+        usage = read?.success == true ? read : nil
     }
 
     private static func percent(_ p: Double) -> String {

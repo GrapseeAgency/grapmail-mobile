@@ -1,15 +1,12 @@
 package com.grapsee.grapmail.ui.screens.account
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -117,7 +114,7 @@ fun FindAddressScreen(
                 busy = busy,
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
             if (error != null) {
@@ -144,7 +141,7 @@ fun FindAddressScreen(
             showLabel = false,
             keyboard = KeyboardType.Phone,
             leading = {
-                Icon(Icons.Rounded.Phone, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(20.dp))
+                Icon(GrapGlyph.Handset.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(20.dp))
             },
         )
         Spacer(Modifier.height(8.dp))
@@ -177,7 +174,7 @@ fun AddressFoundScreen(
                 onClick = { onBackToSignIn(state.foundAddressFull) },
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
             Spacer(Modifier.height(4.dp))
@@ -208,7 +205,7 @@ fun AddressFoundScreen(
         Spacer(Modifier.height(18.dp))
         InfoCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconTile(Icons.Rounded.Mail)
+                IconTile(GrapGlyph.Mail.vector)
                 Spacer(Modifier.size(12.dp))
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.acct_your_grapmail_address), fontSize = 12.sp, color = palette.textSecondary)

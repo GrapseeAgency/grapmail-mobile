@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.datastore.preferences.core.Preferences
@@ -66,10 +67,10 @@ object SessionStore {
     @Volatile private var cachedSession: SessionSnapshot? = null
     @Volatile private var sessionCacheKnown = false
 
-    private fun sessionId(prefs: Preferences): String? =
-        if (prefs[KEY_TOKEN] == null) null else prefs[KEY_SESSION] ?: prefs[KEY_IV]
-
-    fun sessionIds(context: Context) = context.sessionStore.data.map(::sessionId).distinctUntilChanged()
+    fun sessionIds(context: Context) = context.sessionStore.data
+        .map { prefs -> readBlob(prefs)?.let(::activeRecord)?.id }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
 
     // ── multi-account blob ──────────────────────────────────────────────────
 
@@ -163,7 +164,7 @@ object SessionStore {
         val legacyToken = open(prefs[KEY_TOKEN], prefs[KEY_IV]) ?: return null
         val address = prefs[KEY_ADDRESS] ?: return null
         val record = StoredSession(
-            id = prefs[KEY_SESSION] ?: UUID.randomUUID().toString(),
+            id = prefs[KEY_SESSION] ?: prefs[KEY_IV] ?: return null,
             address = address,
             name = prefs[KEY_NAME] ?: "",
             expiresAt = normaliseExpiry(prefs[KEY_EXPIRES]?.toLongOrNull() ?: 0L),
@@ -189,10 +190,13 @@ object SessionStore {
         prefs.remove(KEY_EXPIRES)
     }
 
-    private fun activeFrom(blob: SessionBlob): SessionSnapshot? {
-        val active = blob.sessions.firstOrNull {
+    private fun activeRecord(blob: SessionBlob): StoredSession? =
+        blob.sessions.firstOrNull {
             it.address.equals(blob.activeAddress ?: "", ignoreCase = true)
-        } ?: blob.sessions.firstOrNull() ?: return null
+        } ?: blob.sessions.firstOrNull()
+
+    private fun activeFrom(blob: SessionBlob): SessionSnapshot? {
+        val active = activeRecord(blob) ?: return null
         return SessionSnapshot(
             active.id, active.token, active.address,
             normaliseExpiry(active.expiresAt), active.refreshToken,
@@ -258,10 +262,7 @@ object SessionStore {
         // safe: edit is atomic, and a stale answer only discards a cache file.
         val prefs = context.sessionStore.data.first()
         val blob = readBlob(prefs) ?: return false
-        val active = blob.sessions.firstOrNull {
-            it.address.equals(blob.activeAddress ?: "", ignoreCase = true)
-        } ?: blob.sessions.firstOrNull() ?: return false
-        return active.id == id
+        return activeRecord(blob)?.id == id
     }
 
     // AndroidKeyStore AES-GCM keys are random-IV by default: the cipher must
@@ -399,7 +400,7 @@ object SessionStore {
 
     /** The person signed out (or deleted the account — the caller then forgets the record). */
     suspend fun clearIfCurrent(context: Context, id: String): Boolean =
-        removeSessions(context, { RememberedAccounts.Ending.SignedOut }) { it.id == id }
+        removeSessions(context, { RememberedAccounts.Ending.SignedOut }, expectedActiveId = id) { it.id == id }
 
     /**
      * The server refused [token]. Why it ended is whatever the refresh layer
@@ -431,6 +432,7 @@ object SessionStore {
     private suspend fun removeSessions(
         context: Context,
         ending: (StoredSession) -> RememberedAccounts.Ending,
+        expectedActiveId: String? = null,
         matches: (StoredSession) -> Boolean,
     ): Boolean =
         withContext(Dispatchers.IO + NonCancellable) {
@@ -441,6 +443,7 @@ object SessionStore {
                 var removedIds = emptySet<String>()
                 context.sessionStore.edit { prefs ->
                     val blob = readBlob(prefs) ?: return@edit
+                    if (expectedActiveId != null && activeRecord(blob)?.id != expectedActiveId) return@edit
                     if (blob.sessions.none(matches)) return@edit
                     val remaining = blob.sessions.filterNot(matches)
                     removedIds = blob.sessions.filter(matches).map { it.id }.toSet()

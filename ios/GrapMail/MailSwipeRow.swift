@@ -210,26 +210,23 @@ private struct SwipeActionGlyph: View {
         case .archive, .restore, .trash:
             SwipeActionIcon(trash: kind == .trash, restore: kind == .restore, progress: progress)
         default:
-            Image(systemName: symbol)
-                .resizable()
-                .scaledToFit()
-                .font(.body.weight(.semibold))
+            GrapSymbol(glyph, size: 20, filled: kind == .star)
                 .foregroundColor(ink)
                 .padding(2)
                 .accessibilityHidden(true)
         }
     }
 
-    private var symbol: String {
+    private var glyph: GrapGlyph {
         switch kind {
-        case .read: return "envelope.open"
-        case .unread: return "envelope.badge"
-        case .star: return "star.fill"
-        case .unstar: return "star.slash"
-        case .snooze: return "clock"
-        case .move: return "folder"
-        case .archive, .restore: return "archivebox"
-        case .trash: return "trash"
+        case .read: return .read
+        case .unread: return .unread
+        case .star: return .star
+        case .unstar: return .starOff
+        case .snooze: return .clock
+        case .move: return .folder
+        case .archive, .restore: return .archive
+        case .trash: return .trash
         }
     }
 }

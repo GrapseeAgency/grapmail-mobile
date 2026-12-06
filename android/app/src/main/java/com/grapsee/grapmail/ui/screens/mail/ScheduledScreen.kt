@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
 import com.grapsee.grapmail.ui.components.gmMaxWidth
 import com.grapsee.grapmail.ui.components.GMLayout
@@ -12,9 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -102,7 +100,7 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
                     .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mail_common_back), tint = palette.textPrimary,
+                Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = palette.textPrimary,
                     modifier = Modifier.size(22.dp))
             }
             Text(stringResource(R.string.mail_scheduled_title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
@@ -132,7 +130,7 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
                     message = state.error)
             }
             state.messages.isEmpty() -> {
-                EmptyState(Icons.Rounded.Schedule, stringResource(R.string.states_scheduled_empty_title),
+                EmptyState(GrapGlyph.Clock.vector, stringResource(R.string.states_scheduled_empty_title),
                     body = stringResource(R.string.mail_scheduled_empty))
             }
             else -> {

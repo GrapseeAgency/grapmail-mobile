@@ -172,9 +172,8 @@ internal fun QuotedTextChip(expanded: Boolean, onToggle: () -> Unit, modifier: M
 }
 
 /**
- * A plain-text body at the reading size, its trailing quoted history folded
- * behind [QuotedTextChip]. Selectable is left to the system share / print
- * paths the card already has; this only draws.
+ * Selectable plain text at the reading size, with trailing quoted history
+ * folded behind [QuotedTextChip].
  */
 @Composable
 internal fun PlainMailBody(

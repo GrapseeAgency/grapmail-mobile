@@ -70,8 +70,7 @@ struct InboxBriefCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .gmFont(12, .semibold, maxSize: 20)
+                    GrapInterfaceIcon("xmark", size: 12, maximumSize: 20)
                         .foregroundColor(GM.textTertiary)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -180,14 +179,13 @@ struct InboxInsightFilterChip: View {
         HStack(spacing: 0) {
             Button(action: onClear) {
                 HStack(spacing: 6) {
-                    Image(systemName: kind.symbol)
+                    GrapInterfaceIcon(kind.symbol)
                         .gmFont(12, .semibold, maxSize: 20)
                         .accessibilityHidden(true)
                     Text(kind.filterTitle)
                         .gmFont(13, .semibold)
                         .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "xmark.circle.fill")
-                        .gmFont(13, maxSize: 22)
+                    GrapInterfaceIcon("xmark.circle.fill", size: 13, maximumSize: 22)
                         .accessibilityHidden(true)
                 }
                 .foregroundColor(.white)
@@ -214,8 +212,7 @@ struct InboxInsightFilterChip: View {
 struct CodeCopiedToast: View {
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .gmFont(14, .semibold, maxSize: 24)
+            GrapInterfaceIcon("checkmark.circle.fill", size: 14, maximumSize: 24)
                 .accessibilityHidden(true)
             Text("Code copied", comment: "Confirmation after copying a sign-in code; never includes the code")
                 .gmFont(14, .semibold)

@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.mailfeatures
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -186,6 +185,21 @@ class MailDigest(
          * [knownSenders] the person's priority senders (the categorizer's
          * known set).
          */
+        fun freshCodes(rows: List<MailMessageDto>, box: MailBox, nowMillis: Long): Map<String, String> {
+            val codeBox = box == MailBox.Inbox || box == MailBox.All || box == MailBox.Starred ||
+                box == MailBox.Archive || box == MailBox.Snoozed
+            val codes = LinkedHashMap<String, String>()
+            if (!codeBox) return codes
+            for (row in rows) {
+                if (row.isE2eEncrypted || row.direction == "outbound") continue
+                val at = parseMailInstant(row.createdAt)?.toEpochMilli() ?: continue
+                if (nowMillis - at <= CODE_WINDOW_MS && at - nowMillis <= FUTURE_SKEW_MS) {
+                    CodeFinder.find(row)?.let { codes[row.id] = it }
+                }
+            }
+            return codes
+        }
+
         fun of(
             rows: List<MailMessageDto>,
             box: MailBox,
@@ -197,14 +211,9 @@ class MailDigest(
         ): MailDigest {
             if (rows.isEmpty()) return Empty
             val inbox = box == MailBox.Inbox
-            // The same five boxes as iOS's MailboxView.codeBoxes (All mail is
-            // its `.others`); scripts/api-parity.py compares the two sets.
-            val codeBox = box == MailBox.Inbox || box == MailBox.All || box == MailBox.Starred ||
-                box == MailBox.Archive || box == MailBox.Snoozed
             val self = me?.trim()?.lowercase(Locale.ROOT).orEmpty()
             val reply = LinkedHashSet<String>()
             val packages = LinkedHashSet<String>()
-            val codes = LinkedHashMap<String, String>()
             for (row in rows) {
                 if (row.isE2eEncrypted || row.direction == "outbound") continue
                 val at = parseMailInstant(row.createdAt)?.toEpochMilli()
@@ -214,11 +223,8 @@ class MailDigest(
                         .any { it.kind == CardKind.TRACKING }
                     if (tracking) packages += row.id
                 }
-                if (codeBox && at != null && nowMillis - at <= CODE_WINDOW_MS && at - nowMillis <= FUTURE_SKEW_MS) {
-                    CodeFinder.find(row)?.let { codes[row.id] = it }
-                }
             }
-            return MailDigest(reply, packages, codes)
+            return MailDigest(reply, packages, freshCodes(rows, box, nowMillis))
         }
     }
 }
@@ -420,7 +426,7 @@ fun GoodMorningCard(
                 onClick = { onFilter(null); state.dismiss() },
                 modifier = Modifier.testTag("mail-morning-dismiss"),
             ) {
-                Icon(Icons.Rounded.Close, dismissLabel, tint = palette.textTertiary, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Close.vector, dismissLabel, tint = palette.textTertiary, modifier = Modifier.size(18.dp))
             }
         }
         if (active != null) {
@@ -460,6 +466,6 @@ fun DigestFilterChip(filter: DigestFilter, onClear: () -> Unit, modifier: Modifi
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.primarySolid,
             modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(6.dp))
-        Icon(Icons.Rounded.Close, null, tint = palette.primarySolid, modifier = Modifier.size(16.dp))
+        Icon(GrapGlyph.Close.vector, null, tint = palette.primarySolid, modifier = Modifier.size(16.dp))
     }
 }

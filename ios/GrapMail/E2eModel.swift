@@ -39,6 +39,8 @@ final class E2eModel: ObservableObject {
 
     private var snapshotSeeded = false
     private var session: MailE2e.Unlocked?
+    private var unlockGeneration = 0
+    private var unlocking = false
     private var localRead: Task<Void, Never>?
 
     func seedForSnapshot(record: MailE2e.Identity?, published: MailE2eKeys?,
@@ -114,11 +116,12 @@ final class E2eModel: ObservableObject {
     /// kit is the private halves locked a second time, under the new recovery key.
     /// The recovery key itself is shown once and kept nowhere.
     func createRecoveryKey() {
-        guard !snapshotSeeded, let t = token else { return }
+        guard !snapshotSeeded, !state.busy, let t = token else { return }
         guard let unlocked = session else {
             note(String(localized: "Unlock your key first: the recovery kit is made from it.", comment: "End-to-end encryption status note"), bad: true)
             return
         }
+        let generation = SessionStore.generation
         state.busy = true
         Task {
             let recoveryKey = MailE2e.generateRecoveryKey()
@@ -126,6 +129,7 @@ final class E2eModel: ObservableObject {
             let made = await Task.detached {
                 E2eModel.attempt { try MailE2e.buildRecoveryKit(unlocked, recoveryKey: recoveryKey) }
             }.value
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             switch made {
             case .failure(let error):
                 state.busy = false
@@ -133,6 +137,7 @@ final class E2eModel: ObservableObject {
             case .success(let kit):
                 do {
                     let saved = try await ApiClient.e2eRecoverySave(token: t, kit: kit)
+                    guard !Task.isCancelled, generation == SessionStore.generation else { return }
                     state.busy = false
                     if saved.success {
                         state.recoveryKitExists = true
@@ -142,6 +147,7 @@ final class E2eModel: ObservableObject {
                         note(saved.error ?? String(localized: "The recovery kit was not saved.", comment: "End-to-end encryption status note"), bad: true)
                     }
                 } catch {
+                    guard !Task.isCancelled, generation == SessionStore.generation else { return }
                     state.busy = false
                     note(Self.describe(error), bad: true)
                 }
@@ -155,15 +161,18 @@ final class E2eModel: ObservableObject {
     /// Remove the stored kit. Encrypted mail then cannot be recovered on a new device.
     func removeRecoveryKit() {
         guard !snapshotSeeded, let t = token else { return }
+        let generation = SessionStore.generation
         state.busy = true
         Task {
             do {
                 let r = try await ApiClient.e2eRecoveryRemove(token: t)
+                guard generation == SessionStore.generation else { return }
                 state.busy = false
                 if r.success { state.recoveryKitExists = false }
                 note(r.success ? String(localized: "The recovery key was removed. Keep this device safe: it now holds the only copy of your key.", comment: "End-to-end encryption status note")
                                : (r.error ?? String(localized: "The recovery kit was not removed.", comment: "End-to-end encryption status note")), bad: !r.success)
             } catch {
+                guard generation == SessionStore.generation else { return }
                 state.busy = false
                 note(Self.describe(error), bad: true)
             }
@@ -187,16 +196,19 @@ final class E2eModel: ObservableObject {
             note(String(localized: "That recovery key is not valid. It has 28 letters and numbers.", comment: "End-to-end encryption status note"), bad: true)
             return
         }
+        let generation = SessionStore.generation
         state.busy = true
         Task {
             let status: E2eRecoveryStatus
             do {
                 status = try await ApiClient.e2eRecoveryStatus(token: t, includeKit: true)
             } catch {
+                guard !Task.isCancelled, generation == SessionStore.generation else { return }
                 state.busy = false
                 note(Self.describe(error), bad: true)
                 return
             }
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             guard status.success, let kit = status.kit else {
                 state.busy = false
                 if status.success { state.recoveryKitExists = false }
@@ -211,6 +223,7 @@ final class E2eModel: ObservableObject {
                     return (identity, try MailE2e.unlock(identity, passphrase: passphrase))
                 }
             }.value
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             state.busy = false
             switch restored {
             case .failure(let error):
@@ -253,10 +266,12 @@ final class E2eModel: ObservableObject {
     /// or to believe their key is gone.
     func loadPublished() {
         guard !snapshotSeeded, let t = token else { return }
+        let generation = SessionStore.generation
         Task {
             do {
                 let r = try await ApiClient.mailE2eKeys(t)
-                state.publishedLoaded = true
+                guard !Task.isCancelled, generation == SessionStore.generation else { return }
+                state.publishedLoaded = r.success
                 if r.success {
                     state.published = r.published ? r.keys : nil
                     state.publishedError = nil
@@ -264,7 +279,8 @@ final class E2eModel: ObservableObject {
                     state.publishedError = r.error ?? String(localized: "The key directory did not answer.", comment: "End-to-end encryption: error reading the published key")
                 }
             } catch {
-                state.publishedLoaded = true
+                guard !Task.isCancelled, generation == SessionStore.generation else { return }
+                state.publishedLoaded = false
                 state.publishedError = Self.describe(error)
             }
         }
@@ -280,6 +296,7 @@ final class E2eModel: ObservableObject {
             note(String(localized: "The two passphrases do not match.", comment: "End-to-end encryption status note"), bad: true)
             return
         }
+        let generation = SessionStore.generation
         state.busy = true
         // Both the identity generation and the first unlock sit behind
         // Task.detached, exactly as seal() and decrypt() do: setup derives up
@@ -295,6 +312,7 @@ final class E2eModel: ObservableObject {
                     return (identity, try MailE2e.unlock(identity, passphrase: passphrase))
                 }
             }.value
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             switch made {
             case .failure(let error):
                 state.busy = false
@@ -326,11 +344,13 @@ final class E2eModel: ObservableObject {
 
     private func publishNow() async {
         guard let t = token, let record = state.record else { return }
+        let generation = SessionStore.generation
         state.busy = true
         do {
             let r = try await ApiClient.mailE2ePublish(
                 t, encryptionPublicKey: record.encryption.publicKey,
                 signingPublicKey: record.signing?.publicKey)
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             state.busy = false
             if r.success {
                 loadPublished()
@@ -342,6 +362,7 @@ final class E2eModel: ObservableObject {
                 note(r.error ?? String(localized: "The directory refused those keys.", comment: "End-to-end encryption status note"), bad: true)
             }
         } catch {
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             state.busy = false
             note(Self.describe(error), bad: true)
         }
@@ -349,10 +370,12 @@ final class E2eModel: ObservableObject {
 
     func unpublish() {
         guard !snapshotSeeded, let t = token else { return }
+        let generation = SessionStore.generation
         state.busy = true
         Task {
             do {
                 let r = try await ApiClient.mailE2eUnpublish(t)
+                guard generation == SessionStore.generation else { return }
                 state.busy = false
                 loadPublished()
                 note(r.success
@@ -360,6 +383,7 @@ final class E2eModel: ObservableObject {
                     : r.error ?? String(localized: "The directory did not remove the key.", comment: "End-to-end encryption status note"),
                     bad: !r.success)
             } catch {
+                guard generation == SessionStore.generation else { return }
                 state.busy = false
                 note(Self.describe(error), bad: true)
             }
@@ -367,7 +391,11 @@ final class E2eModel: ObservableObject {
     }
 
     func unlock(passphrase: String) {
-        guard !snapshotSeeded, let record = state.record else { return }
+        guard !snapshotSeeded, !state.busy, let record = state.record else { return }
+        let generation = SessionStore.generation
+        unlockGeneration += 1
+        let request = unlockGeneration
+        unlocking = true
         state.busy = true
         Task {
             // Two 600k-round derivations per press: off the main actor, same
@@ -375,6 +403,9 @@ final class E2eModel: ObservableObject {
             let opened = await Task.detached {
                 E2eModel.attempt { try MailE2e.unlock(record, passphrase: passphrase) }
             }.value
+            guard request == unlockGeneration,
+                  !Task.isCancelled, generation == SessionStore.generation else { return }
+            unlocking = false
             state.busy = false
             switch opened {
             case .success(let s):
@@ -407,13 +438,19 @@ final class E2eModel: ObservableObject {
     }
 
     func unlockWithBiometrics() {
-        guard !snapshotSeeded, let record = state.record, let k = identityKey else { return }
+        guard !snapshotSeeded, !state.busy, let record = state.record, let k = identityKey else { return }
+        let generation = SessionStore.generation
+        unlockGeneration += 1
+        let request = unlockGeneration
         let expected = record.encryption.publicKey
         let reason = String(localized: "Unlock your encryption key", comment: "Face ID prompt reason for the end-to-end encryption key")
         Task {
             let outcome = await Task.detached {
                 BiometricKeyWrap.open(accountKey: k, expectedPublicKey: expected, reason: reason)
             }.value
+            guard request == unlockGeneration,
+                  !Task.isCancelled, generation == SessionStore.generation,
+                  state.record?.encryption.publicKey == expected else { return }
             switch outcome {
             case .opened(let s):
                 session = s
@@ -429,6 +466,9 @@ final class E2eModel: ObservableObject {
 
     func lock() {
         guard !snapshotSeeded else { return }
+        unlockGeneration += 1
+        if unlocking { state.busy = false }
+        unlocking = false
         session = nil
         state.unlocked = false
         note(String(localized: "Locked.", comment: "End-to-end encryption status note"), bad: false)
@@ -445,6 +485,8 @@ final class E2eModel: ObservableObject {
     /// is called from every sign-out door and from the expiry handler.
     func clearForSignOut() {
         localRead?.cancel()
+        unlockGeneration += 1
+        unlocking = false
         session = nil
         state = State()
     }
@@ -456,6 +498,7 @@ final class E2eModel: ObservableObject {
                  bad: true)
             return
         }
+        let generation = SessionStore.generation
         state.busy = true
         Task {
             // Four 600k-round derivations (unwrap old, wrap new, twice over):
@@ -475,6 +518,7 @@ final class E2eModel: ObservableObject {
                     }
                 }
             }.value
+            guard !Task.isCancelled, generation == SessionStore.generation else { return }
             state.busy = false
             switch done {
             case .success:
@@ -488,8 +532,9 @@ final class E2eModel: ObservableObject {
     }
 
     func removeKey() {
-        guard !snapshotSeeded else { return }
+        guard !snapshotSeeded, !state.busy else { return }
         localRead?.cancel()
+        unlockGeneration += 1
         state.busy = true
         // Both names: the stable one, and the token-keyed one a v0.3.0 build
         // may still have on disk. "Remove the key from this device" that left
@@ -506,15 +551,18 @@ final class E2eModel: ObservableObject {
 
     func lookup(addresses: [String]) {
         guard !snapshotSeeded, let t = token else { return }
+        let generation = SessionStore.generation
         state.busy = true
         Task {
             do {
                 let r = try await ApiClient.mailE2eLookup(t, addresses: addresses)
+                guard generation == SessionStore.generation else { return }
                 state.busy = false
                 state.lookup = r.success ? r.results : []
                 state.lookupFor = addresses
                 if !r.success { note(r.error ?? String(localized: "The directory did not answer.", comment: "End-to-end encryption status note"), bad: true) }
             } catch {
+                guard generation == SessionStore.generation else { return }
                 state.busy = false
                 note(Self.describe(error), bad: true)
             }
@@ -529,6 +577,8 @@ final class E2eModel: ObservableObject {
             note(String(localized: "Your key is locked — unlock it before sending encrypted mail.", comment: "End-to-end encryption status note"), bad: true)
             return nil
         }
+        let generation = SessionStore.generation
+        let unlockRequest = unlockGeneration
         let signing: MailE2e.KeyPairB64? = s.signingPrivateKey.map {
             MailE2e.KeyPairB64(publicKey: s.signingPublicKey ?? "", privateKey: $0)
         }
@@ -539,6 +589,7 @@ final class E2eModel: ObservableObject {
                                              signing: signing)
             }
         }.value
+        guard !Task.isCancelled, generation == SessionStore.generation, unlockRequest == unlockGeneration else { return nil }
         switch result {
         case .success(let envelope):
             return MailE2e.envelopeJson(envelope)

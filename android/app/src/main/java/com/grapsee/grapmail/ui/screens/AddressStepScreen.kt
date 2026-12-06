@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,12 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,7 +75,7 @@ fun AddressStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> U
                 enabled = state.chosenHandle.isNotBlank(),
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
         },
@@ -94,7 +89,7 @@ fun AddressStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> U
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Spark.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(stringResource(R.string.acct_suggested_for_you), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
@@ -133,7 +128,7 @@ fun AddressStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> U
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Edit, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Edit.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(stringResource(R.string.acct_create_your_own), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
@@ -169,7 +164,7 @@ fun AddressStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> U
                             Text("@grapsee.com", fontSize = 14.sp, color = palette.textSecondary)
                             Spacer(Modifier.width(6.dp))
                             Icon(
-                                Icons.Rounded.ExpandMore,
+                                GrapGlyph.Expand.vector,
                                 contentDescription = stringResource(R.string.acct_domain),
                                 tint = palette.textTertiary,
                                 modifier = Modifier.size(18.dp),
@@ -211,7 +206,7 @@ fun AddressStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> U
                             .background(palette.success),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(12.dp))
+                        Icon(GrapGlyph.Check.vector, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(12.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.acct_this_address_is_available), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.success)

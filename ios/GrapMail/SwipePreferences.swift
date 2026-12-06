@@ -116,8 +116,7 @@ private struct SwipeChoiceRow: View {
     var body: some View {
         GMAdaptiveStack(spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .gmFont(15, maxSize: 28)
+                GrapInterfaceIcon(symbol, size: 15, maximumSize: 28)
                     .foregroundColor(GM.textSecondary)
                     .frame(width: iconColumn)
                     .accessibilityHidden(true)
@@ -130,20 +129,18 @@ private struct SwipeChoiceRow: View {
             Menu {
                 Picker(String(localized: title), selection: $choice) {
                     ForEach(SwipeChoice.allCases) { option in
-                        Label(option.title, systemImage: option.symbol).tag(option)
+                        Label { Text(option.title) } icon: { GrapInterfaceIcon(option.symbol) }.tag(option)
                     }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: choice.symbol)
-                        .gmFont(13, .semibold, maxSize: 22)
+                    GrapInterfaceIcon(choice.symbol, size: 13, maximumSize: 22)
                     Text(choice.title)
                         .gmFont(14, .semibold)
                         .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .gmFont(10, .semibold, maxSize: 18)
+                    GrapInterfaceIcon("chevron.up.chevron.down", size: 10, maximumSize: 18)
                 }
                 .foregroundColor(GM.primarySolid)
                 .padding(.horizontal, 12)

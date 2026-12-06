@@ -142,8 +142,7 @@ struct NotMeConfirmSheet: View {
 
     private func bullet(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "checkmark")
-                .gmFont(13, .semibold, maxSize: 22)
+            GrapInterfaceIcon("checkmark", size: 13, maximumSize: 22)
                 .foregroundColor(GM.textSecondary)
                 .accessibilityHidden(true)
             Text(text)
@@ -307,7 +306,7 @@ struct AccountSecuredView: View {
         ) {
             InfoCard {
                 HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "checkmark.shield")
+                    GrapInterfaceIcon("checkmark.shield")
                         .gmFont(14)
                         .foregroundColor(SecPalette.success)
                         .accessibilityHidden(true)

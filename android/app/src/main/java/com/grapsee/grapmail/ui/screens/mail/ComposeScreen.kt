@@ -1,11 +1,14 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -32,18 +35,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,16 +56,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EmojiEmotions
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PersonAddAlt1
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +66,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,19 +82,16 @@ import androidx.compose.ui.res.stringResource
 import com.grapsee.grapmail.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.grapsee.grapmail.data.MailAttachmentDto
 import com.grapsee.grapmail.logic.MailboxViewModel
-import com.grapsee.grapmail.ui.components.GMLayout
 import com.grapsee.grapmail.ui.components.GMMotion
-import com.grapsee.grapmail.ui.components.GradientButton
-import com.grapsee.grapmail.ui.components.OutlineButton
-import com.grapsee.grapmail.ui.components.gmIsNarrowWindow
-import com.grapsee.grapmail.ui.components.gmMaxWidth
 import com.grapsee.grapmail.ui.components.rememberMotionReduced
 import com.grapsee.grapmail.ui.theme.LocalPalette
 import kotlinx.coroutines.ensureActive
@@ -139,17 +128,9 @@ import kotlinx.coroutines.launch
  * names one of this app's own providers are refused, so a drag can never make
  * the app attach its own private files.
  *
- * ── ROOM ────────────────────────────────────────────────────────────────────
- * The top bar (close, title, send later, Send) never scrolls: it sits above the
- * keyboard (the screen is padded by the IME inset; system bars and cutouts are
- * padded by the root, MainActivity), so Send is always one tap away, in a
- * landscape phone with the keyboard up too. Everything under it is one column
- * that scrolls as a whole when the window is short or the font is large (the
- * body then gets a fixed-height box instead of the leftover height). On a wide
- * window (tablet, desktop / Chromebook / DeX window, wide split screen) the
- * form keeps [GMLayout.Compose] and is centred. File chips lay out in as many
- * columns as fit (ReaderAdaptive.kt), the bottom actions stack in a very narrow
- * window or at very large font, and the emoji row scrolls sideways.
+ * The header stays outside the scrollable form. The
+ * editor has its own bounded viewport inside the form so both the caret and
+ * the surrounding controls can scroll after the keyboard resizes the screen.
  */
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -161,15 +142,20 @@ fun ComposeScreen(
     mode: String = "reply",
     onBack: () -> Unit,
     initialRecipient: String = "",
+    onReplyAccepted: ((status: String, detail: String?) -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val state by vm.compose.collectAsStateWithLifecycle()
+    val inlineReply = onReplyAccepted != null
+    var started by rememberSaveable { mutableStateOf(false) }
+    var openedReplyKeyboard by rememberSaveable { mutableStateOf(false) }
     val waitingForDraft = mode == "draft" && !state.accepted && state.draftId != replyId
+    val waitingForMessage = waitingForDraft || (inlineReply && (!started || state.inReplyTo != replyId))
     val profileState by profile.state.collectAsStateWithLifecycle()
     val e2eState by e2e.state.collectAsStateWithLifecycle()
-    val attached = remember { mutableStateListOf<MailAttachmentDto>() }
+    val attached = state.attachments
     // An uploaded image waiting for the editor to place it, and the last
     // compatibility report the person chose to send past.
     var pendingImage by remember { mutableStateOf<InlineImage?>(null) }
@@ -179,7 +165,6 @@ fun ComposeScreen(
     var uploading by remember { mutableStateOf(false) }
     var preparingSend by remember { mutableStateOf(false) }
     // Sentences the non-composable callbacks below report, read once here.
-    val noticeRemoveAttachments = stringResource(R.string.mail_compose_remove_attachments_for_draft)
     val noticeMaxAttachments = stringResource(R.string.mail_compose_max_attachments)
     val noticeMaxAttachmentsImages = stringResource(R.string.mail_compose_max_attachments_images)
     val noticeEncryptedNoAttachments = stringResource(R.string.mail_compose_encrypted_no_attachments)
@@ -200,17 +185,15 @@ fun ComposeScreen(
     var droppedText by remember { mutableStateOf<DroppedText?>(null) }
     val saveDraft: (() -> Unit) -> Unit = { onSaved ->
         if (!uploading && !preparingSend && !state.sending && !state.accepted) {
-            if (attached.isEmpty()) vm.saveDraft(onSaved)
-            else notice = noticeRemoveAttachments
+            vm.saveDraft(onSaved)
         }
     }
     val close = {
         if (!state.sending && !uploading && !preparingSend) {
             // The body alone does not qualify: the seeded signature is not
             // the person's content. An edit, a recipient, or a subject is.
-            if (!waitingForDraft && !state.accepted && (attached.isNotEmpty() ||
-                    state.userEdited ||
-                    listOf(state.to, state.cc, state.subject).any { it.isNotBlank() })
+            if (!waitingForMessage && !state.accepted && (attached.isNotEmpty() || state.userEdited ||
+                    (!inlineReply && listOf(state.to, state.cc, state.bcc, state.subject).any { it.isNotBlank() }))
             ) {
                 saveDraft(onBack)
             } else {
@@ -219,8 +202,15 @@ fun ComposeScreen(
         }
     }
     BackHandler(onBack = close)
-    var showCc by remember { mutableStateOf(false) }
-    var showEmoji by remember { mutableStateOf(false) }
+    var showCc by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(waitingForMessage) {
+        if (inlineReply && !waitingForMessage && state.cc.isNotBlank()) showCc = true
+    }
+    LaunchedEffect(state.draftId) {
+        if (state.draftId == replyId && (state.cc.isNotBlank() || state.bcc.isNotBlank())) showCc = true
+    }
+    var showAttachments by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
     var showFormatting by remember { mutableStateOf(false) }
     // The encryption choice. It can only be ON when this device holds an
     // unlocked key -- a toggle that sealed with a locked key would fail on
@@ -236,6 +226,15 @@ fun ComposeScreen(
         val me = vm.state.value.accountAddress
         (me?.let { s.signatures[it] } ?: "").ifBlank { s.signature }
     } ?: "").trim()
+    LaunchedEffect(waitingForMessage, signature) {
+        if (inlineReply && !waitingForMessage && signature.isNotBlank()) {
+            vm.composeSeed { draft ->
+                if (!draft.userEdited && draft.body.isEmpty() && !draft.accepted) {
+                    draft.copy(body = "\n\n-- \n$signature")
+                } else draft
+            }
+        }
+    }
 
     LaunchedEffect(Unit) { profile.load() }
     LaunchedEffect(Unit) { e2e.load(includeDirectory = false) }
@@ -245,7 +244,6 @@ fun ComposeScreen(
     // its fields from the full server row; a blank one gets the signature
     // appended as editable text. Both run once per opened target, so a
     // rotation does not double-append what the person already edited.
-    var started by rememberSaveable { mutableStateOf(false) }
     var prepared by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(replyId, signature) {
         if (!started) {
@@ -255,7 +253,7 @@ fun ComposeScreen(
         if (prepared) return@LaunchedEffect
         if (replyId.isNotBlank()) {
             prepared = true
-            vm.prepareReply(replyId, mode, signature)
+            vm.prepareReply(replyId, mode, signature, inlineReply)
         } else if (signature.isNotBlank()) {
             vm.composeSeed { s ->
                 if (s.body.isBlank()) s.copy(body = "\n\n-- \n$signature") else s
@@ -285,7 +283,7 @@ fun ComposeScreen(
             uploading = true
             scope.launch {
                 try {
-                    uploadOne(vm, context, uri, attached) { notice = it }
+                    uploadOne(vm, context, uri) { notice = it }
                 } finally {
                     uploading = false
                 }
@@ -309,7 +307,7 @@ fun ComposeScreen(
             try {
                 val placed = uploadInlineImage(vm, context, uri) { notice = it }
                 if (placed != null) {
-                    attached.add(placed.first)
+                    vm.addComposeAttachment(placed.first)
                     if (placed.second.contentId.isNotEmpty()) pendingImage = placed.second
                 }
             } finally {
@@ -342,7 +340,7 @@ fun ComposeScreen(
             }
         }
     }
-    val canTakeDrop = { !waitingForDraft && !state.sending && !state.accepted && !preparingSend }
+    val canTakeDrop = { !waitingForMessage && !state.sending && !state.accepted && !preparingSend }
     // One handler for both drop surfaces: the screen (Compose) and the
     // formatting editor (a WebView, which receives its own drag events).
     val handleDrop: (android.view.DragEvent) -> Boolean = handleDrop@{ event ->
@@ -377,8 +375,8 @@ fun ComposeScreen(
             scope.launch {
                 try {
                     for (uri in files) {
-                        if (attached.size >= 20) { notice = noticeMaxAttachments; break }
-                        uploadOne(vm, context, uri, attached) { notice = it }
+                        if (vm.compose.value.attachments.size >= 20) { notice = noticeMaxAttachments; break }
+                        uploadOne(vm, context, uri) { notice = it }
                     }
                 } finally {
                     permissions?.release()
@@ -519,14 +517,14 @@ fun ComposeScreen(
             },
         )
     }
-    val sendEnabled = !waitingForDraft && !state.sending && !state.accepted && !preparingSend && !uploading && !state.pendingSend
+    val sendEnabled = !waitingForMessage && !state.sending && !state.accepted && !preparingSend && !uploading
 
     // Send motion (ui/components/Motion.kt). Visual only: what Send does, and
     // the progress the screen already shows (the undo bar, "Sending…"), are
     // unchanged. The plane nudges forward and dims while a send is under way
     // (220 ms), and the send controls shake once (280 ms) when it fails.
     val reducedMotion = rememberMotionReduced()
-    val sendBusy = state.pendingSend || state.sending || preparingSend
+    val sendBusy = state.sending || preparingSend
     val sendNudge by animateFloatAsState(
         targetValue = if (sendBusy) 1f else 0f,
         animationSpec = GMMotion.tween(reducedMotion, GMMotion.MediumMs,
@@ -579,10 +577,10 @@ fun ComposeScreen(
     // composer closes and SendLaterSnackbar.kt shows the receipt with Undo/View.
     var sendLaterOpen by rememberSaveable { mutableStateOf(false) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val needRecipient = stringResource(R.string.core_compose_need_recipient)
+    val needRecipient = stringResource(R.string.core_api_no_recipient)
     val openSendLater: () -> Unit = {
         // The same first refusal Send makes, before a time is chosen for nothing.
-        if (splitTo(state.to).isEmpty()) notice = needRecipient
+        if (!vm.hasComposeRecipient(state)) notice = needRecipient
         else {
             keyboard?.hide()
             sendLaterOpen = true
@@ -617,16 +615,19 @@ fun ComposeScreen(
     // something that actually happened instead of something the person must
     // remember to log.
     val followUpContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(state.accepted) {
-        if (state.accepted && mode == "reply" && replyId.isNotBlank()) {
+    LaunchedEffect(state.accepted, waitingForMessage) {
+        if (state.accepted && !waitingForMessage && mode in listOf("reply", "all") && replyId.isNotBlank()) {
             com.grapsee.grapmail.logic.MailFeaturePrefs(followUpContext).markAwaitingReply(replyId)
         }
+        val status = state.resultStatus
+        if (state.accepted && !waitingForMessage && status != null && status != "scheduled") {
+            onReplyAccepted?.invoke(status, state.result)
+        }
     }
-    // The form's width on a wide window, shared by the bars above it so the
-    // close and Send controls line up with the fields.
-    val formWidth = Modifier.gmMaxWidth(GMLayout.Compose).fillMaxWidth()
+    val formatting = showFormatting || state.bodyHtml != null
     Box(
-        Modifier.fillMaxSize().background(palette.bg).statusBarsPadding().imePadding()
+        Modifier.fillMaxSize().background(if (inlineReply) palette.card else palette.bg)
+            .then(if (inlineReply) Modifier.testTag("mail-inline-reply") else Modifier.statusBarsPadding().imePadding())
             .dragAndDropTarget(
                 shouldStartDragAndDrop = { event ->
                     canTakeDrop() && !uploading &&
@@ -636,66 +637,163 @@ fun ComposeScreen(
             ),
     ) {
         Column(Modifier.fillMaxSize()) {
-            // The undo-send window: the message is held on this device for five
-            // seconds, and this bar is its whole story — nothing has been sent,
-            // nothing is claimed sent, and the word names exactly what the tap
-            // does. After the window the normal send flow takes over and the
-            // server's own answer becomes the receipt.
-            if (state.pendingSend) {
-                Row(
-                    formWidth.padding(horizontal = 16.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(palette.primarySolid)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.mail_compose_sending), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        color = palette.onPrimary, modifier = Modifier.weight(1f))
-                    Text(
-                        stringResource(R.string.mail_common_undo),
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.onPrimary,
-                        modifier = Modifier.clip(CircleShape).clickable { vm.undoSend() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp).testTag("mail-undo-send"),
-                    )
+            BoxWithConstraints(Modifier.fillMaxWidth().background(palette.card)) {
+                val density = LocalDensity.current
+                val titleId = if (!inlineReply) R.string.mail_compose else if (mode == "all") R.string.mail_reply_all else R.string.mail_reply
+                val title = stringResource(titleId)
+                val titleSize = if (inlineReply) 15.sp else 19.sp
+                val sendLabel = stringResource(if (state.sending) R.string.mail_compose_sending else R.string.mail_send)
+                val measurer = rememberTextMeasurer()
+                val titleWidth = with(density) {
+                    measurer.measure(title, TextStyle(fontSize = titleSize, fontWeight = FontWeight.SemiBold)).size.width.toDp()
+                }
+                val sendLabelWidth = with(density) {
+                    measurer.measure(sendLabel, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width.toDp()
+                }
+                val compactActions = inlineReply || maxWidth < 248.dp + titleWidth || density.fontScale >= 1.3f
+                val showSendLabel = !compactActions && maxWidth >= 270.dp + titleWidth + sendLabelWidth
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(onClick = close, enabled = !sendBusy && !uploading) {
+                        Icon(GrapGlyph.Close.vector, stringResource(R.string.mail_common_close), tint = palette.textPrimary)
+                    }
+                    Text(title, fontSize = titleSize,
+                        fontWeight = FontWeight.SemiBold, color = palette.textPrimary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (!compactActions) {
+                        ScheduleSendButton(enabled = sendEnabled, onClick = openSendLater, tag = "mail-send-later")
+                    }
+                    Box {
+                        androidx.compose.material3.IconButton(
+                            onClick = { showAttachments = true },
+                            enabled = sendEnabled && !encryptOn,
+                            modifier = Modifier.testTag("mail-compose-attach"),
+                        ) {
+                            Icon(GrapGlyph.Attachment.vector, stringResource(R.string.mail_compose_attach_file),
+                                tint = if (sendEnabled && !encryptOn) palette.textPrimary else palette.textTertiary)
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = showAttachments, onDismissRequest = { showAttachments = false },
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mail_compose_attach_file)) },
+                                onClick = {
+                                    showAttachments = false
+                                    pickFile.launch(arrayOf("*/*"))
+                                },
+                                leadingIcon = { Icon(GrapGlyph.Attachment.vector, null) },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mail_compose_attach_image)) },
+                                onClick = {
+                                    showAttachments = false
+                                    pickImage.launch("image/*")
+                                },
+                                leadingIcon = { Icon(GrapGlyph.Photo.vector, null) },
+                            )
+                        }
+                    }
+                    androidx.compose.material3.Button(
+                        onClick = tapSend,
+                        enabled = sendEnabled,
+                        shape = CircleShape,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = palette.primarySolid, contentColor = palette.onPrimary),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = if (showSendLabel) 10.dp else 0.dp),
+                        modifier = Modifier.testTag("mail-send")
+                            .then(if (showSendLabel) Modifier else Modifier.width(48.dp))
+                            .graphicsLayer {
+                                translationX = (sendForward * sendNudge * 5f + sendShake.value).dp.toPx()
+                            },
+                    ) {
+                        Icon(
+                            if (encryptOn) GrapGlyph.Lock.vector else GrapGlyph.Send.vector,
+                            if (showSendLabel) null else sendLabel,
+                            Modifier.size(if (showSendLabel) 16.dp else 20.dp),
+                        )
+                        if (showSendLabel) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(sendLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Box {
+                        androidx.compose.material3.IconButton(
+                            onClick = { showOptions = true },
+                            enabled = sendEnabled,
+                            modifier = Modifier.testTag("mail-compose-options"),
+                        ) {
+                            Icon(GrapGlyph.MoreVertical.vector, stringResource(R.string.mail_action_more), tint = palette.textPrimary)
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = showOptions, onDismissRequest = { showOptions = false },
+                        ) {
+                            if (compactActions) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.compose_send_later_button)) },
+                                    leadingIcon = { Icon(GrapGlyph.Clock.vector, null) },
+                                    onClick = {
+                                        showOptions = false
+                                        openSendLater()
+                                    },
+                                )
+                            }
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(if (formatting) R.string.mail_compose_plain_text else R.string.mail_compose_format))
+                                },
+                                onClick = {
+                                    showOptions = false
+                                    showFormatting = !formatting
+                                    if (formatting) vm.composeUpdate { it.copy(bodyHtml = null) }
+                                },
+                            )
+                            if (!encryptOn) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.mail_compose_request_receipt)) },
+                                    onClick = vm::toggleComposeReadReceipt,
+                                    trailingIcon = {
+                                        androidx.compose.material3.Checkbox(checked = state.requestReadReceipt, onCheckedChange = null)
+                                    },
+                                )
+                            }
+                            if (e2eState.record != null) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(if (e2eState.unlocked)
+                                        R.string.mail_compose_encrypt else R.string.mail_compose_unlock_to_encrypt)) },
+                                    enabled = e2eState.unlocked,
+                                    modifier = Modifier.testTag("gm-compose-encrypt"),
+                                    onClick = {
+                                        showOptions = false
+                                        encryptOn = !encryptOn
+                                    },
+                                    trailingIcon = {
+                                        androidx.compose.material3.Checkbox(checked = encryptOn, onCheckedChange = null)
+                                    },
+                                )
+                            }
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mail_compose_save_draft)) },
+                                onClick = {
+                                    showOptions = false
+                                    saveDraft {}
+                                },
+                            )
+                        }
+                    }
                 }
             }
-            Row(
-                formWidth.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.mail_compose_discard), tint = palette.textPrimary,
-                    modifier = Modifier.size(22.dp).clip(CircleShape).clickable {
-                        // Discarding is a choice, not an accident: the draft is saved
-                        // first, because losing half-written text is the other way a
-                        // mail app loses something.
-                        close()
-                    })
-                Spacer(Modifier.width(12.dp))
-                // The title gives way first (one line, ellipsised) so the send
-                // controls keep their place at any font size and width.
-                Text(stringResource(R.string.mail_compose), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                ScheduleSendButton(enabled = sendEnabled, onClick = openSendLater, tag = "mail-send-later")
-                Spacer(Modifier.width(14.dp))
-                Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.mail_send), tint = palette.primarySolid,
-                    modifier = Modifier.size(22.dp).clip(CircleShape)
-                        .clickable(enabled = sendEnabled, onClick = tapSend)
-                        .padding(2.dp).testTag("mail-send")
-                        // Last, so only the glyph moves; the touch target stays put.
-                        .graphicsLayer {
-                            translationX = (sendForward * sendNudge * 5f + sendShake.value).dp.toPx()
-                            alpha = 1f - 0.55f * sendNudge
-                        })
-            }
+            Divider(palette)
 
-            if (waitingForDraft) {
-                Column(formWidth.padding(20.dp)) {
+            if (waitingForMessage) {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     val error = state.error
                     if (error == null) {
-                        Text(stringResource(R.string.mail_compose_opening_draft), color = palette.textSecondary)
+                        Text(stringResource(if (waitingForDraft) R.string.mail_compose_opening_draft
+                            else R.string.mail_common_loading), color = palette.textSecondary)
                     } else {
                         Text(error, color = palette.textPrimary)
-                        androidx.compose.material3.TextButton(onClick = { vm.prepareReply(replyId, mode, signature) }) {
+                        androidx.compose.material3.TextButton(onClick = { vm.prepareReply(replyId, mode, signature, inlineReply) }) {
                             Text(stringResource(R.string.mail_common_try_again))
                         }
                     }
@@ -703,28 +801,16 @@ fun ComposeScreen(
                 return@Column
             }
 
-            val configuration = LocalConfiguration.current
-            val density = LocalDensity.current
-            val imeHeight = with(density) { WindowInsets.ime.getBottom(density).toDp() }
-            val shortEditor = configuration.screenHeightDp.dp - imeHeight < 440.dp ||
-                density.fontScale > 1.3f
-            // A very narrow window or a very large font: the bottom actions
-            // stack instead of squeezing three controls into one line.
-            val stackActions = gmIsNarrowWindow() || density.fontScale > 1.5f
-            // The scroll spans the window (a mouse wheel or a drag anywhere
-            // scrolls it); the fields inside keep the compose width.
-            val form = Modifier.fillMaxSize().let {
-                if (shortEditor) it.verticalScroll(rememberScrollState()) else it
-            }.gmMaxWidth(GMLayout.Compose)
-            Column(form.padding(horizontal = 16.dp)) {
-
+            ComposeForm(Modifier.weight(1f)) { viewportHeight ->
                 FieldRow(label = stringResource(R.string.mail_compose_to), value = state.to,
                     placeholder = stringResource(R.string.mail_compose_to_placeholder),
                     onValue = { vm.composeUpdate { s -> s.copy(to = it) } },
                     tag = "mail-to",
                     trailing = {
-                        Icon(Icons.Rounded.PersonAddAlt1, stringResource(R.string.mail_compose_add_recipient), tint = palette.primarySolid,
-                            modifier = Modifier.size(18.dp).clickable { showCc = true })
+                        androidx.compose.material3.IconButton(onClick = { showCc = !showCc }) {
+                            Icon(if (showCc) GrapGlyph.Collapse.vector else GrapGlyph.Expand.vector,
+                                stringResource(R.string.mail_compose_cc_bcc), tint = palette.textSecondary)
+                        }
                     })
 
                 if (people.isNotEmpty()) {
@@ -758,10 +844,13 @@ fun ComposeScreen(
 
                 Divider(palette)
 
-                FieldRow(label = stringResource(R.string.mail_compose_subject), value = state.subject, placeholder = stringResource(R.string.mail_compose_subject_placeholder),
-                    onValue = { vm.composeUpdate { s -> s.copy(subject = it) } }, tag = "mail-subject")
+                if (!inlineReply) {
+                    FieldRow(label = stringResource(R.string.mail_compose_subject), value = state.subject, placeholder = stringResource(R.string.mail_compose_subject_placeholder),
+                        onValue = { vm.composeUpdate { s -> s.copy(subject = it) } }, tag = "mail-subject")
+                    Divider(palette)
+                }
 
-                androidx.compose.runtime.LaunchedEffect(Unit) {
+                if (!inlineReply) LaunchedEffect(Unit) {
                     kotlinx.coroutines.delay(700)
                     com.grapsee.grapmail.logic.MailFeaturePrefs.consumeStagedComposeInsert()?.let { staged ->
                         if (staged.isNotBlank()) {
@@ -769,132 +858,6 @@ fun ComposeScreen(
                                 s.copy(body = if (s.body.isBlank()) staged else s.body + "\n\n" + staged)
                             }
                         }
-                    }
-                }
-
-                com.grapsee.grapmail.ui.mailfeatures.MailComposeTools(
-                    getBody = { state.body },
-                    setBody = { b -> vm.composeUpdate { s -> s.copy(body = b) } },
-                )
-
-                // Per-message read receipt request. Not offered for encrypted mail
-                // (the server ignores the flag for sealed sends as well).
-                var requestReceipt by remember(vm) { mutableStateOf(vm.requestReadReceipt) }
-                if (!encryptOn) {
-                    com.grapsee.grapmail.ui.mailfeatures.RequestReceiptToggle(requestReceipt) {
-                        requestReceipt = it; vm.requestReadReceipt = it
-                    }
-                }
-                Divider(palette)
-
-                // The encrypt row. The states are the web compose's own: a device
-                // with no key never sees the option; a locked key says what would
-                // fix it; only an unlocked key can flip it on. And when it is on,
-                // the person is told plainly that the body is sealed before it
-                // leaves the device -- the server will store a notice, not text.
-                if (e2eState.record != null) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                            .clickable(enabled = e2eState.unlocked) { encryptOn = !encryptOn }
-                            .testTag("gm-compose-encrypt"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.Lock, null,
-                            tint = if (encryptOn) palette.primarySolid else palette.textTertiary,
-                            modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(if (encryptOn) stringResource(R.string.mail_compose_encrypting)
-                            else stringResource(R.string.mail_compose_encrypt),
-                            fontSize = 14.sp,
-                            color = if (encryptOn) palette.primarySolid else palette.textPrimary,
-                            modifier = Modifier.weight(1f))
-                        Box(Modifier.size(20.dp).clip(CircleShape)
-                            .border(1.5.dp, if (encryptOn) palette.primarySolid else palette.border,
-                                CircleShape)
-                            .background(if (encryptOn) palette.primarySolid else palette.card),
-                            contentAlignment = Alignment.Center) {
-                            if (encryptOn) Text("✓", color = palette.onPrimary, fontSize = 12.sp)
-                        }
-                    }
-                    if (!e2eState.unlocked) {
-                        Text(stringResource(R.string.mail_compose_unlock_to_encrypt),
-                            fontSize = 12.sp, color = palette.textTertiary)
-                    } else if (encryptOn) {
-                        Text(stringResource(R.string.mail_compose_encrypt_note),
-                            fontSize = 12.sp, color = palette.textTertiary)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
-
-                // The growth lives on a Box the field fills, not on the field's
-                // own modifier: a weighted child beside the scroll floor proved
-                // fragile in frame 76's photograph (the bar floated mid-screen).
-                // The Box takes the leftover height, unconditionally; the text
-                // paints inside it at the same insets as before.
-                androidx.compose.material3.TextButton(onClick = {
-                    if (showFormatting || state.bodyHtml != null) {
-                        showFormatting = false
-                        vm.composeUpdate { it.copy(bodyHtml = null) }
-                    } else showFormatting = true
-                }) {
-                    Text(if (showFormatting || state.bodyHtml != null) stringResource(R.string.mail_compose_plain_text)
-                        else stringResource(R.string.mail_compose_format))
-                }
-                Box(if (shortEditor) Modifier.height(176.dp) else Modifier.weight(1f)) {
-                    if (showFormatting || state.bodyHtml != null) {
-                        ComposeFormattingEditor(
-                            state.body, state.bodyHtml,
-                            onChange = { text, html -> vm.composeUpdate { it.copy(body = text, bodyHtml = html) } },
-                            modifier = Modifier.fillMaxSize().testTag("mail-body-field"),
-                            pendingImage = pendingImage,
-                            onImageInserted = { pendingImage = null },
-                            onPickImage = if (encryptOn) null else ({ pickInlineImage.launch("image/*") }),
-                            droppedText = droppedText,
-                            onTextInserted = { droppedText = null },
-                            onDragDrop = handleDrop,
-                            onDragHover = { dragOver = it },
-                        )
-                    } else {
-                        // BasicTextField's String overload, written out so the caret
-                        // is readable by a text drop; behaviour is the same.
-                        val bodyValue = bodyField.copy(text = state.body)
-                        SideEffect {
-                            if (bodyValue.selection != bodyField.selection || bodyValue.composition != bodyField.composition) {
-                                bodyField = bodyValue
-                            }
-                        }
-                        var lastBodyText by remember(state.body) { mutableStateOf(state.body) }
-                        BasicTextField(
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
-                        value = bodyValue,
-                        onValueChange = { next ->
-                            bodyField = next
-                            val changed = lastBodyText != next.text
-                            lastBodyText = next.text
-                            if (changed) vm.composeUpdate { s -> s.copy(body = next.text) }
-                        },
-                        // The tag names the signed state because the walk needs a
-                        // settled marker that is not the field's text: the body's
-                        // uiautomator text is the WHOLE value ("-- \\nSent with
-                        // GrapMail"), and an exact-match wait on the signature alone
-                        // could never fire. A testTag flips with the signature landing
-                        // -- the same mechanism the bottom sheets are photographed by.
-                        modifier = Modifier.fillMaxSize()
-                            .onFocusChanged { if (it.isFocused) bodyHadCursor = true }
-                            .testTag(if (signature.isNotBlank() && state.body.contains(signature))
-                                "gm-signed-body" else "mail-body-field")
-                            .padding(vertical = 14.dp),
-                        textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary, lineHeight = 22.sp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        decorationBox = { inner ->
-                            Box {
-                                if (state.body.isEmpty()) {
-                                    Text(stringResource(R.string.mail_compose_body_placeholder), fontSize = 15.sp, color = palette.textTertiary)
-                                }
-                                inner()
-                            }
-                        },
-                    )
                     }
                 }
 
@@ -912,17 +875,17 @@ fun ComposeScreen(
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.Rounded.AttachFile, null, tint = palette.textSecondary,
+                                Icon(GrapGlyph.Attachment.vector, null, tint = palette.textSecondary,
                                     modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(a.name ?: stringResource(R.string.mail_attachment), fontSize = 13.sp, color = palette.textPrimary,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 a.sizeBytes?.let { Text(humanBytes(it), fontSize = 12.sp, color = palette.textTertiary, maxLines = 1) }
                                 androidx.compose.material3.IconButton(
-                                    onClick = { attached.remove(a) },
+                                    onClick = { vm.removeComposeAttachment(a.id) },
                                     enabled = !state.sending && !state.accepted && !preparingSend,
                                 ) {
-                                    Icon(Icons.Rounded.Close, a.name?.let { stringResource(R.string.mail_compose_remove_named, it) }
+                                    Icon(GrapGlyph.Close.vector, a.name?.let { stringResource(R.string.mail_compose_remove_named, it) }
                                         ?: stringResource(R.string.mail_compose_remove_attachment))
                                 }
                             }
@@ -930,107 +893,116 @@ fun ComposeScreen(
                     }
                 }
 
-                notice?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, fontSize = 12.sp, color = palette.textSecondary, maxLines = 3,
-                        overflow = TextOverflow.Ellipsis)
+                val editorRequester = remember { BringIntoViewRequester() }
+                var editorFocused by remember(formatting) { mutableStateOf(false) }
+                val bodyLine = with(LocalDensity.current) { 24.sp.toDp() }
+                val editorChrome = if (formatting) 56.dp else 12.dp
+                val editorFocusHeight = with(LocalDensity.current) {
+                    minOf(viewportHeight, editorChrome + bodyLine).toPx()
                 }
-
-                // The receipt. Shown as the server framed it, never smoothed over.
-                state.resultStatus?.let { status ->
-                    Spacer(Modifier.height(14.dp))
-                    SendReceipt(status = status, detail = state.result, error = state.error)
+                LaunchedEffect(editorFocused, editorFocusHeight) {
+                    if (editorFocused && editorFocusHeight > 0) {
+                        editorRequester.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, editorFocusHeight))
+                    }
                 }
-
-                // The autosave's own quiet line, deliberately NOT the receipt: a
-                // background save is not an event the person acted on, so it draws
-                // smaller and duller than anything the buttons produce. It yields
-                // to the receipt entirely when one exists — the send verdict is
-                // the sentence this area exists for.
-                if (state.resultStatus == null && state.error != null) {
-                    Text(state.error.orEmpty(), color = palette.error, fontSize = 12.sp)
-                }
-                if (state.resultStatus == null && state.error == null) {
-                    val autosaveNote = state.autosaveNote
-                    when {
-                        state.autosaving -> {
-                            Spacer(Modifier.height(8.dp))
-                            Text(stringResource(R.string.mail_compose_saving_draft), fontSize = 11.sp, color = palette.textTertiary)
+                // A bounded editor scrolls its caret while the outer form scrolls
+                // the fields, options and attachments as the window resizes.
+                val editorHeight = viewportHeight.coerceAtLeast(editorChrome + bodyLine * 3)
+                Box(Modifier.height(editorHeight).fillMaxWidth()
+                    .bringIntoViewRequester(editorRequester)) {
+                    if (formatting) {
+                        ComposeFormattingEditor(
+                            state.body, state.draftPreviewHtml ?: state.bodyHtml,
+                            onChange = { text, html -> vm.composeUpdate { it.copy(body = text, bodyHtml = html) } },
+                            modifier = Modifier.fillMaxSize().testTag("mail-body-field"),
+                            pendingImage = pendingImage,
+                            onImageInserted = { pendingImage = null },
+                            onPickImage = if (encryptOn) null else ({ pickInlineImage.launch("image/*") }),
+                            droppedText = droppedText,
+                            onTextInserted = { droppedText = null },
+                            onDragDrop = handleDrop,
+                            onDragHover = { dragOver = it },
+                            onFocusChange = { editorFocused = it },
+                        )
+                    } else {
+                        // BasicTextField's String overload, written out so the caret
+                        // is readable by a text drop; behaviour is the same.
+                        val bodyValue = bodyField.copy(text = state.body)
+                        SideEffect {
+                            if (bodyValue.selection != bodyField.selection || bodyValue.composition != bodyField.composition) {
+                                bodyField = bodyValue
+                            }
                         }
-                        autosaveNote != null -> {
-                            Spacer(Modifier.height(8.dp))
-                            Text(autosaveNote, fontSize = 11.sp, color = palette.textTertiary)
+                        var lastBodyText by remember(state.body) { mutableStateOf(state.body) }
+                        val bodyFocus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) {
+                            if (inlineReply && !openedReplyKeyboard) {
+                                openedReplyKeyboard = true
+                                bodyFocus.requestFocus()
+                                keyboard?.show()
+                            }
                         }
+                        BasicTextField(
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
+                        value = bodyValue,
+                        onValueChange = { next ->
+                            bodyField = next
+                            val changed = lastBodyText != next.text
+                            lastBodyText = next.text
+                            if (changed) vm.composeUpdate { s -> s.copy(body = next.text) }
+                        },
+                        // The tag names the signed state because the walk needs a
+                        // settled marker that is not the field's text: the body's
+                        // uiautomator text is the WHOLE value ("-- \\nSent with
+                        // GrapMail"), and an exact-match wait on the signature alone
+                        // could never fire. A testTag flips with the signature landing
+                        // -- the same mechanism the bottom sheets are photographed by.
+                        modifier = Modifier.fillMaxSize()
+                            .focusRequester(bodyFocus)
+                            .onFocusChanged {
+                                editorFocused = it.isFocused
+                                if (it.isFocused) bodyHadCursor = true
+                            }
+                            .testTag(if (signature.isNotBlank() && state.body.contains(signature))
+                                "gm-signed-body" else "mail-body-field")
+                            .padding(vertical = 12.dp),
+                        textStyle = TextStyle(fontSize = 16.sp, color = palette.textPrimary, lineHeight = 24.sp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        decorationBox = { inner ->
+                            Box {
+                                if (state.body.isEmpty()) {
+                                    Text(stringResource(R.string.mail_compose_body_placeholder), fontSize = 16.sp,
+                                        lineHeight = 24.sp, color = palette.textTertiary)
+                                }
+                                inner()
+                            }
+                        },
+                    )
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                val feedbackRequester = remember { BringIntoViewRequester() }
+                LaunchedEffect(state.error, state.resultStatus, notice) {
+                    if (state.error != null || state.resultStatus != null || notice != null) {
+                        feedbackRequester.bringIntoView()
+                    }
+                }
+                Column(Modifier.fillMaxWidth().bringIntoViewRequester(feedbackRequester)) {
+                    notice?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, fontSize = 12.sp, color = palette.textSecondary, maxLines = 3,
+                            overflow = TextOverflow.Ellipsis)
+                    }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 14.dp)) {
-                    Icon(Icons.Rounded.AttachFile, stringResource(R.string.mail_compose_attach_file), tint = palette.textSecondary,
-                        modifier = Modifier.size(20.dp).clickable { pickFile.launch(arrayOf("*/*")) })
-                    Icon(Icons.Rounded.Image, stringResource(R.string.mail_compose_attach_image), tint = palette.textSecondary,
-                        modifier = Modifier.size(20.dp).clickable { pickImage.launch("image/*") })
-                    if (!showFormatting && state.bodyHtml == null) Icon(Icons.Rounded.Link, stringResource(R.string.mail_compose_insert_link), tint = palette.textSecondary,
-                        modifier = Modifier.size(20.dp).clickable {
-                            vm.composeUpdate { s -> s.copy(body = if (s.body.isBlank()) "https://" else "${s.body}\n\nhttps://") }
-                        })
-                    if (!showFormatting && state.bodyHtml == null) Icon(Icons.Rounded.EmojiEmotions, stringResource(R.string.mail_compose_insert_emoji), tint = palette.textSecondary,
-                        modifier = Modifier.size(20.dp).clickable { showEmoji = !showEmoji })
-                }
+                    state.resultStatus?.let { status ->
+                        Spacer(Modifier.height(14.dp))
+                        SendReceipt(status = status, detail = state.result, error = state.error)
+                    }
 
-                if (showEmoji && !showFormatting && state.bodyHtml == null) {
-                    // Inserting a character, not opening a panel that goes nowhere.
-                    // Scrolls sideways when large text makes the row wider than the window.
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("🙂", "👍", "🎉", "❤️", "😂", "🙏").forEach { e ->
-                            Text(e, fontSize = 20.sp,
-                                modifier = Modifier.clickable {
-                                    vm.composeUpdate { s -> s.copy(body = s.body + e) }
-                                })
-                        }
+                    if (state.resultStatus == null && state.error != null) {
+                        Text(state.error.orEmpty(), color = palette.error, fontSize = 12.sp)
                     }
                 }
-
-                val sendLabel = when {
-                    state.sending && scheduleRequested -> stringResource(R.string.compose_send_later_scheduling)
-                    state.sending -> stringResource(R.string.mail_compose_sending)
-                    else -> stringResource(R.string.mail_send)
-                }
-                // Send later, beside Send: a full 48 dp target here.
-                val sendLaterBottom: @Composable () -> Unit = {
-                    androidx.compose.material3.IconButton(onClick = openSendLater, enabled = sendEnabled,
-                        modifier = Modifier.testTag("mail-send-later-bottom")) {
-                        Icon(Icons.Rounded.Schedule, stringResource(R.string.compose_send_later_button),
-                            tint = if (sendEnabled) palette.primarySolid else palette.textTertiary)
-                    }
-                }
-                if (stackActions) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlineButton(stringResource(R.string.mail_compose_save_draft), onClick = { saveDraft {} },
-                            modifier = Modifier.fillMaxWidth(), fill = false)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GradientButton(
-                                sendLabel, onClick = tapSend,
-                                enabled = sendEnabled, modifier = Modifier.weight(1f)
-                                    .graphicsLayer { translationX = sendShake.value.dp.toPx() })
-                            sendLaterBottom()
-                        }
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlineButton(stringResource(R.string.mail_compose_save_draft), onClick = { saveDraft {} }, modifier = Modifier.weight(1f), fill = false)
-                        GradientButton(
-                            sendLabel, onClick = tapSend,
-                            enabled = sendEnabled, modifier = Modifier.weight(1f)
-                                .graphicsLayer { translationX = sendShake.value.dp.toPx() })
-                        sendLaterBottom()
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
             }
         }
         // The drop zone: shown while a drag this screen can take is under way,
@@ -1057,6 +1029,21 @@ fun ComposeScreen(
     }
 }
 
+@Composable
+private fun ComposeForm(
+    modifier: Modifier,
+    content: @Composable ColumnScope.(viewportHeight: Dp) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val viewportHeight = maxHeight
+        Column(Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState()).testTag("mail-compose-scroll")
+            .padding(horizontal = 12.dp)) {
+            content(viewportHeight)
+        }
+    }
+}
+
 /**
  * The top bar's send-later clock, drawn like the Send glyph beside it. TalkBack
  * reads "Schedule send, button, double-tap to choose when to send".
@@ -1064,18 +1051,11 @@ fun ComposeScreen(
 @Composable
 private fun ScheduleSendButton(enabled: Boolean, onClick: () -> Unit, tag: String) {
     val palette = LocalPalette.current
-    Icon(
-        Icons.Rounded.Schedule, stringResource(R.string.compose_send_later_button),
-        tint = if (enabled) palette.primarySolid else palette.textTertiary,
-        modifier = Modifier.size(26.dp).clip(CircleShape)
-            .clickable(
-                enabled = enabled,
-                onClickLabel = stringResource(R.string.compose_send_later_button_action),
-                role = androidx.compose.ui.semantics.Role.Button,
-                onClick = onClick,
-            )
-            .padding(2.dp).testTag(tag),
-    )
+    androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.testTag(tag)) {
+        Icon(GrapGlyph.Clock.vector, stringResource(R.string.compose_send_later_button),
+            tint = if (enabled) palette.primarySolid else palette.textTertiary)
+    }
 }
 
 /**
@@ -1157,33 +1137,45 @@ private fun FieldRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
-    val stackedLabel = LocalDensity.current.fontScale >= 1.2f
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        if (stackedLabel) {
-            Text(label, fontSize = 14.sp, color = palette.textSecondary)
-            Spacer(Modifier.height(6.dp))
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (!stackedLabel) {
-                Text(label, fontSize = 14.sp, color = palette.textSecondary, modifier = Modifier.width(56.dp))
-            }
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = TextStyle(fontSize = 14.sp, color = palette.textSecondary)
+    val labelWidth = with(density) { measurer.measure(label, labelStyle, maxLines = 1).size.width.toDp() }
+    val isSubject = tag == "mail-subject"
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        val stackedLabel = maxWidth < 300.dp || density.fontScale >= 1.2f || labelWidth > 56.dp
+        val input: @Composable (Modifier) -> Unit = { fieldModifier ->
             BasicTextField(
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.cursor),
                 value = value,
                 onValueChange = onValue,
-                maxLines = 3,
+                singleLine = isSubject,
+                maxLines = if (isSubject) 1 else 3,
+                keyboardOptions = KeyboardOptions(keyboardType = if (isSubject) KeyboardType.Text else KeyboardType.Email),
                 textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary),
-                modifier = Modifier.weight(1f).testTag(tag),
+                modifier = fieldModifier.testTag(tag),
                 decorationBox = { inner ->
                     Box {
-                        if (value.isEmpty()) Text(placeholder, fontSize = 15.sp, color = palette.textTertiary)
+                        if (value.isEmpty()) Text(placeholder, fontSize = 15.sp, color = palette.textTertiary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     }
                 },
             )
-            if (trailing != null) {
-                Spacer(Modifier.width(10.dp))
-                trailing()
+        }
+        if (stackedLabel) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = labelStyle, modifier = Modifier.weight(1f))
+                    trailing?.invoke()
+                }
+                input(Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = labelStyle, modifier = Modifier.width(56.dp))
+                input(Modifier.weight(1f))
+                trailing?.invoke()
             }
         }
     }
@@ -1201,7 +1193,7 @@ private fun FieldRow(
  * person sees, and nothing in a build or a PNG count would notice.
  */
 @Composable
-internal fun SendReceipt(status: String, detail: String?, error: String?) {
+internal fun SendReceipt(status: String, detail: String?, error: String?, compact: Boolean = false) {
     val palette = LocalPalette.current
     val (headline, tone) = when (status) {
         "sent" -> stringResource(R.string.mail_receipt_sent) to palette.successInk
@@ -1210,6 +1202,7 @@ internal fun SendReceipt(status: String, detail: String?, error: String?) {
         // "delivered". Without this arm it fell to the warn-ink fallback.
         "delivered" -> stringResource(R.string.mail_receipt_delivered) to palette.successInk
         "queued" -> stringResource(R.string.mail_receipt_queued) to palette.warnInk
+        "sending" -> stringResource(R.string.mail_compose_sending) to palette.warnInk
         "failed" -> stringResource(R.string.mail_receipt_failed) to palette.error
         // The draft path answers with this status word, and without an arm for it a
         // successful save fell through to "Server reported: draft" in warn ink
@@ -1217,6 +1210,10 @@ internal fun SendReceipt(status: String, detail: String?, error: String?) {
         // this is parity, and the headline stays the server's own word.
         "draft" -> stringResource(R.string.mail_receipt_draft) to palette.successInk
         else -> stringResource(R.string.mail_receipt_unconfirmed) to palette.warnInk
+    }
+    if (compact) {
+        Text(headline, color = tone, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+        return
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.softFill)
@@ -1319,7 +1316,6 @@ private suspend fun uploadOne(
     vm: MailboxViewModel,
     context: android.content.Context,
     uri: Uri,
-    into: androidx.compose.runtime.snapshots.SnapshotStateList<MailAttachmentDto>,
     report: (String) -> Unit,
 ) {
     val maxBytes = 25 * 1024 * 1024
@@ -1358,7 +1354,7 @@ private suspend fun uploadOne(
         if (size == 0) { report(context.getString(R.string.mail_compose_file_empty)); return }
         report(context.getString(R.string.mail_compose_uploading, name))
         val attachment = vm.uploadAttachment(temporary, name, mime, session.id)
-        into.add(attachment)
+        vm.addComposeAttachment(attachment)
         report(context.getString(R.string.mail_compose_attached, attachment.name ?: name))
     } catch (error: kotlinx.coroutines.CancellationException) {
         throw error

@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,16 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,7 +122,7 @@ fun AccountCreatedScreen(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.success, modifier = Modifier.size(13.dp))
+                Icon(GrapGlyph.Check.vector, contentDescription = null, tint = palette.success, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.acct_active), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = palette.success)
             }
@@ -141,15 +132,15 @@ fun AccountCreatedScreen(
         Text(stringResource(R.string.acct_whats_next), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = palette.textTertiary, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
 
-        NextTile(Icons.Rounded.Mail, Color(0xFFE3ECFB), Color(0xFF1A6DF0), stringResource(R.string.acct_explore_your_mailbox), stringResource(R.string.acct_check_your_inbox_send_emails_and))
-        NextTile(Icons.Rounded.Contacts, Color(0xFFEDE7FD), Color(0xFF7C5CE0), stringResource(R.string.acct_add_your_contacts), stringResource(R.string.acct_stay_connected_with_friends_and))
-        NextTile(Icons.Rounded.Settings, Color(0xFFDFF5EA), Color(0xFF10B981), stringResource(R.string.acct_personalize_your_experience), stringResource(R.string.acct_set_up_your_preferences_and_get_the))
+        NextTile(GrapGlyph.Mail.vector, Color(0xFFE3ECFB), Color(0xFF1A6DF0), stringResource(R.string.acct_explore_your_mailbox), stringResource(R.string.acct_check_your_inbox_send_emails_and))
+        NextTile(GrapGlyph.Contacts.vector, Color(0xFFEDE7FD), Color(0xFF7C5CE0), stringResource(R.string.acct_add_your_contacts), stringResource(R.string.acct_stay_connected_with_friends_and))
+        NextTile(GrapGlyph.Settings.vector, Color(0xFFDFF5EA), Color(0xFF10B981), stringResource(R.string.acct_personalize_your_experience), stringResource(R.string.acct_set_up_your_preferences_and_get_the))
 
         Spacer(Modifier.height(24.dp))
 
         GradientButton(stringResource(R.string.acct_continue_to_onboarding), onContinueOnboarding, trailing = {
             Spacer(Modifier.size(10.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
         })
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.acct_well_take_you_through_a_quick_setup), fontSize = 12.sp, color = palette.textTertiary)
@@ -235,7 +226,7 @@ fun AccountCreatedAltScreen(
                 Text(address, fontSize = 13.sp, color = palette.textSecondary)
             }
             Icon(
-                Icons.Rounded.ContentCopy,
+                GrapGlyph.Copy.vector,
                 contentDescription = stringResource(R.string.acct_copy_address),
                 tint = palette.textTertiary,
                 modifier = Modifier
@@ -250,20 +241,20 @@ fun AccountCreatedAltScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        SimpleRow(Icons.Rounded.Mail, stringResource(R.string.acct_your_secure_inbox), stringResource(R.string.acct_send_receive_and_manage_your_emails))
-        SimpleRow(Icons.Rounded.Lock, stringResource(R.string.acct_built_for_your_privacy), stringResource(R.string.acct_your_data_stays_yours))
-        SimpleRow(Icons.Rounded.Bolt, stringResource(R.string.acct_ready_for_whats_next), stringResource(R.string.acct_lets_get_you_set_up_and_personalized))
+        SimpleRow(GrapGlyph.Mail.vector, stringResource(R.string.acct_your_secure_inbox), stringResource(R.string.acct_send_receive_and_manage_your_emails))
+        SimpleRow(GrapGlyph.Lock.vector, stringResource(R.string.acct_built_for_your_privacy), stringResource(R.string.acct_your_data_stays_yours))
+        SimpleRow(GrapGlyph.Bolt.vector, stringResource(R.string.acct_ready_for_whats_next), stringResource(R.string.acct_lets_get_you_set_up_and_personalized))
 
         Spacer(Modifier.height(24.dp))
 
         GradientButton(stringResource(R.string.acct_go_to_mailbox), onGoToMailbox, trailing = {
             Spacer(Modifier.size(10.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
         })
         Spacer(Modifier.height(12.dp))
         OutlineButton(stringResource(R.string.acct_continue_to_onboarding), onContinueOnboarding, trailing = {
             Spacer(Modifier.size(10.dp))
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.primarySolid)
+            Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.primarySolid)
         })
         Spacer(Modifier.height(28.dp))
     }

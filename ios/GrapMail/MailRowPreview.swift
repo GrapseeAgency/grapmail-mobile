@@ -84,21 +84,21 @@ struct MailRowMenuItems: View {
     var body: some View {
         let recovering = box == .trash || box == .spam
         Button(action: onOpen) {
-            Label("Open", systemImage: "envelope")
+            Label { Text("Open") } icon: { GrapInterfaceIcon("envelope") }
         }
         if let onReply, box != .drafts {
             Button { onReply(message.id) } label: {
-                Label("Reply", systemImage: "arrowshape.turn.up.left")
+                Label { Text("Reply") } icon: { GrapInterfaceIcon("arrowshape.turn.up.left") }
             }
         }
         if box != .drafts {
             if message.isRead {
                 Button { onAction(.unread) } label: {
-                    Label("Mark unread", systemImage: "envelope.badge")
+                    Label { Text("Mark unread") } icon: { GrapInterfaceIcon("envelope.badge") }
                 }
             } else {
                 Button { onAction(.read) } label: {
-                    Label("Mark as read", systemImage: "envelope.open")
+                    Label { Text("Mark as read") } icon: { GrapInterfaceIcon("envelope.open") }
                 }
             }
         }
@@ -106,30 +106,30 @@ struct MailRowMenuItems: View {
         // a plain String, which Label would draw without a lookup.
         if message.isStarred {
             Button { onAction(.unstar) } label: {
-                Label("Unstar", systemImage: "star.slash")
+                Label { Text("Unstar") } icon: { GrapInterfaceIcon("star.slash") }
             }
         } else {
             Button { onAction(.star) } label: {
-                Label("Star", systemImage: "star")
+                Label { Text("Star") } icon: { GrapInterfaceIcon("star") }
             }
         }
         if box != .archive {
             if recovering {
                 Button { onAction(.restore) } label: {
-                    Label("Back to Inbox", systemImage: "tray.and.arrow.up")
+                    Label { Text("Back to Inbox") } icon: { GrapInterfaceIcon("tray.and.arrow.up") }
                 }
             } else {
                 Button { onAction(.archive) } label: {
-                    Label("Archive", systemImage: "archivebox")
+                    Label { Text("Archive") } icon: { GrapInterfaceIcon("archivebox") }
                 }
             }
         }
         Button(action: onSelect) {
-            Label("Select", systemImage: "checkmark.circle")
+            Label { Text("Select") } icon: { GrapInterfaceIcon("checkmark.circle") }
         }
         if !recovering {
             Button(role: .destructive) { onAction(.trash) } label: {
-                Label("Move to Trash", systemImage: "trash")
+                Label { Text("Move to Trash") } icon: { GrapInterfaceIcon("trash") }
             }
         }
     }
@@ -207,7 +207,7 @@ struct MailRowPreview: View {
                 .fixedSize(horizontal: false, vertical: true)
             if message.isE2eEncrypted {
                 // The body cannot be read here; say so instead of a blank.
-                Label("End-to-end encrypted", systemImage: "lock.fill")
+                Label { Text("End-to-end encrypted") } icon: { GrapInterfaceIcon("lock.fill") }
                     .gmFont(13)
                     .foregroundColor(GM.successInk)
             } else if let text = cachedText ?? message.snippet?.nilIfBlank() {
@@ -219,7 +219,7 @@ struct MailRowPreview: View {
             }
         }
         .padding(16)
-        .frame(width: 340, alignment: .leading)
+        .frame(idealWidth: 340, maxWidth: 340, alignment: .leading)
         .background(GM.card)
         .task(id: message.id) {
             guard !message.isE2eEncrypted else { return }

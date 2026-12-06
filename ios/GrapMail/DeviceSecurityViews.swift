@@ -65,7 +65,7 @@ struct TrustedDevicesView: View {
                     .foregroundColor(GM.textTertiary)
                     .padding(.top, 2)
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primaryText).accessibilityHidden(true)
+                    GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primaryText).accessibilityHidden(true)
                     Text("If a device on this list is not yours, revoke it immediately — a trusted device can reset your password without a code.")
                         .gmFont(12)
                         .foregroundColor(GM.textSecondary)
@@ -206,7 +206,7 @@ private struct DeviceCardView: View {
     }
 
     @ViewBuilder private var trustState: some View {
-        Image(systemName: revoked ? "xmark.shield" : "checkmark.shield")
+        GrapInterfaceIcon(revoked ? "xmark.shield" : "checkmark.shield")
             .gmFont(11)
             .foregroundColor(revoked ? GM.error : GM.success)
         (revoked ? Text("Revoked") : Text("Trusted"))
@@ -303,7 +303,7 @@ struct RecoveryCodesView: View {
         } else {
             InfoCard {
                 HStack(spacing: 8) {
-                    Image(systemName: (usable ?? false) ? "checkmark.circle" : "info.circle")
+                    GrapInterfaceIcon((usable ?? false) ? "checkmark.circle" : "info.circle")
                         .gmFont(14)
                         .foregroundColor((usable ?? false) ? GM.success : GM.primaryText)
                     ((usable ?? false)
@@ -336,7 +336,7 @@ struct RecoveryCodesView: View {
                     copied = true
                 }) {
                     HStack(spacing: 5) {
-                        Image(systemName: copied ? "checkmark.circle" : "doc.on.doc")
+                        GrapInterfaceIcon(copied ? "checkmark.circle" : "doc.on.doc")
                             .gmFont(12, .semibold)
                         (copied ? Text("Copied") : Text("Copy all"))
                             .gmFont(12, .semibold)
@@ -359,7 +359,7 @@ struct RecoveryCodesView: View {
                                         .foregroundColor(GM.textPrimary)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.7)
-                                    Image(systemName: copiedCode == code ? "checkmark.circle" : "doc.on.doc")
+                                    GrapInterfaceIcon(copiedCode == code ? "checkmark.circle" : "doc.on.doc")
                                         .gmFont(11)
                                         .foregroundColor(GM.textTertiary)
                                     Spacer(minLength: 0)
@@ -380,7 +380,7 @@ struct RecoveryCodesView: View {
             confirmed.toggle()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: confirmed ? "checkmark.square.fill" : "square")
+                GrapInterfaceIcon(confirmed ? "checkmark.square.fill" : "square")
                     .gmFont(18)
                     .foregroundColor(confirmed ? GM.primaryText : GM.textTertiary)
                 Text("I have saved these codes somewhere safe.")
@@ -513,7 +513,7 @@ struct NotificationPrefsView: View {
                     Text(error).gmFont(12).foregroundColor(GM.error).padding(.top, 6)
                 }
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primaryText).accessibilityHidden(true)
+                    GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primaryText).accessibilityHidden(true)
                     Text("Security alerts ignore quiet hours by design — a sign-in the account did not make is never held until morning.")
                         .gmFont(12)
                         .foregroundColor(GM.textSecondary)
@@ -537,7 +537,7 @@ struct NotificationPrefsView: View {
         // At the accessibility sizes the switch moves under the text.
         GMAdaptiveStack(spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: scope.icon)
+                GrapInterfaceIcon(scope.icon)
                     .gmFont(15, .medium, maxSize: 26)
                     .foregroundColor(GM.primaryText)
                     .accessibilityHidden(true)
@@ -782,7 +782,7 @@ struct TrustedDeviceRecoveryView: View {
                         enabled: ready,
                         busy: busy,
                         trailing: AnyView(
-                            Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                            GrapInterfaceIcon("arrow.right")
                                 .gmFont(15, .semibold, maxSize: 24)
                                 .foregroundColor(.white)
                         )

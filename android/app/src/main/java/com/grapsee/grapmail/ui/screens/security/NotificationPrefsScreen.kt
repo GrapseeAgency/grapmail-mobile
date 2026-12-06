@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,12 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.MailOutline
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -209,7 +204,7 @@ fun NotificationPrefsScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.acct_alerts), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                 Spacer(Modifier.height(10.dp))
                 PrefSwitchRow(
-                    icon = Icons.Rounded.MailOutline,
+                    icon = GrapGlyph.Mail.vector,
                     title = stringResource(R.string.acct_mail_notifications),
                     subtitle = stringResource(R.string.acct_new_mail_that_reaches_your_inbox),
                     checked = mail?.enabled == true,
@@ -218,7 +213,7 @@ fun NotificationPrefsScreen(onBack: () -> Unit) {
                 )
                 RowDivider()
                 PrefSwitchRow(
-                    icon = Icons.Rounded.Shield,
+                    icon = GrapGlyph.Shield.vector,
                     title = stringResource(R.string.acct_security_alerts),
                     subtitle = stringResource(R.string.acct_sign_ins_password_changes_trusted),
                     checked = security?.enabled != false,
@@ -227,7 +222,7 @@ fun NotificationPrefsScreen(onBack: () -> Unit) {
                 )
                 RowDivider()
                 PrefSwitchRow(
-                    icon = Icons.Rounded.Person,
+                    icon = GrapGlyph.Account.vector,
                     title = stringResource(R.string.acct_account_alerts),
                     subtitle = stringResource(R.string.acct_lifecycle_notices_about_your_account),
                     checked = account?.enabled == true,
@@ -240,7 +235,7 @@ fun NotificationPrefsScreen(onBack: () -> Unit) {
             // "what about alerts?", and this card is the answer to "when?".
             InfoCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Moon.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                     // The title takes the slack and wraps at large font sizes,
                     // so the "Paused" chip is never pushed off the card.
                     Text(stringResource(R.string.acct_quiet_hours_mail_only), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
@@ -352,7 +347,7 @@ private fun QuietTimeRow(label: String, minute: Int?, onPick: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(16.dp))
+        Icon(GrapGlyph.Bell.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(16.dp))
         Text(label, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
         Text(
             minute?.let(::formatMinute) ?: stringResource(R.string.acct_not_set),

@@ -293,8 +293,8 @@ fun MailSnapshotScreen(name: String) {
             // exactly as every other control in this host is.
             "mail-labels" -> LabelsScreen(vm, onBack = {}, onCreate = {}, onEdit = { })
             "mail-label-create" -> LabelCreateScreen(vm, onDone = {})
-            "mail-thread" -> ThreadScreen(vm, e2eVm, threadId = "t-m1", isThread = true,
-                onBack = {}, onReply = { _, _ -> },
+            "mail-thread" -> ThreadScreen(vm, profileVm, e2eVm, threadId = "t-m1", isThread = true,
+                onBack = {}, onForward = {},
                 onStepPrev = {}, onStepNext = {}, onContacts = {})
             // The live reader again, over a message whose only part is HTML: the
             // frame photographs the images gate, the formatted preview and the reader's
@@ -302,11 +302,11 @@ fun MailSnapshotScreen(name: String) {
             // can produce. The closures do nothing, as everywhere in this host —
             // a walk that tapped them would be asking a sender's server for
             // bytes on a reserved address, which proves nothing about the gate.
-            "mail-thread-images" -> ThreadScreen(vm, e2eVm, threadId = "t-n2", isThread = true,
-                onBack = {}, onReply = { _, _ -> },
+            "mail-thread-images" -> ThreadScreen(vm, profileVm, e2eVm, threadId = "t-n2", isThread = true,
+                onBack = {}, onForward = {},
                 onStepPrev = {}, onStepNext = {}, onContacts = {})
-            "mail-thread-encrypted" -> ThreadScreen(vm, e2eVm, threadId = "t-m9", isThread = true,
-                onBack = {}, onReply = { _, _ -> },
+            "mail-thread-encrypted" -> ThreadScreen(vm, profileVm, e2eVm, threadId = "t-m9", isThread = true,
+                onBack = {}, onForward = {},
                 onStepPrev = {}, onStepNext = {}, onContacts = {})
             "mail-compose" -> ComposeScreen(vm = vm, profile = profileVm, e2e = e2eVm, onBack = {})
             "mail-send-receipt" -> sheetHost {

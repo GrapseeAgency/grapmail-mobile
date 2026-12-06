@@ -267,6 +267,7 @@
     <string name="core_labels_not_read">The labels could not be read.</string>
     <string name="core_label_not_saved">The label was not saved.</string>
     <string name="core_label_removed_from">Removed \"%1$s\" from %2$d</string>
+    <string name="core_draft_files_not_saved">The draft files were not saved.</string>
     <string name="core_draft_autosaved">Draft saved</string>
     <string name="core_draft_autosave_failed">Draft not saved — it will be saved on the next change.</string>
     <string name="core_compose_draft_open_failed">Could not open this draft.</string>

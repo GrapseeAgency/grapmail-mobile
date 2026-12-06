@@ -91,7 +91,7 @@ import kotlin.coroutines.resumeWithException
     val code: String? = null,
 ) {
     /** The provisioned address under either envelope. */
-    val addressOrNull: String? get() = account?.address ?: grapmail
+    val addressOrNull: String? get() = grapmail?.takeIf { it.isNotBlank() } ?: account?.address?.takeIf { it.isNotBlank() }
 }
 
 @Serializable data class CheckResponse(
@@ -228,6 +228,7 @@ private fun apiErrorMessage(status: Int, code: String?): String = when (code) {
     "WEAK_PASSWORD" -> CoreStrings.get(R.string.core_api_weak_password) { "Use at least 8 characters with a letter, a number and a symbol." }
     "INVALID_RESET_CHALLENGE" -> CoreStrings.get(R.string.core_api_invalid_reset_challenge) { "Request a new password reset code and try again." }
     "TWO_FACTOR_REJECTED" -> CoreStrings.get(R.string.core_api_two_factor_rejected) { "Check your verification code and try again." }
+    "SEND_UNCONFIRMED" -> CoreStrings.get(R.string.compose_send_unconfirmed) { "GrapMail could not confirm the send. Check Sent or Scheduled before retrying." }
     "INVALID_PHONE" -> CoreStrings.get(R.string.core_api_invalid_phone) { "Check the phone number and country code." }
     "PHONE_IN_USE" -> CoreStrings.get(R.string.core_api_phone_in_use) { "That phone number is already linked to another account." }
     "PHONE_NOT_VERIFIED" -> CoreStrings.get(R.string.core_api_phone_not_verified) { "Verify your phone number to continue." }
@@ -804,7 +805,7 @@ private fun apiErrorMessage(status: Int, code: String?): String = when (code) {
 
 @Serializable data class DeviceRevokeResponse(
     val success: Boolean = false,
-    val revoked: Boolean = false,
+    val revoked: String? = null,
     val error: String? = null,
     val code: String? = null,
 )
@@ -1342,6 +1343,18 @@ object Api {
 
     private val JSON_MEDIA = "application/json".toMediaType()
 
+    private fun isSessionRejection(response: Response): Boolean {
+        if (response.code != 401 || response.request.header("Authorization") == null) return false
+        val body = runCatching {
+            json.parseToJsonElement(response.peekBody(8_192).string()).jsonObjectOrNull()
+        }.getOrNull()
+        return when (body?.get("code")?.toString()?.trim('"')) {
+            "WRONG_PASSWORD", "CODE_REJECTED" -> false
+            else -> !(response.request.url.encodedPath.endsWith("/auth/phone/verify") &&
+                body?.get("reason")?.toString() == "\"mismatch\"")
+        }
+    }
+
     private val client: OkHttpClient = OkHttpClient.Builder()
         // Every call carries the app's own identity, not just the authenticated
         // ones: the label is captured at sign-in, and a request that arrives as
@@ -1360,20 +1373,8 @@ object Api {
                     }
                     .build(),
             )
-            // A 401 on a call that carried our bearer means the server no longer
-            // recognises the session (expired, revoked from another device, or a
-            // token minted before the gateway migration). Say so once, loudly, so
-            // the app can land the person on sign-in instead of leaving them on a
-            // signed-in screen that cannot load. Anonymous 401s — a wrong password
-            // at sign-in — must not do this.
-            //
-            // There used to be a URL carve-out here for `/grapsee/grapmail`: the
-            // mail service was a different backend that refused the account API's
-            // `st1` bearer, and treating that refusal as a dead session would have
-            // logged a person out of a sign-in that still worked. Now there is one
-            // gateway, one verifier and one token — a mail 401 IS a dead session,
-            // so the carve-out would only excuse an expired session forever.
-            if (response.code == 401 && chain.request().header("Authorization") != null) {
+            // Some signed-in operations use 401 to reject a password or code.
+            if (isSessionRejection(response)) {
                 response.request.header("Authorization")?.removePrefix("Bearer ")?.let {
                     SessionEvents.signalExpired(it)
                 }
@@ -1390,7 +1391,7 @@ object Api {
         // there must not loop), and never twice in one chain (`priorResponse`
         // is set once the request has been retried).
         .authenticator { _, response ->
-            if (response.request.header("Authorization") == null) return@authenticator null
+            if (!isSessionRejection(response)) return@authenticator null
             if (response.priorResponse != null) return@authenticator null
             if (response.request.url.encodedPath.endsWith("/refresh")) return@authenticator null
             val ctx = appContext ?: return@authenticator null
@@ -1507,11 +1508,14 @@ object Api {
         "GrapMail/1.0 (Android ${android.os.Build.VERSION.RELEASE}; ${android.os.Build.MODEL})"
     }
 
-    private fun fail(status: Int, body: String): Nothing {
+    private fun fail(status: Int, body: String, isPhoneChallenge: Boolean = false): Nothing {
         // one parse for all three keys — the old version re-parsed the body
         // for code, then message, then error
         val parsed = runCatching { json.parseToJsonElement(body).jsonObjectOrNull() }.getOrNull()
         val code = parsed?.get("code")?.toString()?.trim('"')
+            ?: "VERIFY_FAILED".takeIf {
+                isPhoneChallenge && (status == 401 || status == 410) && parsed?.containsKey("reason") == true
+            }
         val message = parsed?.get("message")?.toString()?.trim('"')
             ?: parsed?.get("error")?.toString()?.trim('"')
             ?: CoreStrings.get(R.string.core_api_request_failed, status) { "Request failed ($status)" }
@@ -1686,8 +1690,10 @@ object Api {
             )
             .build()
         val (status, body) = execute(request)
-        if (status >= 400) fail(status, body)
-        return decodeResponse<ResetPasswordResponse>(body)
+        if (status >= 400) fail(status, body, isPhoneChallenge = true)
+        val response = decodeResponse<ResetPasswordResponse>(body)
+        if (!response.success) fail(status, body)
+        return response
     }
 
     /** Phone -> partially hidden GrapMail address. Never returns the full one. */
@@ -1731,7 +1737,7 @@ object Api {
             )
             .build()
         val (status, body) = execute(request)
-        if (status >= 400) fail(status, body)
+        if (status >= 400) fail(status, body, isPhoneChallenge = true)
         return decodeResponse<PhoneVerifyResponse>(body)
     }
 
@@ -1749,7 +1755,9 @@ object Api {
             .build()
         val (status, body) = execute(request)
         if (status >= 400) fail(status, body)
-        return decodeResponse<LinkPhoneResponse>(body)
+        val response = decodeResponse<LinkPhoneResponse>(body)
+        if (!response.success) fail(status, body)
+        return response
     }
 
     private suspend fun twoFactor(payload: TwoFactorRequest): TwoFactorResponse {
@@ -1806,7 +1814,10 @@ object Api {
         val req = authed("$AUTH/account/profile", token)
             .method("PATCH", postBody(jsonSparse.encodeToString(ProfilePatch.serializer(), patch)))
             .build()
-        return read(req) { decodeResponse<ProfileResponse>(it) }
+        val response = read(req) { decodeResponse<ProfileResponse>(it) }
+        if (!response.success) throw ApiException(200, response.code, response.error
+            ?: CoreStrings.get(R.string.core_action_failed) { "That action didn't go through." })
+        return response
     }
 
     /**
@@ -1833,7 +1844,11 @@ object Api {
                 ),
             )
             .build()
-        return read(req) { decodeResponse<RecoveryEmailConfirmResponse>(it) }
+        return read(req) { body ->
+            decodeResponse<RecoveryEmailConfirmResponse>(body).also {
+                if (!it.success || !it.recoveryEmailVerified) fail(200, body)
+            }
+        }
     }
 
     /**
@@ -1959,7 +1974,10 @@ object Api {
 
     suspend fun revokeSession(token: String, id: String): ProfileResponse {
         val url = "$AUTH/account/sessions?id=" + URLEncoder.encode(id, "UTF-8")
-        return read(authed(url, token).delete().build()) { decodeResponse<ProfileResponse>(it) }
+        val response = read(authed(url, token).delete().build()) { decodeResponse<ProfileResponse>(it) }
+        if (!response.success) throw ApiException(200, response.code, response.error ?: response.message
+            ?: CoreStrings.get(R.string.seccenter_remove_failed) { "Could not remove this device." })
+        return response
     }
 
     suspend fun activity(token: String): ActivityResponse = read(authed("$AUTH/account/activity", token).get().build()) {
@@ -2007,7 +2025,10 @@ object Api {
             .build()
         val (status, body) = execute(request)
         if (status >= 400) fail(status, body)
-        return decodeResponse<DeviceRevokeResponse>(body)
+        val response = decodeResponse<DeviceRevokeResponse>(body)
+        if (!response.success) throw ApiException(200, response.code, response.error
+            ?: CoreStrings.get(R.string.seccenter_remove_failed) { "Could not remove this device." })
+        return response
     }
 
     /**
@@ -2173,7 +2194,9 @@ object Api {
             .build()
         val (status, body) = execute(request)
         if (status >= 400) fail(status, body)
-        return decodeResponse<ResetGrantResponse>(body)
+        val response = decodeResponse<ResetGrantResponse>(body)
+        if (!response.success) fail(status, body)
+        return response
     }
 
     /** The code-based twin of [resetWithGrant]: a recovery code stands in for the grant. */
@@ -2512,10 +2535,11 @@ object Api {
      * An error is thrown like every other call — the model decides what the
      * reader falls back to (the stripped-text branch it always had).
      */
-    suspend fun mailBody(token: String, id: String, allowImages: Boolean): MailBodyResponse =
+    suspend fun mailBody(token: String, id: String, allowImages: Boolean, editingDraft: Boolean = false): MailBodyResponse =
         read(
             authed(
-                "$MAIL/message/${enc(id)}/html?preserveDesign=true" + if (allowImages) "&remoteImages=true" else "",
+                "$MAIL/message/${enc(id)}/html?preserveDesign=true" + (if (allowImages) "&remoteImages=true" else "") +
+                    (if (editingDraft) "&editingDraft=true" else ""),
                 token,
             ).get().build(),
         ) { decodeResponse(it) }
@@ -2535,28 +2559,21 @@ object Api {
         val req = authed("$MAIL/message/${enc(id)}/${action.apiValue}", token)
             .method("PATCH", body.toRequestBody(JSON_MEDIA))
             .build()
-        return read(req) { decodeResponse(it) }
+        return read(req) { body ->
+            decodeResponse<MailMessageResponse>(body).also { if (!it.success) fail(200, body) }
+        }
     }
 
     /** Permanent destruction. Valid only from Trash — see [MailAction]. */
     suspend fun mailDeletePermanent(token: String, id: String) {
         val (status, body) = execute(authed("$MAIL/message/${enc(id)}", token).delete().build())
-        if (status >= 400) fail(status, body)
+        if (status >= 400 || !decodeResponse<MailMessageResponse>(body).success) fail(status, body)
     }
 
-    /**
-     * Remove one message row by id. The route is the same DELETE the Trash
-     * action uses; this wrapper exists so the CALLER'S INTENT is named: a
-     * draft that was just sent is not mail being destroyed, it is the copy
-     * the person already replaced. Sending a draft posts a new message and
-     * leaves the draft row behind, so a resumed-and-sent draft would
-     * otherwise pile up stale copies in Drafts forever, and the honest
-     * order is send-then-delete — delete-first would lose the mail if the
-     * send fails.
-     */
+    /** Remove the saved draft after the server accepts its replacement. */
     suspend fun mailDeleteMessage(token: String, id: String) {
-        val (status, body) = execute(authed("$MAIL/message/${enc(id)}", token).delete().build())
-        if (status >= 400) fail(status, body)
+        val (status, body) = execute(authed("$MAIL/message/${enc(id)}?draft=1", token).delete().build())
+        if (status >= 400 || !decodeResponse<MailMessageResponse>(body).success) fail(status, body)
     }
 
     /**
@@ -2565,7 +2582,9 @@ object Api {
      * it to 'queued' at its `scheduledFor` instant.
      */
     suspend fun mailScheduledList(token: String): MailScheduledResponse =
-        read(authed("$MAIL/scheduled", token).get().build()) { decodeResponse(it) }
+        read(authed("$MAIL/scheduled", token).get().build()) { body ->
+            decodeResponse<MailScheduledResponse>(body).also { if (!it.success) fail(200, body) }
+        }
 
     /**
      * `DELETE /scheduled/:id` — take one future send back. The server clears
@@ -2573,7 +2592,7 @@ object Api {
      */
     suspend fun mailScheduledCancel(token: String, id: String) {
         val (status, body) = execute(authed("$MAIL/scheduled/${enc(id)}", token).delete().build())
-        if (status >= 400) fail(status, body)
+        if (status >= 400 || !decodeResponse<MailScheduledResponse>(body).success) fail(status, body)
     }
 
     /**
@@ -2589,11 +2608,25 @@ object Api {
             .header("Idempotency-Key", idempotencyKey ?: SendKeys.keyFor(body))
             .post(postBody(body)).build()
         return try {
-            read(r) { decodeResponse<MailSendResponse>(it) }.also { if (idempotencyKey == null) SendKeys.settle(body) }
+            val receipt = read(r) { response ->
+                try {
+                    decodeResponse<MailSendResponse>(response)
+                } catch (_: IOException) {
+                    throw ApiException(200, "SEND_UNCONFIRMED", "")
+                }
+            }
+            if (!receipt.success || receipt.id.isNullOrBlank() ||
+                receipt.status !in listOf("sent", "delivered", "sending", "queued", "scheduled")
+            ) {
+                throw ApiException(200, "SEND_UNCONFIRMED", "")
+            }
+            if (idempotencyKey == null) SendKeys.settle(body)
+            receipt
         } catch (e: ApiException) {
-            // The server answered, so this send is finished either way; a 5xx was
-            // not remembered there and may be retried with the same key.
-            if (e.status in 400..499 && idempotencyKey == null) SendKeys.settle(body)
+            // Keep the key while the original request is still in progress.
+            if (e.status in 400..499 && e.status != 408 && e.code != "SEND_IN_PROGRESS" && idempotencyKey == null) {
+                SendKeys.settle(body)
+            }
             throw e
         }
     }
@@ -2631,7 +2664,12 @@ object Api {
     suspend fun mailDraft(token: String, req: MailDraftRequest): MailDraftResponse {
         val r = authed("$MAIL/draft", token).post(postBody(
             json.encodeToString(MailDraftRequest.serializer(), req))).build()
-        return read(r) { decodeResponse(it) }
+        val draft = read<MailDraftResponse>(r) { decodeResponse(it) }
+        if (!draft.success || draft.id.isNullOrBlank()) {
+            throw ApiException(200, draft.code, draft.error
+                ?: CoreStrings.get(R.string.core_compose_draft_not_saved) { "The draft was not saved." })
+        }
+        return draft
     }
 
     suspend fun mailLabels(token: String): MailLabelsResponse =
@@ -3066,6 +3104,8 @@ data class MailScheduledResponse(
 data class MailDraftRequest(
     val to: List<String> = emptyList(),
     val cc: List<String> = emptyList(),
+    val bcc: List<String>? = null,
+    val attachmentIds: List<String>? = null,
     val subject: String = "",
     val bodyText: String = "",
     val bodyHtml: String? = null,

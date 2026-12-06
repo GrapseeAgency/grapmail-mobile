@@ -1,0 +1,27 @@
+<resources>
+    <string name="mail_drawer_section_folders">Folders</string>
+    <string name="mail_drawer_section_sender_review">Sender review</string>
+    <string name="mail_settings_writing_inbox">Writing &amp; inbox</string>
+    <string name="mail_settings_writing_inbox_detail">Signatures, automatic replies and inbox display</string>
+    <string name="mail_settings_sender_review">Review new senders</string>
+    <string name="mail_settings_sender_review_detail">Choose whether to hold mail from unfamiliar senders</string>
+    <string name="mail_settings_protect_messages">Set up private, end-to-end encrypted mail</string>
+    <string name="mail_settings_connect_mailboxes_detail">Read mail from other email accounts</string>
+    <string name="mail_settings_import_mail_detail">Bring in messages from another mailbox</string>
+    <string name="mail_settings_extra_addresses">Your main address and any extras</string>
+    <string name="mail_settings_no_extra_addresses">This mailbox has no extra addresses.</string>
+    <string name="mail_settings_group_account">Account</string>
+    <string name="mail_settings_group_account_detail">Profile, addresses and plan</string>
+    <string name="mail_settings_group_mail">Mail</string>
+    <string name="mail_settings_group_mail_detail">Inbox, signature and connected mailboxes</string>
+    <string name="mail_settings_group_notifications">Notifications</string>
+    <string name="mail_settings_group_notifications_detail">Alerts, previews and quiet hours</string>
+    <string name="mail_settings_group_privacy">Privacy &amp; security</string>
+    <string name="mail_settings_group_privacy_detail">Password, app lock and encryption</string>
+    <string name="mail_settings_group_device">This device</string>
+    <string name="mail_settings_group_device_detail">Appearance and device preferences</string>
+    <string name="mail_settings_group_tools">Mail tools</string>
+    <string name="mail_settings_group_tools_detail">Notes, tasks and smart features</string>
+    <string name="mail_settings_expanded">Expanded</string>
+    <string name="mail_settings_collapsed">Collapsed</string>
+</resources>

@@ -162,16 +162,24 @@ object NotificationPolicy {
         change: (NotificationSettingsDto) -> NotificationSettingsDto,
     ): String? = withContext(Dispatchers.IO) {
         writes.withLock {
-            val token = SessionStore.token(context) ?: return@withLock CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }
-            val account = SessionStore.address(context)
+            val session = SessionStore.snapshot(context)
+                ?: return@withLock CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }
+            val token = session.token
             try {
                 val current = Api.profile(token).profile?.settings?.notifications
                     ?: return@withLock CoreStrings.get(R.string.core_notify_prefs_read_failed) { "Your notification settings could not be read. Try again." }
                 val next = change(current)
+                if (!SessionStore.isCurrent(context, session.id)) {
+                    return@withLock CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }
+                }
                 val saved = Api.patchProfile(token, ProfilePatch(settings = ProfileSettingsPatch(notifications = next)))
                 val stored = saved.profile?.settings?.notifications ?: next
-                if (!saved.success && saved.error != null) return@withLock saved.error
-                store(context, account, stored)
+                if (!saved.success) return@withLock saved.error
+                    ?: CoreStrings.get(R.string.core_notify_prefs_save_failed) { "The change could not be saved. Try again." }
+                if (!SessionStore.isCurrent(context, session.id)) {
+                    return@withLock CoreStrings.get(R.string.core_sign_in_again) { "Sign in again." }
+                }
+                store(context, session.address, stored)
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

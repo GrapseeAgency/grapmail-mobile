@@ -310,19 +310,18 @@ struct MessageRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var dts
     /// The sender disc: 40 pt at the default text size, growing with the name
     /// beside it and capped so the words keep most of the row's width.
-    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 44
     /// iPad / Mac pointer over the row: the same `selectedRow` tint the web
     /// uses for a hovered row (round8-spec §1.4).
     @State private var hovering = false
 
     var body: some View {
         rowLayout
-        .padding(.horizontal, 16).padding(.vertical, display.compact ? 7 : 12)
+        .padding(.horizontal, 12).padding(.vertical, dts >= .xxLarge ? 8 : (display.compact ? 4 : 6))
         // The multi-select row tint (round8-spec §1.4 `selectedRow`).
         .background(selected || hovering ? GM.selectedRow : Color.clear)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onAppear { display.refreshOnce() }
         .onTapGesture { selecting ? onSelect() : onOpen() }
         // No gesture at all (nil) when the context menu owns the long press:
         // an attached long-press gesture would fire alongside it or swallow it.
@@ -330,57 +329,56 @@ struct MessageRow: View, Equatable {
         .accessibilityIdentifier(selecting ? "mail-row-select" : "mail-row")
     }
 
-    /// Three columns side by side up to the largest standard text size. At the
-    /// five accessibility sizes the columns no longer fit across a phone, so the
-    /// picker, the avatar and the time/star line share the top of the row and
-    /// the sender, subject and preview take its whole width underneath.
     @ViewBuilder private var rowLayout: some View {
-        if dts.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: 10) {
-                    selectBox
-                    SenderAvatar(display: message.from?.display ?? "",
-                                 address: message.from?.address ?? "",
-                                 size: min(avatarSize, 60))
-                    Spacer(minLength: 8)
-                    timeLine
-                    attachmentAndStar
-                }
-                textColumn
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        if dts >= .xxLarge {
+            stackedRow
         } else {
-            HStack(alignment: .top, spacing: 10) {
-                selectBox
-                // The unread dot lives in the time column now (the reference draws
-                // it beside the clock), so this slot is only ever a picking
-                // affordance.
-
-                SenderAvatar(display: message.from?.display ?? "",
-                             address: message.from?.address ?? "",
-                             size: min(avatarSize, 60))
-
-                textColumn
-
-                VStack(alignment: .trailing, spacing: 6) {
-                    // The clock and the unread dot, in the reference's own column:
-                    // date at the top of the row, dot beside it, star underneath.
-                    // A fixed minimum width keeps a long date from squeezing the
-                    // sender line, and right alignment keeps the stars in one line.
-                    timeLine
-                    attachmentAndStar
-                }
-                .frame(minWidth: 44, alignment: .trailing)
+            ViewThatFits(in: .horizontal) {
+                inlineRow.frame(minWidth: 264, idealWidth: 264, maxWidth: .infinity)
+                stackedRow
             }
+        }
+    }
+
+    private var avatar: some View {
+        SenderAvatar(display: message.from?.display ?? "",
+                     address: message.from?.address ?? "",
+                     size: min(avatarSize, 60))
+    }
+
+    private var inlineRow: some View {
+        HStack(alignment: .center, spacing: 10) {
+            selectBox
+            avatar
+            textColumn(stacked: false)
+            VStack(alignment: .trailing, spacing: 0) {
+                timeLine.frame(maxWidth: 82, alignment: .trailing)
+                attachmentAndStar
+            }
+            .frame(minWidth: 44, alignment: .trailing)
+        }
+    }
+
+    private var stackedRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                selectBox
+                avatar
+                Spacer(minLength: 8)
+                timeLine
+                attachmentAndStar
+            }
+            textColumn(stacked: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     @ViewBuilder private var selectBox: some View {
         if selecting {
-            Image(systemName: selected ? "checkmark.square.fill" : "square")
+            GrapInterfaceIcon(selected ? "checkmark.square.fill" : "square")
                 .foregroundColor(selected ? GM.primaryText : GM.textTertiary)
                 .gmFont(20, maxSize: 32)
-                .padding(.top, dts.isAccessibilitySize ? 0 : 10)
+
                 // Spoken as a state, not as "checkmark square fill".
                 .accessibilityLabel(selected
                     ? Text("Selected", tableName: "R9Mailbox",
@@ -390,10 +388,9 @@ struct MessageRow: View, Equatable {
         }
     }
 
-    /// One line for the sender up to the default size and beyond; it may wrap
-    /// to two at the larger standard sizes and three at the accessibility ones,
-    /// so a name is never cut to a few letters.
-    private var senderLines: Int { dts.isAccessibilitySize ? 3 : (dts >= .xxLarge ? 2 : 1) }
+    private func rowLineLimit(accessibility: Int) -> Int {
+        dts.isAccessibilitySize ? accessibility : (dts >= .xxLarge ? 2 : 1)
+    }
 
     /// The code chip is offered only where the preview line is drawn (the
     /// compact density hides it), never while picking rows, and never on
@@ -404,8 +401,8 @@ struct MessageRow: View, Equatable {
         return signInCode
     }
 
-    private var textColumn: some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private func textColumn(stacked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline) {
                 // `display` is non-optional on MailPerson — the type already
                 // folds name-over-address — so the question is whether it
@@ -413,22 +410,22 @@ struct MessageRow: View, Equatable {
                 Text(message.from.flatMap { $0.display.nilIfBlank() } ?? String(localized: "Unknown sender"))
                     .font(.subheadline.weight(unread ? .semibold : .medium))
                     .foregroundColor(GM.textPrimary)
-                    .lineLimit(senderLines)
+                    .lineLimit(rowLineLimit(accessibility: 3))
                 Spacer(minLength: 8)
             }
             Text(message.subjectOrNone)
-                .font(.subheadline.weight(unread ? .medium : .regular))
-                .foregroundColor(GM.textPrimary).lineLimit(dts.isAccessibilitySize ? 4 : 2)
-            // The preview and its "· encrypted" / receipt notes stack at the
-            // accessibility sizes instead of pushing each other off the row.
-            GMAdaptiveStack(spacing: 4) {
+                .gmFont(14, unread ? .medium : .regular)
+                .foregroundColor(GM.textPrimary)
+                .lineLimit(rowLineLimit(accessibility: 4))
+            let previewLayout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
+            previewLayout {
                 // Compact drops the preview line, so more messages fit.
                 if !display.compact, let snippet = message.snippet, !snippet.isEmpty {
                     Text(snippet).gmFont(13).foregroundColor(GM.textSecondary)
-                        .lineLimit(dts.isAccessibilitySize ? 2 : 1)
+                        .lineLimit(dts >= .xxLarge ? 2 : 1)
                 }
-                // Beside the preview; under it at the accessibility sizes
-                // (GMAdaptiveStack turns vertical there).
                 if let code = chipCode {
                     codeChip(code)
                 }
@@ -453,8 +450,7 @@ struct MessageRow: View, Equatable {
             onCopyCode?()
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "doc.on.doc")
-                    .gmFont(10, .semibold, maxSize: 18)
+                GrapInterfaceIcon("doc.on.doc", size: 10, maximumSize: 18)
                     .accessibilityHidden(true)
                 Text("Copy \(code)", comment: "Inbox row chip that copies a sign-in code; the argument is the code")
                     .monospacedDigit()
@@ -497,7 +493,7 @@ struct MessageRow: View, Equatable {
     private var attachmentAndStar: some View {
         HStack(spacing: 5) {
             if message.hasAttachments {
-                Image(systemName: "paperclip").gmFont(12, maxSize: 20)
+                GrapInterfaceIcon("paperclip", size: 12, maximumSize: 20)
                     .foregroundColor(GM.textTertiary)
             }
             Button(action: onStar) {
@@ -527,10 +523,10 @@ private struct RowStarGlyph: View {
 
     var body: some View {
         ZStack {
-            Image(systemName: "star")
+            GrapInterfaceIcon("star")
                 .foregroundColor(GM.textSecondary)
                 .opacity(starred ? 0 : 1)
-            Image(systemName: "star.fill")
+            GrapInterfaceIcon("star.fill")
                 .foregroundColor(GM.star)
                 .opacity(starred ? 1 : 0)
         }
@@ -609,31 +605,34 @@ struct MailFab: View {
 
     var body: some View {
         Button(action: onClick) {
-            HStack(spacing: 10) {
-                // Capped: the button floats over the list, and the list's
-                // bottom clearance is sized for it. At the accessibility sizes
-                // a long press shows the large-content viewer (below).
-                Image(systemName: "pencil")
-                    .gmFont(17, .semibold, maxSize: 24)
-                    .frame(minWidth: 20)
+            ViewThatFits(in: .horizontal) {
                 if expanded {
-                    Text("Compose")
-                        .gmFont(16, .semibold, maxSize: 24)
-                        .fixedSize(horizontal: true, vertical: false)
+                    label(showTitle: true)
                 }
+                label(showTitle: false)
             }
-            .foregroundColor(GM.onPrimary)
-            .padding(.horizontal, expanded ? 20 : 14)
-            .frame(minHeight: 48)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.signatureGradient))
             .gmElevation(.level2Brand)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Compose")
         .accessibilityShowsLargeContentViewer {
-            Label("Compose", systemImage: "pencil")
+            Label { Text("Compose") } icon: { GrapInterfaceIcon("pencil") }
         }
         .accessibilityIdentifier("mail-compose")
+    }
+
+    private func label(showTitle: Bool) -> some View {
+        HStack(spacing: 10) {
+            GrapInterfaceIcon("pencil", size: 17, maximumSize: 24).frame(minWidth: 20)
+            if showTitle {
+                Text("Compose").gmFont(16, .semibold, maxSize: 24)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        .foregroundColor(GM.onPrimary)
+        .padding(.horizontal, showTitle ? 20 : 14)
+        .frame(minHeight: 48)
     }
 }
 
@@ -653,7 +652,7 @@ struct ToolAction: View {
     var body: some View {
         Button(action: onClick) {
             VStack(spacing: 4) {
-                Image(systemName: icon).gmFont(18, maxSize: 28).foregroundColor(GM.textPrimary)
+                GrapInterfaceIcon(icon, size: 18, maximumSize: 28).foregroundColor(GM.textPrimary)
                 Text(label).gmFont(11, maxSize: 22).foregroundColor(GM.textPrimary)
                     // One line: when the words do not all fit across, the bar
                     // scrolls (SelectionToolbar) instead of breaking a word.
@@ -668,7 +667,7 @@ struct ToolAction: View {
         }
         .buttonStyle(.plain)
         .accessibilityShowsLargeContentViewer {
-            Label { Text(label) } icon: { Image(systemName: icon) }
+            Label { Text(label) } icon: { GrapInterfaceIcon(icon) }
         }
     }
 }
@@ -700,7 +699,7 @@ struct SelectionToolbar: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button(action: onClose) {
-                    Image(systemName: "xmark").gmFont(16, .semibold, maxSize: 26)
+                    GrapInterfaceIcon("xmark", size: 16, maximumSize: 26)
                         .foregroundColor(GM.textPrimary)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())

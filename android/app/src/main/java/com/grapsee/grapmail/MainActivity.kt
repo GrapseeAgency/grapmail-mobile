@@ -472,7 +472,7 @@ object Routes {
     // The ids ride the route the way the session ids do — encoded, then decoded
     // at the destination — so a thread opened from a list survives a recreate
     // with the conversation it was opened for.
-    const val MAIL_THREAD = "mail/thread/{id}/{thread}?focus={focus}&more={more}"
+    const val MAIL_THREAD = "mail/thread/{id}/{thread}?focus={focus}&more={more}&reply={reply}"
     // Compose carries an optional reply target and mode: "mail/compose" opens
     // blank, "mail/compose?reply=<id>&mode=reply|all|forward" opens prepared.
     // The quote and the addressing are built from the FULL row at the
@@ -528,9 +528,9 @@ object Routes {
     const val E2E_REMOVE = "mail/encryption/remove"
     const val E2E_RECIPIENTS = "mail/encryption/recipients"
 
-    fun mailThread(id: String, isThread: Boolean, focus: String? = null, more: Boolean = false) =
+    fun mailThread(id: String, isThread: Boolean, focus: String? = null, more: Boolean = false, reply: Boolean = false) =
         "mail/thread/${encode(id)}/${if (isThread) "1" else "0"}" +
-            (focus?.let { "?focus=${encode(it)}&more=$more" } ?: "")
+            (focus?.let { "?focus=${encode(it)}&more=$more&reply=$reply" } ?: "")
     fun mailContact(address: String) = "mail/contact/${encode(address)}"
     fun mailAttachment(id: String) = "mail/attachment/${encode(id)}"
 
@@ -745,10 +745,10 @@ fun GrapMailNav(
     // here, so they land on the same screen with the same back stack. The
     // isThread flag decides the route exactly as the list's tap does -- a
     // message id on the thread route answers 404.
-    fun openMailTarget(id: String, isThread: Boolean, focus: String? = null, more: Boolean = false) {
+    fun openMailTarget(id: String, isThread: Boolean, focus: String? = null, more: Boolean = false, reply: Boolean = false) {
         // No list row to grow out of: the reader arrives with the plain slide + fade.
         mailOpen.clear()
-        nav.navigate(Routes.mailThread(id, isThread, focus, more)) { launchSingleTop = true }
+        nav.navigate(Routes.mailThread(id, isThread, focus, more, reply)) { launchSingleTop = true }
     }
 
     // A validated link, opened. Callers guarantee a session exists (and, from
@@ -838,22 +838,18 @@ fun GrapMailNav(
     // cache goes so the next account on this device never reads this one's
     // mail. The unregister is capped, so a slow server never delays the
     // sign-out itself — the navigation below runs regardless.
-    fun leaveSignedInState(onCleared: (() -> Unit)? = null) {
-        com.grapsee.grapmail.ui.screens.security.SecurityFlow.reset()
-        e2e.clearForSignOut()
-        // The reader's per-sender "Show original colours" memory goes with the
-        // account, as on iOS (SessionStore.clear): the next person on this
-        // device must not inherit, or be able to read, whose design was kept.
-        // On the main thread, before the launch: the store's in-memory map is
-        // snapshot state.
-        com.grapsee.grapmail.ui.screens.mail.ReaderColourPrefs.clear(nav.context.applicationContext)
+    fun leaveSignedInState(expectedSessionId: String? = null, onCleared: (() -> Unit)? = null) {
         scope.launch {
             val context = nav.context.applicationContext
             val session = SessionStore.snapshot(context) ?: return@launch
+            if (expectedSessionId != null && session.id != expectedSessionId) return@launch
             kotlinx.coroutines.withTimeoutOrNull(4_000) {
                 com.grapsee.grapmail.logic.PushSync.unregister(context, session)
             }
-            SessionStore.clearIfCurrent(context, session.id)
+            if (!SessionStore.clearIfCurrent(context, session.id)) return@launch
+            com.grapsee.grapmail.ui.screens.security.SecurityFlow.reset()
+            e2e.clearForSignOut()
+            com.grapsee.grapmail.ui.screens.mail.ReaderColourPrefs.clear(context)
             onCleared?.invoke()
         }
     }
@@ -877,9 +873,9 @@ fun GrapMailNav(
      * remembered record `signed_out` — then, when ticked, the record and its
      * photo go too, before the next screen decides whether to greet anyone.
      */
-    fun signOutOfMailbox(removeFromDevice: Boolean = false, address: String? = null) {
+    fun signOutOfMailbox(removeFromDevice: Boolean = false, address: String? = null, sessionId: String? = null) {
         val context = nav.context.applicationContext
-        leaveSignedInState {
+        leaveSignedInState(sessionId) {
             scope.launch {
                 if (removeFromDevice && address != null) {
                     try {
@@ -899,12 +895,12 @@ fun GrapMailNav(
     // Security Center's "Sign out" on this device) asks first, with the
     // "Also remove from this device" choice (SignOutConfirmDialog). With the
     // feature off it signs out at once, as before.
-    var signOutAsk by remember { mutableStateOf<String?>(null) }
+    var signOutAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun requestSignOut() {
         scope.launch {
             val active = SessionStore.snapshot(nav.context.applicationContext)
             if (active != null && com.grapsee.grapmail.data.RememberedAccounts.enabled()) {
-                signOutAsk = active.address
+                signOutAsk = active.id to active.address
             } else {
                 signOutOfMailbox()
             }
@@ -1038,9 +1034,8 @@ fun GrapMailNav(
             nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
         }
         when (target.action) {
-            "reply" -> nav.navigate(Routes.mailCompose(target.messageId, "reply")) { launchSingleTop = true }
-            "open", "more" -> openMailTarget(target.threadId ?: target.messageId, target.threadId != null,
-                target.messageId, more = target.action == "more")
+            "open", "more", "reply" -> openMailTarget(target.threadId ?: target.messageId, target.threadId != null,
+                target.messageId, more = target.action == "more", reply = target.action == "reply")
         }
         onNotificationConsumed()
     }
@@ -1930,7 +1925,12 @@ fun GrapMailNav(
             // compact with a thread selected, that reader is shown full screen.
             // The width comes from the configuration (the window's own width,
             // multi-window included), so no adaptive library is needed.
-            val twoPane = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+            val minimumPaneWidth = when {
+                androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f -> 420.dp
+                androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.15f -> 368.dp
+                else -> 336.dp
+            }
+            val twoPane = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= minimumPaneWidth.value * 2
             var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
             var selectedThread by rememberSaveable { mutableStateOf(false) }
             var selectedFocus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -2006,10 +2006,12 @@ fun GrapMailNav(
             // two-pane crossfade the outgoing pane must keep ITS thread's flags
             // and focus, not the incoming selection's (it would otherwise be
             // recomposed as the old id with the new flags and reload).
+            val readerProfile: com.grapsee.grapmail.logic.ProfileViewModel = signedInViewModel(nav, entry)
             val reader: @Composable (PaneSelection, Boolean) -> Unit = { sel, inPane ->
                 key(sel) {
                     ThreadContent(
                         vm = mailbox,
+                        profile = readerProfile,
                         e2e = e2e,
                         threadId = sel.id,
                         isThread = sel.isThread,
@@ -2018,7 +2020,7 @@ fun GrapMailNav(
                         showBackButton = !inPane,
                         onBack = { clearSelection() },
                         onContacts = { nav.navigate(Routes.MAIL_CONTACTS) },
-                        onReply = { message, mode -> nav.navigate(Routes.mailCompose(message.id, mode)) },
+                        onForward = { message -> nav.navigate(Routes.mailCompose(message.id, "forward")) },
                         onStepPrev = { step -> selectMessage(step.id, step.isThread, step.messageId) },
                         onStepNext = { step -> selectMessage(step.id, step.isThread, step.messageId) },
                     )
@@ -2031,9 +2033,8 @@ fun GrapMailNav(
             CompositionLocalProvider(LocalMailAnimatedScope provides this) {
             when {
                 twoPane -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // About 40% of the window, kept between 300dp and 400dp so
-                    // the rows stay readable at 600dp and do not sprawl at 1200dp.
-                    val listWidth = maxOf(300.dp, minOf(400.dp, maxWidth * 0.4f))
+                    val listWidth = (maxWidth * 0.42f).coerceAtMost(460.dp)
+                        .coerceAtLeast(minimumPaneWidth).coerceAtMost(maxWidth / 2)
                     Row(Modifier.fillMaxSize()) {
                         Box(Modifier.width(listWidth).fillMaxHeight()) { mailList() }
                         VerticalDivider(color = com.grapsee.grapmail.ui.theme.LocalPalette.current.border)
@@ -2075,6 +2076,9 @@ fun GrapMailNav(
         }, androidx.navigation.navArgument("more") {
             type = androidx.navigation.NavType.BoolType
             defaultValue = false
+        }, androidx.navigation.navArgument("reply") {
+            type = androidx.navigation.NavType.BoolType
+            defaultValue = false
         }),
             // Opened from a list row: the reader is the row's container growing
             // (shared bounds), so the route itself only fades. From anywhere
@@ -2098,6 +2102,7 @@ fun GrapMailNav(
             },
         ) { entry ->
             val mail: MailboxViewModel = signedInViewModel(nav, entry)
+            val profile: com.grapsee.grapmail.logic.ProfileViewModel = signedInViewModel(nav, entry)
             val id = entry.arguments?.getString("id")?.let(android.net.Uri::decode) ?: ""
             // A row that has no thread id is opened through the message route;
             // the thread route answers a message id with a 404, and a tap that
@@ -2107,17 +2112,19 @@ fun GrapMailNav(
             CompositionLocalProvider(LocalMailAnimatedScope provides this) {
             ThreadScreen(
                 vm = mail,
+                profile = profile,
                 e2e = e2e,
                 threadId = id,
                 isThread = isThread,
                 initialMessageId = entry.arguments?.getString("focus"),
                 openMessageActions = entry.arguments?.getBoolean("more") == true,
+                openReply = entry.arguments?.getBoolean("reply") == true,
                 // Non-null only when this reader was opened from its list row
                 // on a phone, with animations on (MailOpenTransition.kt).
                 sharedElementKey = mailOpen.readerKey(id),
                 onBack = { nav.popBackStack() },
                 onContacts = { nav.navigate(Routes.MAIL_CONTACTS) },
-                onReply = { m, mode -> nav.navigate(Routes.mailCompose(m.id, mode)) },
+                onForward = { message -> nav.navigate(Routes.mailCompose(message.id, "forward")) },
                 // Stepping replaces the reader rather than pushing another
                 // copy of it: five nexts must not bury the list under five
                 // identical screens the back button has to unwind one at a
@@ -2378,12 +2385,12 @@ fun GrapMailNav(
     // Round 8 — B (§2.4): the sign-out confirmation, over whichever screen
     // asked. Unticked, the account stays remembered for welcome-back
     // (reason `signed_out`); ticked, the record and its photo are removed.
-    signOutAsk?.let { address ->
+    signOutAsk?.let { (sessionId, address) ->
         com.grapsee.grapmail.ui.screens.account.SignOutConfirmDialog(
             address = address,
             onConfirm = { removeFromDevice ->
                 signOutAsk = null
-                signOutOfMailbox(removeFromDevice = removeFromDevice, address = address)
+                signOutOfMailbox(removeFromDevice = removeFromDevice, address = address, sessionId = sessionId)
             },
             onDismiss = { signOutAsk = null },
         )

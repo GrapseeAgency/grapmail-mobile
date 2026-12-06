@@ -27,9 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -159,7 +156,7 @@ fun OfflineBanner(
             .testTag("states-offline"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = palette.warnInk,
+        Icon(GrapGlyph.CloudOff.vector, contentDescription = null, tint = palette.warnInk,
             modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = palette.warnInk,
@@ -335,7 +332,7 @@ fun ErrorState(
     val palette = LocalPalette.current
     val offline = online == false
     StateLayout(
-        icon = if (offline) Icons.Rounded.CloudOff else Icons.Rounded.ErrorOutline,
+        icon = if (offline) GrapGlyph.CloudOff.vector else GrapGlyph.Alert.vector,
         iconTint = if (offline) palette.warnInk else palette.error,
         title = title,
         body = if (offline) stringResource(R.string.states_error_offline_body)

@@ -85,8 +85,7 @@ struct PuzzleSlider: View {
 
                 HStack(spacing: 8) {
                     if verified {
-                        Image(systemName: "checkmark")
-                            .gmFont(15, .semibold, maxSize: 26)
+                        GrapInterfaceIcon("checkmark", size: 15, maximumSize: 26)
                             .foregroundColor(GM.success)
                         Text("Verified — you're human!")
                             .gmFont(14, .semibold)
@@ -95,10 +94,8 @@ struct PuzzleSlider: View {
                             .minimumScaleFactor(0.8)
                             .multilineTextAlignment(.center)
                     } else {
-                        Image(systemName: "arrow.right")
-                            .gmFont(14, maxSize: 26)
+                        GrapInterfaceIcon("arrow.right", size: 14, maximumSize: 26)
                             .foregroundColor(GM.textTertiary)
-                            .flipsForRightToLeftLayoutDirection(true)
                         Text(failed ? "Almost — try again" : "Slide to verify")
                             .gmFont(14, .medium)
                             .foregroundColor(failed ? GM.error : GM.textSecondary)

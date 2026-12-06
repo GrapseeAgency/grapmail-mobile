@@ -1,11 +1,13 @@
 import SwiftUI
 import Combine
+import CoreTransferable
 import UIKit
 import UniformTypeIdentifiers
 import PhotosUI
 
 struct ThreadView: View {
     @ObservedObject var vm: MailboxModel
+    @ObservedObject var account: ProfileModel
     /// The encryption sector's state, for the decrypt path on an encrypted
     /// message. Same single instance compose reads, so the answer to "is the
     /// key open" cannot differ between the two screens.
@@ -15,10 +17,7 @@ struct ThreadView: View {
     /// message id and the thread route would not know it.
     let isThread: Bool
     let onBack: () -> Void
-    /// The row to answer and how: "reply", "all" or "forward". Compose builds
-    /// the quote and the addressing from the FULL row, so the thread hands
-    /// over the id it actually displayed -- same contract as Android's.
-    let onReply: (String, String) -> Void
+    let onForward: (String) -> Void
     /// Step to the previous / next loaded row without leaving the reader. The
     /// model names the target, including whether it is a conversation: the
     /// reader does not know the order, and it must not guess the route.
@@ -27,12 +26,20 @@ struct ThreadView: View {
     let onContacts: () -> Void
     var initialMessageId: String? = nil
     var openMessageActions = false
+    var openReply = false
     /// Hosted as the iPad's reader column beside the list (RootView `.home`,
     /// MailTwoPane.swift): the list stays on screen, so there is no Back and
     /// no second bottom bar, and the column takes ⌘R / ⌘⌫. False -- the
     /// pushed phone reader -- changes nothing.
     var inColumn = false
     @State private var showNotificationActions = false
+    private struct ReplyTarget {
+        let id: String
+        let mode: String
+    }
+    @State private var replyTarget: ReplyTarget?
+    @State private var openedInitialReplyID: String?
+    @State private var replyReceipt: (status: String, detail: String?)?
     @Environment(\.scenePhase) private var scenePhase
     /// Per-attachment, not global: a download result belongs to the row that
     /// asked for it, and a shared variable would let a later failure overwrite an
@@ -45,6 +52,8 @@ struct ThreadView: View {
     @State private var expandedMessageId: String?
     @State private var didFocus = false
     @State private var pendingAction = false
+    @State private var confirmPermanent = false
+    @State private var permanentTargetID: String?
     @State private var filed: [String: MailAction] = [:]
     @State private var feedback: [String: (text: String, error: Bool)] = [:]
     // ── Round 8 conversation state (round8-spec §5.3, Android
@@ -133,9 +142,30 @@ struct ThreadView: View {
         vm.thread.messages.contains { $0.isE2eEncrypted || $0.e2eEnvelope != nil }
     }
 
+    private func answer(_ messageId: String, mode: String) {
+        guard replyTarget == nil else { return }
+        if mode == "forward" {
+            onForward(messageId)
+        } else {
+            replyReceipt = nil
+            expand(messageId)
+            replyTarget = ReplyTarget(id: messageId, mode: mode)
+        }
+    }
+
     var body: some View {
+        GeometryReader { viewport in
+            let height = viewport.size.height
+            let replyNeedsFullHeight = replyTarget != nil && height < 220
+            reader(replyHeight: replyNeedsFullHeight ? height : min(400, height * (height < 420 ? 0.82 : 0.67)),
+                   showsConversation: !replyNeedsFullHeight)
+        }
+        .background(GM.bg.ignoresSafeArea())
+    }
+
+    private func reader(replyHeight: CGFloat, showsConversation: Bool) -> some View {
         VStack(spacing: 0) {
-            header
+            if replyTarget == nil { header }
             // Offline: whatever was already opened stays readable under this.
             GMOfflineBanner()
             if vm.thread.messages.isEmpty && vm.thread.error == nil {
@@ -147,63 +177,67 @@ struct ThreadView: View {
             } else if vm.thread.error != nil, vm.thread.messages.isEmpty {
                 failedBody
             } else {
-                conversation
-                if let activeMessage {
-                    VStack(spacing: 0) {
+                if showsConversation { conversation }
+                if let replyTarget {
+                    ComposeView(vm: vm, account: account, e2e: e2e, replyId: replyTarget.id, mode: replyTarget.mode,
+                                onBack: { self.replyTarget = nil },
+                                onReplyAccepted: { status, detail in
+                                    replyReceipt = (status, detail)
+                                    expandedMessageId = nil
+                                    self.replyTarget = nil
+                                })
+                    .id(replyTarget.id)
+                    .frame(height: showsConversation ? replyHeight : nil)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .padding(.bottom, showsConversation ? 6 : 0)
+                    .readerColumn()
+                } else if let activeMessage {
+                    if let replyReceipt {
+                        SendReceipt(status: replyReceipt.status, detail: replyReceipt.detail, error: nil, compact: true)
+                            .padding(.bottom, 4)
+                            .readerColumn()
+                    }
                     if let outcome = feedback[activeMessage.id] {
                         Text(outcome.text)
                             .gmFont(12)
                             .foregroundColor(outcome.error ? GM.error : GM.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 16)
                             .padding(.vertical, 4)
                     }
-                    MailSmartPanelView(
-                        message: activeMessage,
-                        threadMessages: vm.thread.messages.map { m in
-                            ThreadMessageText(
-                                senderName: m.from?.name ?? m.from?.address ?? "",
-                                body: m.bodyText ?? "",
-                                fromMe: m.direction == "outbound")
-                        })
-                    SmartReplyStrip(text: activeMessage.bodyText ?? "") { suggestion in
-                        MailFeaturePrefs.shared.stageInsert(suggestion)
-                        onReply(activeMessage.id, "reply")
-                    }
-                    }
-                    // Lined up with the messages above on wide windows.
-                    .gmMaxWidth(ReaderLayout.column + 24)
-                    // §5.7: outside the scroll content, so its height changes
-                    // the scroll view's frame, never its offset.
                     if showsQuickReply(for: activeMessage) {
                         QuickReplyBar(
-                            targetName: ReaderConversation.replyTargetFirstName(
-                                activeMessage, own: ReaderConversation.isOwn(activeMessage, me: myAddresses)),
-                            onReply: { onReply(activeMessage.id, "reply") },
-                            onReplyAll: { onReply(activeMessage.id, "all") },
-                            onForward: { onReply(activeMessage.id, "forward") }
+                            onReply: { answer(activeMessage.id, mode: "reply") },
+                            onReplyAll: { answer(activeMessage.id, mode: "all") },
+                            onForward: { answer(activeMessage.id, mode: "forward") }
                         )
-                        .gmElevation(.level2)
-                    }
-                    if !inColumn {
-                        MailBottomBar(inboxSelected: true, unread: vm.state.unreadCount,
-                                      onMail: onBack, onContacts: onContacts, overList: false)
                     }
                 }
             }
         }
         .background(GM.bg.ignoresSafeArea())
+        .alert("Delete this message permanently?", isPresented: $confirmPermanent, presenting: permanentTargetID) { messageID in
+            Button("Delete permanently", role: .destructive) {
+                vm.deletePermanently(messageId: messageID) { error in
+                    if let error { feedback[messageID] = (error, true) }
+                    else if isVisible { onBack() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This cannot be undone.")
+        }
         .confirmationDialog("Message actions", isPresented: $showNotificationActions, presenting: activeMessage) { message in
-            Button("Reply all") { onReply(message.id, "all") }
-            Button("Forward") { onReply(message.id, "forward") }
+            Button("Reply all") { answer(message.id, mode: "all") }
+            Button("Forward") { answer(message.id, mode: "forward") }
             Button("Archive") { file(message, action: .archive, success: "Message archived.") }
             Button("Move to Trash", role: .destructive) { file(message, action: .trash, success: "Message moved to Trash.") }
         }
         .background {
-            if inColumn, let message = activeMessage {
+            if inColumn, replyTarget == nil, let message = activeMessage {
                 ReaderColumnShortcuts(
                     canTrash: vm.state.box != .trash && !pendingAction && filed[message.id] != .trash,
-                    onReply: { onReply(message.id, "reply") },
+                    onReply: { answer(message.id, mode: "reply") },
                     onTrash: { file(message, action: .trash, success: "Message moved to Trash.") }
                 )
             }
@@ -213,6 +247,16 @@ struct ThreadView: View {
             foldOverrides = [:]
             earlierRevealed = false
             isThread ? vm.openThread(id, focusedID: initialMessageId) : vm.openMessage(id)
+        }
+        .task(id: incomingReplyID) {
+            guard let incomingReplyID, incomingReplyID != openedInitialReplyID, replyTarget == nil else { return }
+            openedInitialReplyID = incomingReplyID
+            answer(incomingReplyID, mode: "reply")
+        }
+        .task(id: replyReceipt?.status) {
+            guard replyReceipt != nil else { return }
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !Task.isCancelled { replyReceipt = nil }
         }
         // The first sight of each message decides its default (open when it
         // was unread); recorded before anything can mark it read.
@@ -236,6 +280,12 @@ struct ThreadView: View {
             vm.leaveReader(id, isThread: isThread)
         }
         .accessibilityIdentifier("mail-thread")
+    }
+
+    private var incomingReplyID: String? {
+        guard openReply, let initialMessageId,
+              vm.thread.messages.contains(where: { $0.id == initialMessageId }) else { return nil }
+        return initialMessageId
     }
 
     // ── the conversation ────────────────────────────────────────────────────
@@ -263,11 +313,6 @@ struct ThreadView: View {
         let me = myAddresses
         let rows = ReaderConversation.rows(vm.thread.messages, isExpanded: isExpanded,
                                            earlierRevealed: earlierRevealed)
-        // Reply · Reply all · Forward sit on the LAST open card only.
-        let lastExpandedId = rows.last(where: { row in
-            if case let .message(_, expanded, _) = row { return expanded }
-            return false
-        })?.id
         return ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: ReaderLayout.cardGap) {
@@ -281,7 +326,7 @@ struct ThreadView: View {
                         .disabled(vm.thread.loadingEarlier)
                     }
                     ForEach(rows) { row in
-                        rowView(row, me: me, lastExpandedId: lastExpandedId)
+                        rowView(row, me: me)
                             .readerCardFrame(row.id)
                     }
                 }
@@ -323,10 +368,20 @@ struct ThreadView: View {
                 }
                 if openMessageActions && initialMessageId == target { showNotificationActions = true }
             }
+            .onChange(of: vm.thread.messages.last?.id) { latest in
+                if replyReceipt != nil, replyTarget == nil, let latest,
+                   vm.thread.messages.last?.direction == "outbound" {
+                    expandedMessageId = latest
+                    scroll.scrollTo(latest, anchor: .bottom)
+                }
+            }
+            .task(id: replyTarget?.id) {
+                if let target = replyTarget?.id { scroll.scrollTo(target, anchor: .top) }
+            }
         }
     }
 
-    @ViewBuilder private func rowView(_ row: ConversationRow, me: Set<String>, lastExpandedId: String?) -> some View {
+    @ViewBuilder private func rowView(_ row: ConversationRow, me: Set<String>) -> some View {
         switch row {
         case let .earlier(hidden, _):
             EarlierMessagesBar(hidden: hidden) {
@@ -342,11 +397,10 @@ struct ThreadView: View {
                 expanded: expanded,
                 own: ReaderConversation.isOwn(message, me: me),
                 me: me,
-                showsFooter: expanded && message.id == lastExpandedId,
                 onExpand: { expand(message.id) },
                 downloading: downloading,
                 notices: notices,
-                onReply: { mode in onReply(message.id, mode) },
+                onReply: { mode in answer(message.id, mode: mode) },
                 onDownload: { attachment in
                     downloading.insert(attachment.id)
                     vm.downloadAttachment(attachment) { outcome in
@@ -388,6 +442,14 @@ struct ThreadView: View {
                     }
                     .disabled(pendingAction || filed[message.id] == .trash)
                 }
+                if vm.state.box == .trash {
+                    ReaderIconButton("Delete permanently", icon: "trash") {
+                        permanentTargetID = message.id
+                        confirmPermanent = true
+                    }
+                        .disabled(pendingAction || vm.state.busy)
+                        .accessibilityIdentifier("mail-delete-permanently")
+                }
                 if message.isRead {
                     ReaderIconButton("Mark unread", icon: "envelope.badge") {
                         pendingAction = true
@@ -401,7 +463,7 @@ struct ThreadView: View {
                 }
             }
             let near = vm.neighbours(of: id)
-            if near.prev != nil || near.next != nil {
+            if !inColumn || near.prev != nil || near.next != nil {
                 Menu {
                     let at = vm.loadedPosition(of: id)
                     let total = vm.loadedRowCount()
@@ -412,14 +474,16 @@ struct ThreadView: View {
                     Button("Next message") { if let step = near.next { onStepNext(step) } }
                         .disabled(near.next == nil)
                         .accessibilityIdentifier("mail-thread-next")
+                    if !inColumn {
+                        Button("Contacts", action: onContacts)
+                    }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .gmFont(19, .medium, maxSize: 28)
+                    GrapInterfaceIcon("ellipsis", size: 19, maximumSize: 28)
                         .foregroundColor(GM.textPrimary)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Navigate messages")
+                .accessibilityLabel("More")
             }
         }
         // Without Back (column mode) and before the first message loads the
@@ -431,19 +495,8 @@ struct ThreadView: View {
         .overlay(alignment: .bottom) { ReaderToolbarHairline(scroll: scrollState) }
     }
 
-    /// "Inbox · 3 people · 5 messages", the chips under the large subject
-    /// (Android `conversationFacts`).
-    private var conversationChips: [String] {
-        let messages = vm.thread.messages
-        var chips = [vm.state.box.title]
-        let people = ReaderConversation.participantCount(messages)
-        if people > 1 { chips.append(String(localized: "\(people) people", table: "Reader")) }
-        if messages.count > 1 { chips.append(String(localized: "\(messages.count) messages", table: "Reader")) }
-        return chips
-    }
-
     private var subjectHeader: some View {
-        ReaderSubjectHeader(scroll: scrollState, subject: threadSubject, chips: conversationChips) {
+        ReaderSubjectHeader(scroll: scrollState, subject: threadSubject, chips: [vm.state.box.title]) {
             if let message = activeMessage {
                 ReaderIconButton(message.isStarred ? "Unstar message" : "Star message",
                                  icon: message.isStarred ? "star.fill" : "star",
@@ -508,8 +561,7 @@ private struct ReaderIconButton: View {
         Button(action: action) {
             // Grows with the text size up to a cap, inside a hit square
             // that never drops below 44 pt.
-            Image(systemName: icon)
-                .gmFont(18, .medium, maxSize: 28)
+            GrapInterfaceIcon(icon, size: 18, maximumSize: 28)
                 .foregroundColor(enabled ? tint : GM.textTertiary.opacity(0.55))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
@@ -517,7 +569,7 @@ private struct ReaderIconButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
         .accessibilityShowsLargeContentViewer {
-            Label { Text(label) } icon: { Image(systemName: icon) }
+            Label { Text(label) } icon: { GrapInterfaceIcon(icon) }
         }
     }
 }
@@ -533,7 +585,6 @@ private struct ThreadMessageCard: View {
     /// The account's addresses, lowercased, for the "to me" line.
     let me: Set<String>
     /// Reply · Reply all · Forward under the body: the last open card only.
-    let showsFooter: Bool
     let onExpand: () -> Void
     let downloading: Set<String>
     let notices: [String: String]
@@ -597,11 +648,6 @@ private struct ThreadMessageCard: View {
     /// The formatted-body request itself failed (not the server's own
     /// "could not render"): the text part is shown instead of a skeleton.
     @State private var renderFailed = false
-    /// "Show original colours" (dark reader, HTML mail): nil follows what the
-    /// person last chose for this sender (ReaderColourPrefs.swift); a tap on
-    /// this card sets it for this message and remembers it for the sender.
-    @State private var originalColours: Bool?
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The sender disc: 40 pt at the default text size (§5.3), growing with
@@ -618,6 +664,13 @@ private struct ThreadMessageCard: View {
         VStack(alignment: .leading, spacing: expanded ? 14 : 0) {
             if expanded {
                 senderHeader
+                if message.direction == "outbound" {
+                    if message.status == "sending" {
+                        Text("Sending…").gmFont(12).foregroundStyle(GM.textSecondary)
+                    } else if message.status == "failed" {
+                        Text("Delivery could not be confirmed").gmFont(12).foregroundStyle(GM.error)
+                    }
+                }
                 if showDetails { recipientDetails }
                 bodyView
                 if !message.attachments.isEmpty {
@@ -636,9 +689,6 @@ private struct ThreadMessageCard: View {
                 }
                 if let decisionNote {
                     Text(decisionNote).gmFont(12).foregroundColor(GM.textSecondary)
-                }
-                if showsFooter {
-                    ReaderFooterActions(onReply: onReply)
                 }
             } else {
                 // A folded card (§5.3): the whole card is the tap target and
@@ -728,15 +778,6 @@ private struct ThreadMessageCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(own ? GM.ownMessageFill : GM.card,
                     in: RoundedRectangle(cornerRadius: GMShape.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: GMShape.card, style: .continuous)
-                .strokeBorder(GM.border)
-                .allowsHitTesting(false)
-        }
-        .overlay(alignment: .leading) {
-            if own { OwnMessageAccent() }
-        }
-        .gmElevation(.level1)
         .onAppear {
             policyMuted = NotificationPolicy.isMuted(threadKey)
             policyWatched = NotificationPolicy.isWatched(threadKey)
@@ -817,7 +858,6 @@ private struct ThreadMessageCard: View {
                     .foregroundColor(GM.textPrimary)
                     .lineLimit(dts.isAccessibilitySize ? nil : (dts >= .xxLarge ? 2 : 1))
                     .fixedSize(horizontal: false, vertical: dts.isAccessibilitySize)
-                SenderBadges(address: message.from?.address ?? "")
                 if let date = MailTime.short(message.createdAt) {
                     Text(date)
                         .gmFont(13)
@@ -833,7 +873,7 @@ private struct ThreadMessageCard: View {
                     HStack(spacing: 4) {
                         Text(recipientsSummary)
                             .lineLimit(dts.isAccessibilitySize ? 3 : 1)
-                        Image(systemName: showDetails ? "chevron.up" : "chevron.down")
+                        GrapInterfaceIcon(showDetails ? "chevron.up" : "chevron.down")
                             .gmFont(9, .semibold, maxSize: 18)
                     }
                     .gmFont(13)
@@ -885,13 +925,6 @@ private struct ThreadMessageCard: View {
                     printMessageText(message, formattedText: formattedBody?.bodyText) { handoffNote = $0 }
                 }
                 .accessibilityIdentifier("mail-print")
-                if showsColourControl {
-                    Button(darkeningOn ? String(localized: "Show original colours")
-                                       : String(localized: "Show dark colours")) {
-                        toggleColours()
-                    }
-                    .accessibilityIdentifier("mail-original-colours")
-                }
                 Button("Report spam") {
                     vm.actOn(message.id, .spam) { decisionNote = $0 ?? String(localized: "Moved to spam.") }
                 }
@@ -938,16 +971,14 @@ private struct ThreadMessageCard: View {
                     .accessibilityIdentifier("mail-vip-sender")
                 }
             } label: {
-                Image(systemName: "ellipsis")
-                    .gmFont(18, .semibold, maxSize: 28)
+                GrapInterfaceIcon("ellipsis", size: 18, maximumSize: 28)
                     .foregroundColor(GM.textSecondary)
                     .frame(minWidth: 34, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Message actions")
         } else {
-            Image(systemName: "chevron.down")
-                .gmFont(12, .semibold, maxSize: 22)
+            GrapInterfaceIcon("chevron.down", size: 12, maximumSize: 22)
                 .foregroundColor(GM.textSecondary)
                 .accessibilityHidden(true)
         }
@@ -955,6 +986,7 @@ private struct ThreadMessageCard: View {
 
     private var recipientDetails: some View {
         VStack(alignment: .leading, spacing: 4) {
+            SenderBadges(address: message.from?.address ?? "")
             if let address = message.from?.address { Text("From \(address)") }
             if !message.to.isEmpty { Text("To \(message.to.joined(separator: ", "))") }
             if !message.cc.isEmpty { Text("Cc \(message.cc.joined(separator: ", "))") }
@@ -983,7 +1015,7 @@ private struct ThreadMessageCard: View {
     private var forwarded: Bool { ReaderConversation.isForwardSubject(message.subject) }
 
     @ViewBuilder private var bodyText: some View {
-        if message.hasHtml {
+        if needsFormattedBody {
             htmlBody
         } else if let text = message.bodyText?.nilIfBlank() {
             // 16/25 reading text, trailing quoted history folded (§5.1, §5.2).
@@ -1022,7 +1054,6 @@ private struct ThreadMessageCard: View {
 
     @ViewBuilder private var htmlBody: some View {
         if let render = formattedBody, let clean = render.html?.nilIfBlank() {
-            if showsColourControl { colourPill }
             let key = bodyHeightKey(allowImages: render.allowImages)
             ZStack(alignment: .topLeading) {
                 MailHtmlBodyView(
@@ -1035,7 +1066,6 @@ private struct ThreadMessageCard: View {
                         UIApplication.shared.open(url)
                     },
                     contentHeight: bodyHeightBinding(key),
-                    darkeningEnabled: darkeningOn,
                     quoteKey: message.id,
                     forwarded: forwarded,
                     onMeasure: { height in bodyMeasured(height, key: key) }
@@ -1069,61 +1099,8 @@ private struct ThreadMessageCard: View {
                 Text("Couldn’t display this message.").gmFont(13).foregroundColor(GM.textSecondary)
                 Button("Retry") { renderAttempt += 1 }.disabled(renderLoading)
             } else {
-                ReaderBodySkeleton(height: ReaderLayout.placeholderBodyHeight)
+                Text("This message has no text body.").gmFont(14).foregroundColor(GM.textSecondary)
             }
-        }
-    }
-
-    // ── original colours ─────────────────────────────────────────────────────
-
-    /// Whether this message is drawn darkened: the card's own choice, else the
-    /// sender's remembered one, else on.
-    private var darkeningOn: Bool {
-        originalColours.map { !$0 } ?? ReaderColourPrefs.darkening(for: senderKey)
-    }
-
-    /// Only a dark reader showing a formatted (HTML) body has colours to switch.
-    private var showsColourControl: Bool {
-        colorScheme == .dark && message.hasHtml && !message.isE2eEncrypted && message.e2eEnvelope == nil
-            && formattedBody?.html?.nilIfBlank() != nil
-    }
-
-    private func toggleColours() {
-        let darken = !darkeningOn
-        originalColours = !darken
-        ReaderColourPrefs.setDarkening(darken, for: senderKey)
-        Haptics.selection()
-        UIAccessibility.post(notification: .announcement,
-                             argument: darken ? String(localized: "Showing dark colours.")
-                                              : String(localized: "Showing original colours."))
-    }
-
-    /// The small inline switch above the body. It names what a tap gives:
-    /// "Original colours" while darkened, "Dark colours" while original.
-    private var colourPill: some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Button { toggleColours() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: darkeningOn ? "paintpalette" : "moon")
-                        .gmFont(11, .semibold, maxSize: 22)
-                        .accessibilityHidden(true)
-                    Text(darkeningOn ? String(localized: "Original colours") : String(localized: "Dark colours"))
-                        .gmFont(12, .medium)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundColor(GM.textSecondary)
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Capsule().fill(GM.softFill))
-                .overlay(Capsule().strokeBorder(GM.border))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(darkeningOn ? String(localized: "Show original colours")
-                                            : String(localized: "Show dark colours"))
-            .accessibilityHint(String(localized: "Remembered for mail from this sender"))
-            .accessibilityIdentifier("mail-colours-pill")
         }
     }
 
@@ -1163,7 +1140,7 @@ private struct EncryptedNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: "lock.fill").gmFont(14)
+                GrapInterfaceIcon("lock.fill").gmFont(14)
                     .foregroundColor(GM.successInk)
                 Text("End-to-end encrypted").gmFont(14, .semibold)
                     .foregroundColor(GM.textPrimary)
@@ -1271,7 +1248,7 @@ private struct E2eEncryptedBlock: View {
 private struct HtmlStrippedNotice: View {
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "info.circle").gmFont(12)
+            GrapInterfaceIcon("info.circle").gmFont(12)
             Text("Plain-text view of an HTML message. Remote images and markup are not loaded.")
                 .gmFont(12)
         }
@@ -1299,8 +1276,16 @@ struct ComposeView: View {
     let mode: String
     let onBack: () -> Void
     var initialRecipient = ""
+    var onReplyAccepted: ((String, String?) -> Void)?
+    private var inlineReply: Bool { onReplyAccepted != nil }
     @State private var showFormatting = false
-    @State private var attached: [MailAttachment] = []
+    @State private var openedReplyKeyboard = false
+    @FocusState private var plainBodyFocused: Bool
+    @State private var richBodyFocused = false
+
+    private var editingBody: Bool { plainBodyFocused || richBodyFocused }
+
+    private var attached: [MailAttachment] { vm.compose.attachments }
     @State private var notice: String?
     @State private var showCc = false
     @State private var picking = false
@@ -1311,8 +1296,9 @@ struct ComposeView: View {
     @State private var preparingSend = false
     @State private var uploading = false
     // "Image" in the formatting toolbar: a picture placed inside the message.
-    @State private var pickingInline = false
-    @State private var inlineSelection: PhotosPickerItem?
+    @State private var pickingPhoto = false
+    @State private var photoAttachesInline = false
+    @State private var selectedPhoto: PhotosPickerItem?
     @State private var pendingImage: InlineImage?
     // The compatibility report the person is reviewing, and the body version they
     // chose to send past.
@@ -1344,8 +1330,6 @@ struct ComposeView: View {
     @ScaledMetric(relativeTo: .footnote) private var fieldLabelWidth: CGFloat = 56
     /// The suggestion avatar beside a contact's name.
     @ScaledMetric(relativeTo: .footnote) private var suggestionAvatar: CGFloat = 26
-    /// The encrypt row's check disc.
-    @ScaledMetric(relativeTo: .footnote) private var encryptDisc: CGFloat = 20
 
     private var signature: String {
         guard let s = account.state.profile?.settings else { return "" }
@@ -1357,75 +1341,69 @@ struct ComposeView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if waitingForDraft {
+            if waitingForMessage {
                 VStack(alignment: .leading, spacing: 10) {
                     if let error = vm.compose.error {
                         Text(error).foregroundStyle(GM.textPrimary)
-                        Button("Try again") { vm.prepareReply(id: replyId, mode: mode, signature: signature) }
+                        Button("Try again") {
+                            vm.prepareReply(id: replyId, mode: mode, signature: signature, inlineReply: inlineReply)
+                        }
                     } else {
-                        ProgressView("Opening draft…")
+                        if waitingForDraft { ProgressView("Opening draft…") }
+                        else { ProgressView() }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(16)
             } else {
                 GeometryReader { viewport in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            fields
-                            suggestions
-                            bodyEditor
-                                .frame(height: max(176, viewport.size.height - 160))
-                                .clipped()
+                    let stackedFields = viewport.size.width < 350 || dts >= .xxLarge
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: inlineReply ? 6 : 12) {
+                                fields(stacked: stackedFields)
+                                attachmentChips
+                                bodyEditor
+                                    .frame(height: max(minimumEditorHeight, viewport.size.height))
+                                    .overlay(alignment: .topLeading) {
+                                        Color.clear
+                                            .frame(width: 1, height: 1)
+                                            .padding(.top, formatting ? 56 : 8)
+                                            .id("compose-body")
+                                            .allowsHitTesting(false)
+                                    }
+                                deliveryFeedback.id("compose-feedback")
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: .infinity)
                         }
-                        .padding(.horizontal, 16)
-                        // Capped and centred on wide windows (iPad, Mac,
-                        // Stage Manager); a phone is narrower than the cap.
-                        .gmMaxWidth(GMLayout.compose)
+                        .scrollDismissesKeyboard(.interactively)
+                        .accessibilityIdentifier("mail-compose-scroll")
+                        .onChange(of: editingBody) { focused in
+                            if focused { scroll.scrollTo("compose-body", anchor: .top) }
+                        }
+                        .onChange(of: viewport.size.height) { [height = viewport.size.height] newHeight in
+                            if editingBody && newHeight < height {
+                                scroll.scrollTo("compose-body", anchor: .top)
+                            }
+                        }
+                        .onChange(of: vm.compose.error) { error in
+                            if error != nil { scroll.scrollTo("compose-feedback", anchor: .bottom) }
+                        }
+                        .onChange(of: vm.compose.resultStatus) { status in
+                            if status != nil && status != "scheduled" {
+                                scroll.scrollTo("compose-feedback", anchor: .bottom)
+                            }
+                        }
+                        .onChange(of: notice) { message in
+                            if message != nil { scroll.scrollTo("compose-feedback", anchor: .bottom) }
+                        }
                     }
                 }
-                if let notice {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        Text(notice)
-                            .gmFont(13).foregroundColor(GM.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 60)
-                    .padding(.top, 10)
-                }
-                // A scheduled send closes the composer at once and is receipted
-                // by the banner underneath (ScheduledBanner.swift), so it never
-                // draws the delivery receipt here.
-                if let status = vm.compose.resultStatus, status != "scheduled" {
-                    SendReceipt(status: status,
-                                detail: vm.compose.result,
-                                error: vm.compose.error)
-                        .padding(.top, 12)
-                        .padding(.horizontal, 16)
-                } else if let error = vm.compose.error {
-                    Text(error).gmFont(13).foregroundColor(GM.error)
-                        .padding(.top, 12)
-                        .padding(.horizontal, 16)
-                } else if vm.compose.autosaving {
-                    // The autosave's own quiet line, deliberately NOT the receipt:
-                    // a background save is not an event the person acted on, so it
-                    // draws smaller and duller than anything the buttons produce,
-                    // and it yields to the receipt entirely when one exists.
-                    Text("Saving draft…")
-                        .gmFont(11).foregroundColor(GM.textTertiary)
-                        .padding(.top, 10)
-                        .padding(.horizontal, 16)
-                } else if let note = vm.compose.autosaveNote {
-                    Text(note)
-                        .gmFont(11).foregroundColor(GM.textTertiary)
-                        .padding(.top, 10)
-                        .padding(.horizontal, 16)
-                }
-                actions
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(GM.bg)
+        .background(inlineReply ? GM.card : GM.bg)
         .overlay {
             if dropTargeted || editorDropHover { dropZone }
         }
@@ -1448,15 +1426,16 @@ struct ComposeView: View {
             if error != nil, !sendBusy, Date().timeIntervalSince(lastSendTap) < 1 { shakeSend() }
         }
         .fileImporter(isPresented: $picking,
-                      allowedContentTypes: [.data, .image, .pdf],
+                      allowedContentTypes: [.item],
                       allowsMultipleSelection: false) { result in
             pick(result)
         }
-        .photosPicker(isPresented: $pickingInline, selection: $inlineSelection, matching: .images)
-        .onChange(of: inlineSelection) { item in
+        .photosPicker(isPresented: $pickingPhoto, selection: $selectedPhoto, matching: .images)
+        .onChange(of: selectedPhoto) { item in
             guard let item else { return }
-            inlineSelection = nil
-            placeInlineImage(item)
+            selectedPhoto = nil
+            if photoAttachesInline { placeInlineImage(item) }
+            else { attachPhoto(item) }
         }
         .alert("Check before sending", isPresented: Binding(
             get: { compatFindings != nil },
@@ -1493,7 +1472,7 @@ struct ComposeView: View {
             if !prepared {
                 if !replyId.isEmpty {
                     prepared = true
-                    vm.prepareReply(id: replyId, mode: mode, signature: signature)
+                    vm.prepareReply(id: replyId, mode: mode, signature: signature, inlineReply: inlineReply)
                 } else if !signature.isEmpty {
                     vm.composeSeed { s in
                         if s.body.isEmpty { s.body = "\n\n-- \n" + signature }
@@ -1501,8 +1480,9 @@ struct ComposeView: View {
                     prepared = true
                 }
             }
+            seedInlineSignature()
             contactCandidates = await vm.people()
-            if let staged = MailFeaturePrefs.shared.consumeStagedInsert() {
+            if !inlineReply, let staged = MailFeaturePrefs.shared.consumeStagedInsert() {
                 vm.composeSeed { s in
                     if s.body.isEmpty {
                         s.body = staged
@@ -1512,6 +1492,13 @@ struct ComposeView: View {
                 }
             }
             UserDefaults.standard.set(false, forKey: "gm.pendingFollowUp")
+        }
+        .onChange(of: vm.compose.draftId) { id in
+            if id == replyId && (!vm.compose.cc.isEmpty || !vm.compose.bcc.isEmpty) { showCc = true }
+        }
+        .onChange(of: waitingForMessage) { waiting in
+            if inlineReply && !waiting && !vm.compose.cc.isEmpty { showCc = true }
+            seedInlineSignature()
         }
         .sheet(isPresented: $showSendLater, onDismiss: {
             guard let sendAt = sheetPickedSendAt else { return }
@@ -1527,7 +1514,7 @@ struct ComposeView: View {
         }
         .onChange(of: vm.compose.accepted) { accepted in
             guard accepted else { return }
-            if UserDefaults.standard.bool(forKey: "gm.pendingFollowUp"),
+            if (inlineReply || UserDefaults.standard.bool(forKey: "gm.pendingFollowUp")),
                let threadId = vm.compose.inReplyTo {
                 UserDefaults.standard.set(false, forKey: "gm.pendingFollowUp")
                 MailFeaturePrefs.shared.markAwaitingReply(
@@ -1541,157 +1528,101 @@ struct ComposeView: View {
                 scheduleRequested = false
                 ScheduledBannerCenter.shared.show(id: id, scheduledFor: vm.compose.scheduledFor, model: vm)
                 onBack()
+            } else if let status = vm.compose.resultStatus, status != "scheduled", !waitingForMessage {
+                onReplyAccepted?(status, vm.compose.result)
             }
         }
-        .accessibilityIdentifier("mail-compose-screen")
+        .accessibilityIdentifier(inlineReply ? "mail-inline-reply" : "mail-compose-screen")
+    }
+
+    private func seedInlineSignature() {
+        guard inlineReply, !waitingForMessage, !signature.isEmpty, !vm.compose.userEdited,
+              vm.compose.body.isEmpty, !vm.compose.accepted else { return }
+        vm.composeSeed { $0.body = "\n\n-- \n" + signature }
     }
 
     @ViewBuilder private var header: some View {
-        HStack(spacing: 12) {
+        Group {
+            if inlineReply {
+                headerActions(showSendLabel: false, showScheduleButton: false)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    if dts < .xxLarge { headerActions(showSendLabel: true, showScheduleButton: true) }
+                    headerActions(showSendLabel: false, showScheduleButton: true)
+                    headerActions(showSendLabel: false, showScheduleButton: false)
+                }
+            }
+        }
+        .padding(.horizontal, 4).padding(.vertical, 4)
+        .frame(maxWidth: .infinity)
+        .background(GM.card)
+        .overlay(alignment: .bottom) { Divider().overlay(GM.border) }
+    }
+
+    private func headerActions(showSendLabel: Bool, showScheduleButton: Bool) -> some View {
+        let sendLabel: LocalizedStringKey = vm.compose.sending ? "Sending…" : "Send"
+        return HStack(spacing: 4) {
             Button {
                 guard !vm.compose.sending, !preparingSend, !uploading else { return }
                 let draft = vm.compose
                 // The body alone does not qualify: the seeded signature is
                 // not the person's content. An edit, a recipient, or a subject is.
-                if !waitingForDraft && !draft.accepted && (!attached.isEmpty || draft.userEdited || [draft.to, draft.cc, draft.subject].contains(where: { $0.nilIfBlank() != nil })) {
+                if !waitingForMessage && !draft.accepted && (!attached.isEmpty || draft.userEdited ||
+                    (!inlineReply && [draft.to, draft.cc, draft.bcc, draft.subject].contains(where: { $0.nilIfBlank() != nil }))) {
                     saveDraft(onSaved: onBack)
                 } else {
                     onBack()
                 }
             } label: {
-                Image(systemName: "xmark").gmFont(17, maxSize: 28)
+                GrapInterfaceIcon("xmark", size: 17, maximumSize: 28)
                     .foregroundColor(GM.textPrimary)
-            }
-            .accessibilityLabel("Discard")
-            Text("Compose")
-                .gmFont(17, .semibold)
-                .foregroundColor(GM.textPrimary)
-            Spacer()
-            Button { sendLaterTapped() } label: {
-                Image(systemName: "clock")
-                    .gmFont(18, maxSize: 28)
-                    .foregroundColor(sendEnabled ? GM.primarySolid : GM.textTertiary)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .disabled(!sendEnabled)
-            .accessibilityLabel(String(localized: "Schedule send"))
-            .accessibilityHint(String(localized: "Choose when to send"))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("mail-send-later")
+            .accessibilityLabel("Close")
+            let title: LocalizedStringKey = inlineReply ? (mode == "all" ? "Reply all" : "Reply") : "Compose"
+            Text(title)
+                .gmFont(inlineReply ? 15 : 19, .semibold).lineLimit(1)
+                .foregroundColor(GM.textPrimary)
+                .fixedSize(horizontal: showScheduleButton, vertical: false)
+                .frame(minWidth: showScheduleButton ? 48 : 0, alignment: .leading)
+            Spacer()
+            if showScheduleButton { sendLaterButton }
+            attachButton
             Button { sendTapped() } label: {
-                Image(systemName: "paperplane.fill")
-                    .gmFont(18, maxSize: 28)
-                    .foregroundColor(vm.compose.sending ? GM.textTertiary : GM.primarySolid)
-                    // Nudges forward and dims while a send is under way
-                    // (220 ms); shakes once when it is refused (280 ms).
-                    .offset(x: sendBusy && !reduceMotion ? 5 : 0)
-                    .opacity(sendBusy ? 0.45 : 1)
-                    .animation(GMMotion.gated(sendBusy ? GMMotion.emphasizedDecelerate() : GMMotion.standard(),
-                                              reduced: reduceMotion), value: sendBusy)
-                    .modifier(GMShakeEffect(shakes: sendShakes))
-            }
-            .disabled(!sendEnabled)
-            .accessibilityLabel("Send")
-            .accessibilityIdentifier("mail-send")
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        // The undo-send window: the message is held on this device for five
-        // seconds, and this bar is its whole story — nothing has been sent,
-        // nothing is claimed sent, and the word names exactly what the tap
-        // does. After the window the normal send flow takes over and the
-        // server's own answer becomes the receipt.
-        if vm.compose.pendingSend {
-            HStack {
-                Text("Sending…")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(.white)
-                Spacer()
-                Button { vm.undoSend() } label: {
-                    Text("Undo")
-                        .gmFont(14, .bold)
-                        .foregroundColor(.white)
+                HStack(spacing: 6) {
+                    GrapInterfaceIcon(encryptOn ? "lock.fill" : "paperplane.fill").accessibilityHidden(true)
+                    if showSendLabel {
+                        Text(sendLabel).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    }
                 }
-                .accessibilityIdentifier("mail-undo-send")
+                .gmFont(showSendLabel ? 14 : 17, .semibold, maxSize: 24)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(Capsule().fill(sendEnabled ? GM.primarySolid : GM.textTertiary))
+                .modifier(GMShakeEffect(shakes: sendShakes))
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(GM.primarySolid))
-            .padding(.horizontal, 12).padding(.vertical, 6)
+            .buttonStyle(.plain)
+            .disabled(!sendEnabled)
+            .accessibilityLabel(Text(sendLabel))
+            .accessibilityIdentifier("mail-send")
+            moreOptions(showsScheduling: !showScheduleButton)
         }
     }
 
-    @ViewBuilder private var fields: some View {
+    @ViewBuilder private func fields(stacked: Bool) -> some View {
         field(label: "To", key: \MailboxModel.ComposeState.to, placeholder: "Search contacts or type email…",
-              tag: "mail-to")
-        HStack {
-            Spacer()
-            Button(showCc ? "Hide Cc" : "Add Cc") {
-                withAnimation { showCc.toggle() }
-            }
-            .gmFont(13, .medium)
-            .foregroundColor(GM.primarySolid)
-            .padding(.vertical, 4)
-        }
+              tag: "mail-to", stacked: stacked, showsRecipientOptions: true)
+        suggestions
         if showCc {
-            field(label: "Cc", key: \MailboxModel.ComposeState.cc, placeholder: "Addresses", tag: "mail-cc")
-            field(label: "Bcc", key: \MailboxModel.ComposeState.bcc, placeholder: "Addresses", tag: "mail-bcc")
-        }
-        field(label: "Subject", key: \MailboxModel.ComposeState.subject, placeholder: "Add a subject", tag: "mail-subject")
-        // F10 templates, F11 rewrite, F12 reminder: the compose shelf, bound to the same state the fields edit.
-        MailComposeTools(
-            subject: Binding(
-                get: { vm.compose.subject },
-                set: { value in vm.composeUpdate { $0.subject = value } }),
-            draft: Binding(
-                get: { vm.compose.body },
-                set: { value in vm.composeUpdate { $0.body = value } }))
-        // Per-message read receipt request. Not offered for encrypted mail
-        // (the server ignores the flag for sealed sends as well).
-        if !encryptOn {
-            RequestReceiptToggle(isOn: Binding(
-                get: { vm.requestReadReceipt },
-                set: { vm.requestReadReceipt = $0 }))
-                .padding(.horizontal, 16)
+            field(label: "Cc", key: \MailboxModel.ComposeState.cc, placeholder: "Addresses", tag: "mail-cc", stacked: stacked)
+            field(label: "Bcc", key: \MailboxModel.ComposeState.bcc, placeholder: "Addresses", tag: "mail-bcc", stacked: stacked)
         }
         Divider().overlay(GM.border)
-        // The encrypt row. The states are the web compose's own, and Android's:
-        // a device with no key never sees the option; a locked key says what
-        // would fix it; only an unlocked key can flip it on. And when it is on,
-        // the person is told plainly that the body is sealed before it leaves
-        // the device -- the server will store a notice, not text.
-        if e2e.state.record != nil {
-            HStack(spacing: 10) {
-                Image(systemName: "lock").gmFont(15)
-                    .foregroundColor(encryptOn ? GM.primarySolid : GM.textTertiary)
-                Text(encryptOn ? "Encrypting this message" : "Encrypt this message")
-                    .gmFont(14)
-                    .foregroundColor(encryptOn ? GM.primarySolid : GM.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                ZStack {
-                    Circle().strokeBorder(encryptOn ? GM.primarySolid : GM.border, lineWidth: 1.5)
-                        .frame(width: min(encryptDisc, 34), height: min(encryptDisc, 34))
-                    if encryptOn {
-                        Circle().fill(GM.primarySolid).frame(width: min(encryptDisc, 34), height: min(encryptDisc, 34))
-                        Text("✓").gmFont(12, maxSize: 20).foregroundColor(.white)
-                    }
-                }
-            }
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if e2e.state.unlocked { encryptOn.toggle() }
-            }
-            .accessibilityIdentifier("gm-compose-encrypt")
-            if !e2e.state.unlocked {
-                Text("Unlock your key to encrypt — it locks when the app closes.")
-                    .gmFont(12).foregroundColor(GM.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if encryptOn {
-                Text("Only the recipients can open this message. Encrypted messages are sent as plain text.")
-                    .gmFont(12).foregroundColor(GM.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer().frame(height: 4)
+        if !inlineReply {
+            field(label: "Subject", key: \MailboxModel.ComposeState.subject, placeholder: "Add a subject", tag: "mail-subject", stacked: stacked)
+            Divider().overlay(GM.border)
         }
     }
 
@@ -1699,23 +1630,44 @@ struct ComposeView: View {
     /// Catalog extracts (`placeholder: "Add a subject"` reads as before).
     private func field(
         label: LocalizedStringKey, key: WritableKeyPath<MailboxModel.ComposeState, String>,
-        placeholder: LocalizedStringKey, tag: String,
+        placeholder: LocalizedStringKey, tag: String, stacked: Bool, showsRecipientOptions: Bool = false,
     ) -> some View {
-        // Label beside the field up to the largest standard size; above it at
-        // the accessibility sizes, where a label column would leave the field
-        // no room to show what was typed.
-        GMAdaptiveStack(spacing: dts.isAccessibilitySize ? 4 : 12) {
-            Text(label).gmFont(14).foregroundColor(GM.textSecondary)
-                .frame(width: dts.isAccessibilitySize ? nil : min(fieldLabelWidth, 120), alignment: .leading)
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return layout {
+            HStack(spacing: 4) {
+                Text(label).gmFont(14).foregroundColor(GM.textSecondary)
+                    .fixedSize(horizontal: !stacked, vertical: true)
+                    .frame(minWidth: stacked ? 0 : fieldLabelWidth, alignment: .leading)
+                if stacked && showsRecipientOptions {
+                    Spacer(minLength: 0)
+                    recipientOptions
+                }
+            }
             TextField(placeholder,
                       text: Binding(
                         get: { vm.compose[keyPath: key] },
                         set: { value in vm.composeUpdate { $0[keyPath: key] = value } }))
+                .keyboardType(tag == "mail-subject" ? .default : .emailAddress)
+                .textInputAutocapitalization(tag == "mail-subject" ? .sentences : .never)
                 .gmFont(15)
                 .foregroundColor(GM.textPrimary)
                 .accessibilityIdentifier(tag)
+            if !stacked && showsRecipientOptions { recipientOptions }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 6)
+    }
+
+    private var recipientOptions: some View {
+        Button { showCc.toggle() } label: {
+            GrapInterfaceIcon(showCc ? "chevron.up" : "chevron.down")
+                .foregroundStyle(GM.textSecondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cc and Bcc")
     }
 
     @ViewBuilder private var suggestions: some View {
@@ -1747,61 +1699,82 @@ struct ComposeView: View {
         }
     }
 
+    private var formatting: Bool { showFormatting || vm.compose.bodyHtml != nil }
+
+    private var minimumEditorHeight: CGFloat {
+        GMType.scaledSize(24, relativeTo: .subheadline, for: dts) * 3 + (formatting ? 60 : 12)
+    }
+
     private var bodyEditor: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            let formatting = showFormatting || vm.compose.bodyHtml != nil
-            Button(formatting ? "Switch to plain text" : "Format message") {
-                showFormatting = !formatting
-                if formatting { vm.composeUpdate { $0.bodyHtml = nil } }
-            }
-            .gmFont(13, .medium)
+        ZStack(alignment: .topLeading) {
             if formatting {
                 ComposeFormattingEditor(
-                    text: vm.compose.body, html: vm.compose.bodyHtml,
+                    text: vm.compose.body, html: vm.compose.draftPreviewHtml ?? vm.compose.bodyHtml,
                     pendingImage: pendingImage,
                     onImageInserted: { pendingImage = nil },
-                    onPickImage: encryptOn ? nil : { pickingInline = true },
+                    onPickImage: encryptOn ? nil : {
+                        photoAttachesInline = true
+                        pickingPhoto = true
+                    },
                     droppedText: droppedText,
                     onTextInserted: { droppedText = nil },
                     onDrop: handleDrop,
                     dropEnabled: sendEnabled,
-                    onDropHover: { editorDropHover = $0 }
+                    onDropHover: { editorDropHover = $0 },
+                    onEditingFocus: { richBodyFocused = $0 }
                 ) { text, html in
                     vm.composeUpdate {
                         $0.body = text
                         $0.bodyHtml = html
                     }
                 }
-                .frame(minHeight: 240)
                 .accessibilityIdentifier("mail-body-field")
             } else {
                 TextEditor(text: Binding(
                     get: { vm.compose.body },
                     set: { value in vm.composeUpdate { $0.body = value } }))
-                    .gmFont(15)
+                    .gmFont(16)
                     .foregroundColor(GM.textPrimary)
                     .scrollContentBackground(.hidden)
-                    // The floor only: the GeometryReader above hands this editor
-                    // its exact grown height, so it never proposes infinity to
-                    // the stack and inflate a sibling.
-                    .frame(minHeight: 240)
+                    .focused($plainBodyFocused)
+                    .task {
+                        guard inlineReply, !openedReplyKeyboard else { return }
+                        openedReplyKeyboard = true
+                        await Task.yield()
+                        if !Task.isCancelled { plainBodyFocused = true }
+                    }
                     // The identifier names the signed state, not the field: frame
                     // 76's settled marker must flip when the signature lands, the
                     // same mechanism as Android's `gm-signed-body` testTag.
                     .accessibilityIdentifier(
                         !signature.isEmpty && vm.compose.body.contains(signature)
                             ? "gm-signed-body" : "mail-body-field")
+                if vm.compose.body.isEmpty {
+                    Text("Write your message")
+                        .gmFont(16)
+                        .foregroundStyle(GM.textTertiary)
+                        .padding(.leading, 5)
+                        .padding(.top, 8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
+        }
+
+    }
+
+    @ViewBuilder private var attachmentChips: some View {
+        VStack(alignment: .leading, spacing: 0) {
             // Images placed inside the message are shown there, not as file chips.
             if attached.contains(where: { $0.contentId == nil }) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(attached.filter { $0.contentId == nil }) { a in
                             HStack(spacing: 6) {
-                                Image(systemName: "paperclip").gmFont(11, maxSize: 20)
+                                GrapInterfaceIcon("paperclip", size: 11, maximumSize: 20)
                                 Text(a.name ?? String(localized: "file", comment: "Fallback name for an attached file with no name")).gmFont(12).lineLimit(1)
-                                Button { attached.removeAll { $0.id == a.id } } label: {
-                                    Image(systemName: "xmark.circle")
+                                Button { vm.removeComposeAttachment(a.id) } label: {
+                                    GrapInterfaceIcon("xmark.circle")
                                 }
                                 .accessibilityLabel(a.name.map { String(localized: "Remove \($0)") } ?? String(localized: "Remove attachment"))
                                 .disabled(vm.compose.sending || vm.compose.accepted || preparingSend)
@@ -1846,83 +1819,88 @@ struct ComposeView: View {
         .accessibilityIdentifier("mail-compose-drop-zone")
     }
 
-    private var actions: some View {
-        // One row while it fits; at the larger text sizes (or in a narrow
-        // Split View / Slide Over window) Send takes its own full-width line
-        // under the attach and draft buttons.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                attachButton
-                saveDraftButton
-                Spacer()
-                sendLaterButton
-                sendButton
-            }
-            VStack(spacing: 12) {
-                HStack(spacing: 12) {
-                    attachButton
-                    saveDraftButton
-                    Spacer(minLength: 0)
-                    sendLaterButton
-                }
-                sendButton
-            }
+    @ViewBuilder private var deliveryFeedback: some View {
+        if let notice {
+            Text(notice).gmFont(13).foregroundColor(GM.textSecondary)
         }
-        .gmMaxWidth(GMLayout.compose)
-        .padding(.top, 14)
-        .padding(.bottom, 28)
+        if let status = vm.compose.resultStatus, status != "scheduled" {
+            SendReceipt(status: status, detail: vm.compose.result, error: vm.compose.error)
+        } else if let error = vm.compose.error {
+            Text(error).gmFont(13).foregroundColor(GM.error)
+        }
     }
 
     private var attachButton: some View {
-        Button { picking = true } label: {
-            Image(systemName: "plus").gmFont(17, maxSize: 26)
-                .foregroundColor(GM.primarySolid)
+        Menu {
+            Button { picking = true } label: { Label { Text("Attach a file") } icon: { GrapInterfaceIcon("doc") } }
+            Button {
+                photoAttachesInline = false
+                pickingPhoto = true
+            } label: { Label { Text("Attach an image") } icon: { GrapInterfaceIcon("photo") } }
+        } label: {
+            GrapInterfaceIcon("paperclip", size: 17, maximumSize: 26)
+                .foregroundStyle(sendEnabled && !encryptOn ? GM.primarySolid : GM.textTertiary)
                 .frame(width: 44, height: 44)
-                .background(Circle().stroke(GM.border, lineWidth: 1))
         }
         .accessibilityLabel("Attach a file")
-        .accessibilityShowsLargeContentViewer {
-            Label("Attach a file", systemImage: "plus")
+        .accessibilityIdentifier("mail-compose-attach")
+        .disabled(!sendEnabled || encryptOn)
+    }
+
+    private func moreOptions(showsScheduling: Bool) -> some View {
+        Menu {
+            if showsScheduling {
+                Button(action: sendLaterTapped) {
+                    Label { Text("Schedule send") } icon: { GrapInterfaceIcon("clock") }
+                }
+            }
+            Button(formatting ? "Switch to plain text" : "Format message") {
+                if formatting {
+                    showFormatting = false
+                    richBodyFocused = false
+                    vm.composeUpdate { $0.bodyHtml = nil }
+                } else {
+                    showFormatting = true
+                }
+            }
+            if !encryptOn {
+                Toggle("Request read receipt", isOn: Binding(
+                    get: { vm.requestReadReceipt },
+                    set: { vm.requestReadReceipt = $0 }))
+            }
+            if e2e.state.record != nil {
+                Toggle(e2e.state.unlocked ? "Encrypt this message" : "Unlock your key to encrypt — it locks when the app closes.",
+                       isOn: $encryptOn)
+                    .disabled(!e2e.state.unlocked)
+                    .accessibilityIdentifier("gm-compose-encrypt")
+            }
+            Button("Save draft") { saveDraft() }
+        } label: {
+            GrapInterfaceIcon("ellipsis")
+                .gmFont(17, .semibold)
+                .foregroundStyle(sendEnabled ? GM.textPrimary : GM.textTertiary)
+                .frame(width: 44, height: 44)
         }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("mail-compose-options")
         .disabled(!sendEnabled)
     }
 
-    private var saveDraftButton: some View {
-        Button {
-            saveDraft()
-        } label: {
-            Text("Save draft")
-                .gmFont(15, .medium)
-                .foregroundColor(GM.primarySolid)
-                .padding(.vertical, 14).padding(.horizontal, 18)
-                .background(Capsule().stroke(GM.border, lineWidth: 1))
-        }
-    }
-
-    private var sendButton: some View {
-        GradientButton(title: vm.compose.scheduling ? String(localized: "Scheduling…")
-                           : vm.compose.sending ? String(localized: "Sending…") : String(localized: "Send"),
-                       enabled: sendEnabled,
-                       action: { sendTapped() })
-            .modifier(GMShakeEffect(shakes: sendShakes))
-    }
-
-    /// Send later, beside the bottom Send: the same clock as the header's.
     private var sendLaterButton: some View {
         Button { sendLaterTapped() } label: {
-            Image(systemName: "clock").gmFont(17, maxSize: 26)
+            GrapInterfaceIcon("clock", size: 17, maximumSize: 26)
                 .foregroundColor(sendEnabled ? GM.primarySolid : GM.textTertiary)
                 .frame(width: 44, height: 44)
-                .background(Circle().stroke(GM.border, lineWidth: 1))
+
         }
         .disabled(!sendEnabled)
         .accessibilityLabel(String(localized: "Schedule send"))
         .accessibilityHint(String(localized: "Choose when to send"))
         .accessibilityAddTraits(.isButton)
         .accessibilityShowsLargeContentViewer {
-            Label(String(localized: "Schedule send"), systemImage: "clock")
+            Label { Text(String(localized: "Schedule send")) } icon: { GrapInterfaceIcon("clock") }
         }
-        .accessibilityIdentifier("mail-send-later-bottom")
+        .accessibilityIdentifier("mail-send-later")
     }
 
     /// The clock: unavailable exactly when Send is (sending, uploading,
@@ -1949,13 +1927,17 @@ struct ComposeView: View {
         mode == "draft" && !vm.compose.accepted && vm.compose.draftId != replyId
     }
 
+    private var waitingForMessage: Bool {
+        waitingForDraft || (inlineReply && (!started || vm.compose.inReplyTo != replyId))
+    }
+
     private var sendEnabled: Bool {
-        !waitingForDraft && !vm.compose.sending && !vm.compose.accepted && !vm.compose.pendingSend && !preparingSend && !uploading
+        !waitingForMessage && !vm.compose.sending && !vm.compose.accepted && !preparingSend && !uploading
     }
 
     /// A send under way: the undo window, the send itself, or the checks before it.
     private var sendBusy: Bool {
-        vm.compose.pendingSend || vm.compose.sending || preparingSend
+        vm.compose.sending || preparingSend
     }
 
     /// The last send ended refused (the receipt says failed, or an error stands).
@@ -1971,10 +1953,6 @@ struct ComposeView: View {
 
     private func saveDraft(onSaved: @escaping () -> Void = {}) {
         guard sendEnabled else { return }
-        guard attached.isEmpty else {
-            notice = String(localized: "Remove the attachments before saving this draft.")
-            return
-        }
         vm.saveDraft(onSaved: onSaved)
     }
 
@@ -2135,7 +2113,7 @@ struct ComposeView: View {
                     token: token, bytes: bytes, filename: name,
                     mimeType: hasAlpha ? "image/png" : "image/jpeg", inline: true)
                 guard SessionStore.generation == generation else { return }
-                attached.append(attachment)
+                vm.addComposeAttachment(attachment)
                 guard let cid = attachment.contentId, !cid.isEmpty else {
                     notice = String(localized: "This server can't place images inside messages yet, so the image was attached instead.")
                     return
@@ -2171,23 +2149,58 @@ struct ComposeView: View {
                 notice = result.error
                 return
             }
-            guard SessionStore.generation == generation else {
-                try? FileManager.default.removeItem(at: file)
-                uploading = false
-                notice = String(localized: "The account changed before this file could be attached.")
-                return
-            }
-            notice = String(localized: "Uploading \(name)…")
-            vm.uploadAttachment(file: file, filename: name,
-                                mimeType: MimeType.of(filename: name)) { a, message in
-                uploading = false
-                notice = message
-                if let a { attached.append(a) }
+            uploadPickedAttachment(file, filename: name, generation: generation)
+        }
+    }
+
+    private struct PhotoAttachment: Transferable {
+        let filename: String
+        let file: URL?
+        let error: String?
+
+        static var transferRepresentation: some TransferRepresentation {
+            FileRepresentation(importedContentType: .image) { received in
+                let staged = ComposeView.stageCopy(received.file)
+                return Self(filename: received.file.lastPathComponent, file: staged.file, error: staged.error)
             }
         }
     }
 
-private nonisolated static func readPickedFile(_ url: URL) async -> (file: URL?, error: String?) {
+    private func attachPhoto(_ item: PhotosPickerItem) {
+        guard sendEnabled, !encryptOn else { return }
+        guard attached.count < 20 else {
+            notice = String(localized: "A message can have up to 20 attachments.")
+            return
+        }
+        let generation = SessionStore.generation
+        uploading = true
+        Task { @MainActor in
+            let photo = try? await item.loadTransferable(type: PhotoAttachment.self)
+            guard let photo, let file = photo.file else {
+                uploading = false
+                notice = photo?.error ?? String(localized: "That photo could not be read.")
+                return
+            }
+            uploadPickedAttachment(file, filename: photo.filename, generation: generation)
+        }
+    }
+
+    private func uploadPickedAttachment(_ file: URL, filename: String, generation: UUID) {
+        guard SessionStore.generation == generation else {
+            try? FileManager.default.removeItem(at: file)
+            uploading = false
+            notice = String(localized: "The account changed before this file could be attached.")
+            return
+        }
+        notice = String(localized: "Uploading \(filename)…")
+        vm.uploadAttachment(file: file, filename: filename, mimeType: MimeType.of(filename: filename)) { attachment, message in
+            uploading = false
+            notice = message
+            if let attachment { vm.addComposeAttachment(attachment) }
+        }
+    }
+
+    private nonisolated static func readPickedFile(_ url: URL) async -> (file: URL?, error: String?) {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -2315,7 +2328,7 @@ private nonisolated static func readPickedFile(_ url: URL) async -> (file: URL?,
                     }
                 }
                 notice = outcome.message
-                if let a = outcome.attachment { attached.append(a) }
+                if let a = outcome.attachment { vm.addComposeAttachment(a) }
             }
         }
     }
@@ -2534,8 +2547,21 @@ struct SendReceipt: View {
     let status: String
     let detail: String?
     let error: String?
+    var compact = false
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if compact {
+            Text(LocalizedStringKey(headline))
+                .gmFont(13)
+                .foregroundColor(tone)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("mail-send-receipt")
+        } else {
+            detailedReceipt
+        }
+    }
+
+    private var detailedReceipt: some View {
         VStack(alignment: .leading, spacing: 4) {
             // `headline` stays a String of literals because
             // `scripts/mail-honesty.py` reads its arms by shape; the key is
@@ -2569,6 +2595,7 @@ struct SendReceipt: View {
         // "delivered"). Without the arm it fell to the verbatim fallback.
         case "delivered": return "Delivered"
         case "queued": return "Queued for delivery"
+        case "sending": return "Sending…"
         case "failed": return "Not delivered"
         case "draft": return "Saved to Drafts"
         default: return "Delivery could not be confirmed"
@@ -2593,7 +2620,7 @@ enum MimeType {
         let ext = (filename as NSString).pathExtension.lowercased()
         let map = [
             "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
-            "gif": "image/gif", "pdf": "application/pdf",
+            "gif": "image/gif", "svg": "image/svg+xml", "pdf": "application/pdf",
             "txt": "text/plain", "csv": "text/csv", "md": "text/markdown",
             "zip": "application/zip", "doc": "application/msword",
             "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

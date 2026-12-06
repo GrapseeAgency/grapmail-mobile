@@ -103,7 +103,7 @@ final class OutboxTests: XCTestCase {
     }
 
     func testOnlyTheThreeDeliveryStatesCountAsAccepted() {
-        for s in ["sent", "queued", "delivered"] { XCTAssertTrue(Outbox.accepted(s), s) }
+        for s in ["sent", "queued", "delivered", "sending"] { XCTAssertTrue(Outbox.accepted(s), s) }
         for s in ["failed", "bounced", "", "SENT"] { XCTAssertFalse(Outbox.accepted(s), s) }
         XCTAssertFalse(Outbox.accepted(nil))
     }

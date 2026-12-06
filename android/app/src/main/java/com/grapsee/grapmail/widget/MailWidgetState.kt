@@ -2,6 +2,8 @@ package com.grapsee.grapmail.widget
 
 import android.content.Context
 import androidx.glance.appwidget.updateAll
+import com.grapsee.grapmail.data.SessionStore
+import kotlinx.coroutines.flow.first
 
 /**
  * What the home-screen widget is allowed to say.
@@ -15,6 +17,7 @@ import androidx.glance.appwidget.updateAll
  */
 object MailWidgetState {
     private const val PREFS = "grapmail-widget"
+    private const val KEY_SESSION = "session"
     private const val KEY_UNREAD = "unread"
     private const val KEY_LATEST = "latest"
     private const val KEY_RECENT = "recent"
@@ -28,8 +31,10 @@ object MailWidgetState {
         val recent: List<Pair<String, String>>,
     )
 
-    fun load(context: Context): Snapshot {
+    suspend fun load(context: Context): Snapshot {
+        val sessionId = SessionStore.sessionIds(context).first() ?: return Snapshot(null, null, emptyList())
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_SESSION, null) != sessionId) return Snapshot(null, null, emptyList())
         return Snapshot(
             unread = prefs.getInt(KEY_UNREAD, -1).takeIf { it >= 0 },
             latest = prefs.getString(KEY_LATEST, null),
@@ -38,42 +43,46 @@ object MailWidgetState {
     }
 
     /**
-     * Record one real read's answer and refresh every widget on the device.
-     * [recent] carries the newest three (sender, subject) pairs when the caller
-     * has them; a null [recent] keeps whatever the last real read stored.
+     * Record one real read's answer. A count-only read keeps the most recent
+     * observed sender and rows for the same account.
      */
-    /** What the widgets are currently showing; an unchanged read skips the redraw. */
-    private var lastPublished: Triple<Int, String, String?>? = null
-
     suspend fun publish(
         context: Context,
+        sessionId: String,
         unread: Int?,
         latest: String?,
         recent: List<Pair<String, String>>? = null,
     ) {
+        if (!SessionStore.isCurrent(context, sessionId)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
-            .putInt(KEY_UNREAD, unread ?: -1)
-            .putString(KEY_LATEST, latest?.take(120))
-        if (recent != null) editor.putString(KEY_RECENT, encode(recent))
-        editor.apply()
-        // Every publish used to wake Glance and redraw every widget even when
-        // unread, latest and recent were byte-identical — one redraw per poll
-        // with nothing new to show. Compare the effective triple and skip.
-        val signature = Triple(
-            unread ?: -1,
-            latest?.take(120) ?: prefs.getString(KEY_LATEST, null).orEmpty(),
-            recent?.let { encode(it) } ?: prefs.getString(KEY_RECENT, null),
-        )
-        if (signature == lastPublished) return
-        lastPublished = signature
+        val sameSession = prefs.getString(KEY_SESSION, null) == sessionId
+        val nextUnread = unread ?: -1
+        val nextLatest = latest?.take(120)
+            ?: prefs.getString(KEY_LATEST, null).takeIf { sameSession && recent == null }
+        val nextRecent = recent?.let(::encode)
+            ?: prefs.getString(KEY_RECENT, null).takeIf { sameSession }
+        if (sameSession && nextUnread == prefs.getInt(KEY_UNREAD, -1) &&
+            nextLatest == prefs.getString(KEY_LATEST, null) && nextRecent == prefs.getString(KEY_RECENT, null)
+        ) return
+
+        prefs.edit()
+            .putString(KEY_SESSION, sessionId)
+            .putInt(KEY_UNREAD, nextUnread)
+            .putString(KEY_LATEST, nextLatest)
+            .putString(KEY_RECENT, nextRecent)
+            .apply()
+        refresh(context)
+    }
+
+    suspend fun refresh(context: Context) {
         runCatching { UnreadWidget().updateAll(context) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     /** A sign-out takes its count with it. */
     suspend fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-        runCatching { UnreadWidget().updateAll(context) }
+        refresh(context)
     }
 
     private fun encode(recent: List<Pair<String, String>>): String =

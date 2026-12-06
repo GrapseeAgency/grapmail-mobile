@@ -253,24 +253,24 @@ private fun MarketingScene(scene: String) {
         "onboarding-5" -> OnboardingScreen(onFinish = {}, initialScene = 4)
 
         "inbox", "search", "undo" -> DemoMailboxHome(vm)
-        "tablet-inbox-thread" -> DemoTabletTwoPane(vm, e2eVm)
+        "tablet-inbox-thread" -> DemoTabletTwoPane(vm, profileVm, e2eVm)
 
         "thread" -> ThreadScreen(
-            vm = vm, e2e = e2eVm, threadId = "t-design", isThread = true,
-            onBack = {}, onReply = { _, _ -> }, onStepPrev = {}, onStepNext = {}, onContacts = {},
+            vm = vm, profile = profileVm, e2e = e2eVm, threadId = "t-design", isThread = true,
+            onBack = {}, onForward = {}, onStepPrev = {}, onStepNext = {}, onContacts = {},
         )
         "reader-actions" -> ThreadScreen(
-            vm = vm, e2e = e2eVm, threadId = "t-design", isThread = true,
+            vm = vm, profile = profileVm, e2e = e2eVm, threadId = "t-design", isThread = true,
             initialMessageId = "m1-4", openMessageActions = true,
-            onBack = {}, onReply = { _, _ -> }, onStepPrev = {}, onStepNext = {}, onContacts = {},
+            onBack = {}, onForward = {}, onStepPrev = {}, onStepNext = {}, onContacts = {},
         )
         "thread-rich" -> ThreadScreen(
-            vm = vm, e2e = e2eVm, threadId = "t-news", isThread = true,
-            onBack = {}, onReply = { _, _ -> }, onStepPrev = {}, onStepNext = {}, onContacts = {},
+            vm = vm, profile = profileVm, e2e = e2eVm, threadId = "t-news", isThread = true,
+            onBack = {}, onForward = {}, onStepPrev = {}, onStepNext = {}, onContacts = {},
         )
         "thread-encrypted" -> ThreadScreen(
-            vm = vm, e2e = e2eVm, threadId = "t-enc", isThread = true,
-            onBack = {}, onReply = { _, _ -> }, onStepPrev = {}, onStepNext = {}, onContacts = {},
+            vm = vm, profile = profileVm, e2e = e2eVm, threadId = "t-enc", isThread = true,
+            onBack = {}, onForward = {}, onStepPrev = {}, onStepNext = {}, onContacts = {},
         )
 
         "compose", "compose-keyboard" -> ComposeScreen(
@@ -374,7 +374,7 @@ private fun DemoMailboxHome(vm: MailboxViewModel) {
 }
 
 @Composable
-private fun DemoTabletTwoPane(vm: MailboxViewModel, e2eVm: E2eViewModel) {
+private fun DemoTabletTwoPane(vm: MailboxViewModel, profileVm: ProfileViewModel, e2eVm: E2eViewModel) {
     val palette = LocalPalette.current
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
         val listWidth = maxOf(300.dp, minOf(400.dp, maxWidth * 0.4f))
@@ -393,9 +393,9 @@ private fun DemoTabletTwoPane(vm: MailboxViewModel, e2eVm: E2eViewModel) {
             VerticalDivider(color = palette.border)
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 ThreadContent(
-                    vm = vm, e2e = e2eVm, threadId = "t-design", isThread = true,
+                    vm = vm, profile = profileVm, e2e = e2eVm, threadId = "t-design", isThread = true,
                     showBackButton = false,
-                    onBack = {}, onReply = { _, _ -> }, onStepPrev = {}, onStepNext = {}, onContacts = {},
+                    onBack = {}, onForward = {}, onStepPrev = {}, onStepNext = {}, onContacts = {},
                 )
             }
         }

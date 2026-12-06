@@ -96,7 +96,7 @@ struct TwoFactorEmailView: View {
             if !needsEmail {
                 InfoCard {
                     GMAdaptiveStack(spacing: 8) {
-                        Image(systemName: "envelope").gmFont(14).foregroundColor(GM.primarySolid)
+                        GrapInterfaceIcon("envelope").gmFont(14).foregroundColor(GM.primarySolid)
                         Text("Recovery Email").gmFont(13, .medium).foregroundColor(GM.textSecondary)
                         Spacer()
                         StatusChip(text: String(localized: "Verified", comment: "Status chip (two factor email screen)"), tone: .success)

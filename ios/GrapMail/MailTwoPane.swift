@@ -31,7 +31,7 @@ import SwiftUI
 enum MailPaneLayout {
     /// The narrowest home that still gets two columns at this text size.
     static func minimumTwoPaneWidth(for dts: DynamicTypeSize) -> CGFloat {
-        if dts.isAccessibilitySize { return 1000 }
+        if dts.isAccessibilitySize { return max(1000, GMType.scaledSize(16, for: dts) * 36) }
         if dts >= .xxLarge { return 860 }
         return 760
     }
@@ -68,6 +68,7 @@ struct MailPaneSelection: Equatable {
     let isThread: Bool
     var focus: String? = nil
     var more: Bool = false
+    var openReply = false
 }
 
 /// The detail column before anything is picked: the shared empty-state panel

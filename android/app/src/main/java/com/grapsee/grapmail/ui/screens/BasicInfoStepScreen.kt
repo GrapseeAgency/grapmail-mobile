@@ -1,10 +1,9 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,21 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.AddAPhoto
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Man
-import androidx.compose.material.icons.rounded.Woman
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,33 +35,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.grapsee.grapmail.logic.SignUpViewModel
 import com.grapsee.grapmail.logic.GenderOption
 import com.grapsee.grapmail.logic.Validators
+import com.grapsee.grapmail.ui.components.AppTextField
 import com.grapsee.grapmail.ui.components.GradientButton
 import com.grapsee.grapmail.ui.theme.LocalPalette
 import androidx.compose.ui.res.stringResource
 import com.grapsee.grapmail.R
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringArrayResource
 
 
-/**
- * Step 2 — "Basic Info" — founder design verbatim: the bordered Profile Photo
- * card (avatar + camera badge + "Choose Photo" outline button), Birthday as
- * three dropdowns (Month / Day / Year) with the 13+ info line, Gender as a
- * 2×2 grid of outlined icon chips, "Next →".
- */
+/** Step 2 gathers an optional photo, a birthday and optional gender. */
 @Composable
 fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> Unit, onNext: () -> Unit) {
     val palette = LocalPalette.current
     val state by vm.state.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val (iso, birthError) = Validators.birthday(
-        state.bYear.toIntOrNull(), state.bMonth.toIntOrNull(), state.bDay.toIntOrNull(),
+        state.bYear.takeIf { it.length == 4 }?.toIntOrNull(),
+        state.bMonth.toIntOrNull(),
+        state.bDay.toIntOrNull(),
     )
 
     // The real photo picker (Android 13+ backed PickVisualMedia): the design
@@ -105,7 +95,6 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
         }
     }
 
-    val months = stringArrayResource(R.array.acct_months).toList()
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     WizardScaffold(
         step = 2,
@@ -123,7 +112,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
                 enabled = iso != null && birthError == null && !photoLoading,
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
         },
@@ -155,7 +144,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
                         )
                     } else {
                         Icon(
-                            Icons.Rounded.Person,
+                            GrapGlyph.Account.vector,
                             contentDescription = null,
                             tint = Color(0xFF8FA8E8),
                             modifier = Modifier.size(44.dp),
@@ -171,7 +160,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.AddAPhoto,
+                        GrapGlyph.Photo.vector,
                         contentDescription = null,
                         tint = palette.onPrimary,
                         modifier = Modifier.size(14.dp),
@@ -204,7 +193,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AddAPhoto, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(15.dp))
+                        Icon(GrapGlyph.Photo.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             if (photoUri != null) stringResource(R.string.acct_change_photo) else stringResource(R.string.acct_choose_photo),
@@ -217,58 +206,51 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
 
         Spacer(Modifier.height(22.dp))
 
-        // ── Birthday (Required) — three dropdowns ───────────────────────────
+        // Birthday
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+            Icon(GrapGlyph.Calendar.vector, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.acct_birthday), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Text(stringResource(R.string.acct_required), fontSize = 13.sp, color = palette.textTertiary)
         }
         Spacer(Modifier.height(10.dp))
-        // Three across, as designed; at large font sizes or on very narrow
-        // windows Month takes its own row (so "September" is never clipped)
-        // and Day / Year share the next one.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stack = fontScale > 1.3f || maxWidth < 260.dp
-            val month: @Composable (Modifier) -> Unit = { m ->
-                DropdownField(
-                    value = state.bMonth.toIntOrNull()?.let { months.getOrNull(it - 1) } ?: "",
-                    options = months,
-                    placeholder = stringResource(R.string.acct_month),
-                    modifier = m,
-                ) { pick -> vm.update { copy(bMonth = (months.indexOf(pick) + 1).toString()) } }
+            val month: @Composable (Modifier) -> Unit = { modifier ->
+                BirthdayField(
+                    label = stringResource(R.string.acct_month),
+                    value = state.bMonth,
+                    digitLimit = 2,
+                    modifier = modifier,
+                ) { vm.update { copy(bMonth = it) } }
             }
-            val day: @Composable (Modifier) -> Unit = { m ->
-                DropdownField(
-                    value = state.bDay.ifEmpty { "" },
-                    options = (1..31).map { it.toString() },
-                    placeholder = stringResource(R.string.acct_day),
-                    modifier = m,
-                ) { pick -> vm.update { copy(bDay = pick) } }
+            val day: @Composable (Modifier) -> Unit = { modifier ->
+                BirthdayField(
+                    label = stringResource(R.string.acct_day),
+                    value = state.bDay,
+                    digitLimit = 2,
+                    modifier = modifier,
+                ) { vm.update { copy(bDay = it) } }
             }
-            val year: @Composable (Modifier) -> Unit = { m ->
-                DropdownField(
-                    value = state.bYear.ifEmpty { "" },
-                    // Youngest eligible cohort first: the 13-to-20 group signs up
-                    // most and their years sit at the top of the list.
-                    options = ((java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - 13) downTo 1936).map { it.toString() },
-                    placeholder = stringResource(R.string.acct_year),
-                    modifier = m,
-                ) { pick -> vm.update { copy(bYear = pick) } }
+            val year: @Composable (Modifier) -> Unit = { modifier ->
+                BirthdayField(
+                    label = stringResource(R.string.acct_year),
+                    value = state.bYear,
+                    digitLimit = 4,
+                    modifier = modifier,
+                    lastField = true,
+                ) { vm.update { copy(bYear = it) } }
             }
-            if (!stack) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    month(Modifier.weight(1.4f))
-                    day(Modifier.weight(1f))
-                    year(Modifier.weight(1.1f))
+            if (fontScale > 1.3f || maxWidth < 300.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    month(Modifier)
+                    day(Modifier)
+                    year(Modifier)
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    month(Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        day(Modifier.weight(1f))
-                        year(Modifier.weight(1.1f))
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    month(Modifier.weight(1f))
+                    day(Modifier.weight(1f))
+                    year(Modifier.weight(1.2f))
                 }
             }
         }
@@ -277,7 +259,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
             Text(birthError, fontSize = 13.sp, color = palette.error)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Info, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(14.dp))
+                Icon(GrapGlyph.Info.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.acct_you_must_be_13_or_older_to_create_an), fontSize = 12.sp, color = palette.textTertiary)
             }
@@ -287,7 +269,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
 
         // ── Gender (Optional) — 2×2 outlined icon chips ─────────────────────
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Man, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+            Icon(GrapGlyph.PresentPerson.vector, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.acct_gender), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Text(stringResource(R.string.acct_optional), fontSize = 13.sp, color = palette.textTertiary)
@@ -297,10 +279,10 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
         // windows, so "Prefer not to say" never squeezes into half a row.
         // The account stores the code (GenderOption); only the label is translated.
         val genders = listOf(
-            Triple(stringResource(R.string.profile_gender_female), Icons.Rounded.Woman, GenderOption.FEMALE),
-            Triple(stringResource(R.string.profile_gender_male), Icons.Rounded.Man, GenderOption.MALE),
-            Triple(stringResource(R.string.profile_gender_prefer_not_to_say), Icons.Rounded.Person, GenderOption.PREFER_NOT_TO_SAY),
-            Triple(stringResource(R.string.profile_gender_custom), Icons.Rounded.AccountCircle, GenderOption.CUSTOM),
+            Triple(stringResource(R.string.profile_gender_female), GrapGlyph.DressPerson.vector, GenderOption.FEMALE),
+            Triple(stringResource(R.string.profile_gender_male), GrapGlyph.PresentPerson.vector, GenderOption.MALE),
+            Triple(stringResource(R.string.profile_gender_prefer_not_to_say), GrapGlyph.Account.vector, GenderOption.PREFER_NOT_TO_SAY),
+            Triple(stringResource(R.string.profile_gender_custom), GrapGlyph.AccountCircle.vector, GenderOption.CUSTOM),
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val perRow = if (fontScale > 1.3f || maxWidth < 260.dp) 1 else 2
@@ -354,76 +336,29 @@ private fun GenderCard(label: String, icon: ImageVector, selected: Boolean, onCl
     }
 }
 
-/**
- * The design's dropdown, as an inline animated panel instead of a popup
- * window: same look when closed, and the option list renders in the main
- * window — reachable by screen readers, automation, and the same tap
- * geometry on every device.
- */
 @Composable
-private fun DropdownField(
+private fun BirthdayField(
+    label: String,
     value: String,
-    options: List<String>,
-    placeholder: String,
+    digitLimit: Int,
     modifier: Modifier = Modifier,
-    onPick: (String) -> Unit,
+    lastField: Boolean = false,
+    onValueChange: (String) -> Unit,
 ) {
-    val palette = LocalPalette.current
-    var open by remember { mutableStateOf(false) }
-    Column(modifier) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    1.dp,
-                    if (open) palette.primarySolid else palette.border,
-                    RoundedCornerShape(12.dp),
-                )
-                .clickable { open = !open }
-                .padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                value.ifEmpty { placeholder },
-                fontSize = 13.sp,
-                color = if (value.isEmpty()) palette.textTertiary else palette.textPrimary,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            Text(if (open) "▴" else "▾", fontSize = 12.sp, color = palette.textTertiary)
-        }
-        androidx.compose.animation.AnimatedVisibility(visible = open) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.card)
-                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-                    .heightIn(max = 210.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                options.forEach { opt ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onPick(opt)
-                                open = false
-                            }
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            opt,
-                            fontSize = 13.sp,
-                            color = if (opt == value) palette.primarySolid else palette.textPrimary,
-                            fontWeight = if (opt == value) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    val focus = LocalFocusManager.current
+    AppTextField(
+        label = label,
+        value = value,
+        onValueChange = { input ->
+            val digits = input.mapNotNull { it.digitToIntOrNull() }.joinToString("")
+            if (digits.length <= digitLimit) onValueChange(digits)
+        },
+        modifier = modifier,
+        keyboard = KeyboardType.Number,
+        imeAction = if (lastField) ImeAction.Done else ImeAction.Next,
+        keyboardActions = KeyboardActions(
+            onNext = { focus.moveFocus(FocusDirection.Next) },
+            onDone = { focus.clearFocus() },
+        ),
+    )
 }

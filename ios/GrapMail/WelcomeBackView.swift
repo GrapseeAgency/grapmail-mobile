@@ -388,10 +388,8 @@ private struct WelcomeBackAccountView: View {
                     if let onBack {
                         HStack {
                             Button(action: onBack) {
-                                Image(systemName: "chevron.left")
-                                    .gmFont(17, .semibold, maxSize: 28)
+                                GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                                     .foregroundColor(GM.textPrimary)
-                                    .flipsForRightToLeftLayoutDirection(true)
                                     .frame(minWidth: 44, minHeight: 44)
                             }
                             .buttonStyle(.plain)
@@ -495,8 +493,7 @@ private struct WelcomeBackAccountView: View {
     @ViewBuilder private var offlineBanner: some View {
         if offline {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "wifi.slash")
-                    .gmFont(13, .semibold, maxSize: 24)
+                GrapInterfaceIcon("wifi.slash", size: 13, maximumSize: 24)
                     .accessibilityHidden(true)
                 Text("You're offline. Connect to sign in.", tableName: "WelcomeBack")
                     .gmFont(.caption)
@@ -552,8 +549,7 @@ private struct WelcomeBackAccountView: View {
     private var removeButton: some View {
         Button(action: onRemove) {
             HStack(spacing: 6) {
-                Image(systemName: "person.crop.circle.badge.minus")
-                    .gmFont(15, .medium, maxSize: 26)
+                GrapInterfaceIcon("person.crop.circle.badge.minus", size: 15, maximumSize: 26)
                     .accessibilityHidden(true)
                 Text("Remove from this device", tableName: "WelcomeBack")
                     .gmFont(.captionMedium)
@@ -861,11 +857,10 @@ private struct AccountChooserView: View {
             .accessibilityLabel(Text("Continue as \(name), \(masked)", tableName: "WelcomeBack"))
             Menu {
                 Button(role: .destructive) { onRemove(account) } label: {
-                    Label(String(localized: "Remove from this device", table: "WelcomeBack"),
-                          systemImage: "person.crop.circle.badge.minus")
+                    Label { Text(String(localized: "Remove from this device", table: "WelcomeBack")) } icon: { GrapInterfaceIcon("person.crop.circle.badge.minus") }
                 }
             } label: {
-                Image(systemName: "ellipsis")
+                GrapInterfaceIcon("ellipsis")
                     .rotationEffect(.degrees(90))
                     .gmFont(16, .semibold, maxSize: 28)
                     .foregroundColor(GM.textSecondary)
@@ -880,8 +875,7 @@ private struct AccountChooserView: View {
     private var useAnotherRow: some View {
         Button(action: onUseAnother) {
             HStack(spacing: 12) {
-                Image(systemName: "plus.circle")
-                    .gmFont(22, maxSize: 34)
+                GrapInterfaceIcon("plus.circle", size: 22, maximumSize: 34)
                     .foregroundColor(GM.primaryText)
                     .frame(width: 48, height: 48)
                     .accessibilityHidden(true)

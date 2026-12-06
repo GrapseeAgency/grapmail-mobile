@@ -28,16 +28,18 @@ enum Validators {
         guard comps.year == year, comps.month == month, comps.day == day else {
             return (nil, String(localized: "Enter a real birthday.", comment: "Sign-up validation error for an impossible birthday"))
         }
-        guard date <= Date() else { return (nil, String(localized: "Enter a real birthday.", comment: "Sign-up validation error for an impossible birthday")) }
-        guard age(from: date) >= 13 else {
+        let now = Date()
+        guard date <= now else { return (nil, String(localized: "Enter a real birthday.", comment: "Sign-up validation error for an impossible birthday")) }
+        guard age(from: date, asOf: now) >= 13 else {
             return (nil, String(localized: "You must be at least 13 years old to create a GrapMail account.", comment: "Sign-up validation error for users under 13"))
         }
         return (String(format: "%04d-%02d-%02d", year, month, day), nil)
     }
 
-    static func age(from date: Date) -> Int {
-        let cal = Calendar.current
-        let now = Date()
+    static func age(from date: Date, asOf now: Date) -> Int {
+        // Both inputs must use the Gregorian UTC day, as the server does for birthdays.
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
         var age = cal.component(.year, from: now) - cal.component(.year, from: date)
         let beforeBirthday = (cal.component(.month, from: now), cal.component(.day, from: now)) <
             (cal.component(.month, from: date), cal.component(.day, from: date))

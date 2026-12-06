@@ -241,7 +241,7 @@ struct SentReadLine: View {
         Group {
             if isOutbound, let d = data {
                 if let first = d.receipts.first(where: { $0.messageId == messageId }) {
-                    Label(String(localized: "Read \(receiptTime(first.readAt))"), systemImage: "checkmark.circle")
+                    Label { Text(String(localized: "Read \(receiptTime(first.readAt))")) } icon: { GrapInterfaceIcon("checkmark.circle") }
                         .font(.system(.caption2))
                         .foregroundColor(GM.successInk)
                         .fixedSize(horizontal: false, vertical: true)

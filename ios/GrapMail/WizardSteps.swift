@@ -60,7 +60,7 @@ struct NameStepView: View {
                     title: String(localized: "Next", comment: "Button title (sign-up name step)"),
                     enabled: !model.state.firstName.isEmpty && !model.state.lastName.isEmpty,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -116,39 +116,28 @@ struct BasicInfoView: View {
     var onSignIn: (() -> Void)? = nil
     let onNext: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dts
+    private enum BirthdayField: String {
+        case month, day, year
+
+        var next: BirthdayField? {
+            switch self {
+            case .month: return .day
+            case .day: return .year
+            case .year: return nil
+            }
+        }
+    }
+
+    @FocusState private var activeBirthdayField: BirthdayField?
     @State private var photoItem: PhotosPickerItem?
     @State private var photoError = false
     private var photoPreview: UIImage? { model.state.photo.flatMap(UIImage.init(data:)) }
 
-    // Shown in the picker and matched back to a month number by position, so
-    // the stored value never leaves this screen; only the ISO date is sent.
-    private let months = [
-        String(localized: "January", comment: "Month name in the birthday picker"),
-        String(localized: "February", comment: "Month name in the birthday picker"),
-        String(localized: "March", comment: "Month name in the birthday picker"),
-        String(localized: "April", comment: "Month name in the birthday picker"),
-        String(localized: "May", comment: "Month name in the birthday picker"),
-        String(localized: "June", comment: "Month name in the birthday picker"),
-        String(localized: "July", comment: "Month name in the birthday picker"),
-        String(localized: "August", comment: "Month name in the birthday picker"),
-        String(localized: "September", comment: "Month name in the birthday picker"),
-        String(localized: "October", comment: "Month name in the birthday picker"),
-        String(localized: "November", comment: "Month name in the birthday picker"),
-        String(localized: "December", comment: "Month name in the birthday picker"),
-    ]
-    private let days = Array(1...31).map(String.init)
-    private var years: [String] {
-        // Same rule as Android: under-13 years are not offered at all, and
-        // the floor is 1936 — one shared contract, not two drifting lists.
-        let maxYear = Calendar.current.component(.year, from: Date()) - 13
-        return (1936...maxYear).map(String.init).reversed()
-    }
-
     private var birthday: (iso: String?, error: String?) {
-        Validators.birthday(
+        guard model.state.bYear.count == 4 else { return (nil, nil) }
+        return Validators.birthday(
             year: Int(model.state.bYear),
-            month: model.state.bMonth.isEmpty ? nil : months.firstIndex(of: model.state.bMonth).map { $0 + 1 },
+            month: Int(model.state.bMonth),
             day: Int(model.state.bDay)
         )
     }
@@ -163,6 +152,19 @@ struct BasicInfoView: View {
             bodyContent: { basicInfoContent },
             bottom: { basicInfoBottom }
         )
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                if let field = activeBirthdayField {
+                    Button {
+                        activeBirthdayField = field.next
+                    } label: {
+                        field == .year ? Text("Done") : Text("Next")
+                    }
+                    .accessibilityIdentifier("signup-birthday-keyboard-action")
+                }
+            }
+        }
     }
 
     // Extracted from `body` into its own @ViewBuilder: the whole wizard body as
@@ -197,8 +199,7 @@ struct BasicInfoView: View {
                                 .resizable()
                                 .aspectRatio(contentMode: .fill)
                         } else {
-                            Image(systemName: "person.fill")
-                                .gmFont(30, maxSize: 44)
+                            GrapInterfaceIcon("person.fill", size: 30, maximumSize: 44)
                                 .foregroundColor(Color(0x8FA8E8))
                         }
                     }
@@ -208,8 +209,7 @@ struct BasicInfoView: View {
                 .fill(GM.primarySolid)
                 .frame(width: 26, height: 26)
                 .overlay(
-                    Image(systemName: "camera.fill")
-                        .gmFont(11, maxSize: 16)
+                    GrapInterfaceIcon("camera.fill", size: 11, maximumSize: 16)
                         .foregroundColor(.white)
                 )
         }
@@ -256,7 +256,7 @@ struct BasicInfoView: View {
     @ViewBuilder private var birthdaySection: some View {
                 // Birthday
                 HStack(spacing: 8) {
-                    Image(systemName: "calendar")
+                    GrapInterfaceIcon("calendar")
                         .gmFont(15)
                         .foregroundColor(GM.textPrimary)
                     Text("Birthday ").gmFont(14, .semibold).foregroundColor(GM.textPrimary)
@@ -264,36 +264,17 @@ struct BasicInfoView: View {
                 }
                 .padding(.top, 22)
 
-                // Month, day and year side by side; stacked at the
-                // accessibility sizes, where "September" no longer fits a third.
                 GMAdaptiveStack(spacing: 10, verticalAlignment: .top) {
-                    InlinePicker(
-                        placeholder: String(localized: "Month", comment: "Birthday picker placeholder"),
-                        value: model.state.bMonth,
-                        options: months
-                    ) { pick in model.update { $0.bMonth = pick } }
-                    .frame(maxWidth: .infinity)
-
-                    InlinePicker(
-                        placeholder: String(localized: "Day", comment: "Birthday picker placeholder"),
-                        value: model.state.bDay,
-                        options: days
-                    ) { pick in model.update { $0.bDay = pick } }
-                    .frame(maxWidth: .infinity)
-
-                    InlinePicker(
-                        placeholder: String(localized: "Year", comment: "Birthday picker placeholder"),
-                        value: model.state.bYear,
-                        options: years
-                    ) { pick in model.update { $0.bYear = pick } }
-                    .frame(maxWidth: .infinity)
+                    birthdayInput(String(localized: "Month"), hint: "MM", field: .month, value: \.bMonth)
+                    birthdayInput(String(localized: "Day"), hint: "DD", field: .day, value: \.bDay)
+                    birthdayInput(String(localized: "Year"), hint: "YYYY", field: .year, value: \.bYear)
                 }
 
                 if let err = birthday.error {
                     Text(err).gmFont(.caption).foregroundColor(GM.error).padding(.top, 8)
                 } else {
                     HStack(spacing: 6) {
-                        Image(systemName: "info.circle.fill")
+                        GrapInterfaceIcon("info.circle.fill")
                             .gmFont(12)
                             .foregroundColor(GM.primarySolid)
                         Text("You must be 13 or older to create an account.")
@@ -304,10 +285,61 @@ struct BasicInfoView: View {
                 }
     }
 
+    private func birthdayInput(
+        _ title: String,
+        hint: LocalizedStringKey,
+        field: BirthdayField,
+        value: WritableKeyPath<SignUpModel.UiState, String>
+    ) -> some View {
+        let limit = field == .year ? 4 : 2
+        let text = Binding(
+            get: { model.state[keyPath: value] },
+            set: { input in
+                let digits = input.compactMap { character -> Int? in
+                    guard character.unicodeScalars.first?.properties.numericType == .decimal else { return nil }
+                    return character.wholeNumberValue
+                }
+                let updated = digits.prefix(limit).map { String($0) }.joined()
+                let previous = model.state[keyPath: value]
+                guard updated != previous else { return }
+                model.update { $0[keyPath: value] = updated }
+                if activeBirthdayField == field, previous.count < limit, updated.count == limit,
+                   let next = field.next, let number = Int(updated),
+                   (1...(field == .month ? 12 : 31)).contains(number) {
+                    activeBirthdayField = next
+                }
+            }
+        )
+
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .gmFont(.captionMedium)
+                .foregroundStyle(GM.textPrimary)
+                .accessibilityHidden(true)
+            TextField(hint, text: text)
+                .font(.body)
+                .keyboardType(.numberPad)
+                .submitLabel(field == .year ? .done : .next)
+                .focused($activeBirthdayField, equals: field)
+                .onSubmit { activeBirthdayField = field.next }
+                .accessibilityLabel(Text(title))
+                .accessibilityIdentifier("signup-birthday-\(field.rawValue)")
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(minHeight: 48)
+                .background(GM.inputFill, in: RoundedRectangle(cornerRadius: GMShape.input))
+                .overlay {
+                    RoundedRectangle(cornerRadius: GMShape.input)
+                        .strokeBorder(activeBirthdayField == field ? GM.primarySolid : GM.border)
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder private var genderSection: some View {
                 // Gender
                 HStack(spacing: 8) {
-                    Image(systemName: "figure.dress.line.vertical.figure")
+                    GrapInterfaceIcon("figure.dress.line.vertical.figure")
                         .gmFont(15)
                         .foregroundColor(GM.textPrimary)
                     Text("Gender ").gmFont(14, .semibold).foregroundColor(GM.textPrimary)
@@ -338,14 +370,17 @@ struct BasicInfoView: View {
                     title: String(localized: "Next", comment: "Button title (sign-up details step)"),
                     enabled: birthday.iso != nil && birthday.error == nil && photoItem == nil,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
                 ) {
                     let b = birthday
                     model.update { $0.birthdayIso = b.iso }
-                    if b.iso != nil && b.error == nil && photoItem == nil { onNext() }
+                    if b.iso != nil && b.error == nil && photoItem == nil {
+                        activeBirthdayField = nil
+                        onNext()
+                    }
                 }
     }
 
@@ -355,7 +390,7 @@ struct BasicInfoView: View {
             model.update { $0.gender = selected ? nil : code }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: icon)
+                GrapInterfaceIcon(icon)
                     .gmFont(14)
                     .foregroundColor(selected ? GM.primarySolid : GM.textTertiary)
                 Text(title)
@@ -399,7 +434,7 @@ struct AddressStepView: View {
                 // Suggested for you
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
+                        GrapInterfaceIcon("sparkles")
                             .gmFont(15)
                             .foregroundColor(GM.primarySolid)
                         VStack(alignment: .leading, spacing: 1) {
@@ -429,7 +464,7 @@ struct AddressStepView: View {
                 // Create your own
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
-                        Image(systemName: "pencil")
+                        GrapInterfaceIcon("pencil")
                             .gmFont(14)
                             .foregroundColor(GM.primarySolid)
                         VStack(alignment: .leading, spacing: 1) {
@@ -454,8 +489,7 @@ struct AddressStepView: View {
                                 Text("@grapsee.com")
                                     .gmFont(14)
                                     .foregroundColor(GM.textSecondary)
-                                Image(systemName: "chevron.down")
-                                    .gmFont(11, maxSize: 24)
+                                GrapInterfaceIcon("chevron.down", size: 11, maximumSize: 24)
                                     .foregroundColor(GM.textTertiary)
                             }
                             .padding(.horizontal, 12)
@@ -485,7 +519,7 @@ struct AddressStepView: View {
                     title: String(localized: "Next", comment: "Button title (sign-up address step)"),
                     enabled: !model.state.chosenHandle.isEmpty,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -505,7 +539,7 @@ struct AddressStepView: View {
             Text("Checking…").gmFont(.caption).foregroundColor(GM.textTertiary)
         case .available:
             HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
+                GrapInterfaceIcon("checkmark.circle.fill")
                     .gmFont(15)
                     .foregroundColor(GM.success)
                 Text("This address is available!")
@@ -591,7 +625,7 @@ struct PasswordStepView: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(GM.softFill)
                         .frame(width: 44, height: 44)
-                        .overlay(Image(systemName: "envelope.fill").gmFont(17, maxSize: 26).foregroundColor(GM.primarySolid))
+                        .overlay(GrapInterfaceIcon("envelope.fill", size: 17, maximumSize: 26).foregroundColor(GM.primarySolid))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your GrapMail address").gmFont(.caption).foregroundColor(GM.textSecondary)
                         Text("\(model.state.chosenHandle)@grapsee.com")
@@ -654,7 +688,7 @@ struct PasswordStepView: View {
                 // Requirements card
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        Image(systemName: "lock").gmFont(14).foregroundColor(GM.textPrimary)
+                        GrapInterfaceIcon("lock").gmFont(14).foregroundColor(GM.textPrimary)
                         Text("Password requirements").gmFont(14, .semibold).foregroundColor(GM.textPrimary)
                     }
                     req("At least 8 characters", model.state.password.count >= 8)
@@ -670,7 +704,7 @@ struct PasswordStepView: View {
                     title: String(localized: "Next", comment: "Button title (sign-up password step)"),
                     enabled: allMet,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -690,7 +724,7 @@ struct PasswordStepView: View {
 
     private func req(_ label: LocalizedStringKey, _ met: Bool) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark")
+            GrapInterfaceIcon("checkmark")
                 .gmFont(12, .semibold)
                 .foregroundColor(met ? GM.success : GM.textTertiary)
             Text(label)
@@ -745,9 +779,7 @@ struct TermsStepView: View {
                         Text("2.  Privacy Policy")
                             .gmFont(14, .semibold)
                             .foregroundColor(GM.textPrimary)
-                        (Text("We collect and process your data to provide and improve GrapMail services. Your information will not be shared with third parties without your consent, except as required by law. You can read the full details in our ")
-                         + Text("Privacy Policy").foregroundColor(GM.primarySolid)
-                         + Text("."))
+                        Text("GrapMail uses your account and mailbox data to operate the service. Read about account data, notifications, remote images and deletion in the Privacy Policy.")
                             .gmFont(.caption)
                             .foregroundColor(GM.textSecondary)
                             .lineSpacing(4)
@@ -762,9 +794,10 @@ struct TermsStepView: View {
                         })
                     }
                     .coordinateSpace(name: "termsDoc")
+                    .accessibilityIdentifier("signup-terms-document")
                     .onPreferenceChange(BottomKey.self) { bottom in
-                        if bottom <= viewport.size.height + 24 {
-                            withAnimation { scrolledToEnd = true }
+                        if bottom <= viewport.size.height + 2 {
+                            scrolledToEnd = true
                         }
                     }
                 }
@@ -777,46 +810,11 @@ struct TermsStepView: View {
                 Link("Read our Terms of Service ↗", destination: URL(string: "https://grapsee.com/legal/terms-of-service")!)
                     .gmFont(.captionMedium).foregroundColor(GM.primarySolid)
                     .padding(.top, 12)
-                Link("Read our Privacy Policy ↗", destination: URL(string: "https://grapsee.com/legal/privacy-policy")!)
+                Link("Read our Privacy Policy ↗", destination: URL(string: "https://grapsee.com/legal/grapmail-privacy-policy")!)
                     .gmFont(.captionMedium).foregroundColor(GM.primarySolid)
                     .padding(.top, 8)
 
-                // Agree card
-                HStack(alignment: .top, spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(model.state.termsAgreed ? GM.primarySolid : GM.card)
-                            .frame(width: 22, height: 22)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .strokeBorder(model.state.termsAgreed ? GM.primarySolid : GM.textTertiary, lineWidth: 1.5)
-                            )
-                        if model.state.termsAgreed {
-                            Image(systemName: "checkmark")
-                                .gmFont(13, .bold, maxSize: 18)
-                                .foregroundColor(.white)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        // One sentence with the two document names inside it, so a
-                        // translation can reorder them; the names keep their colour.
-                        Text("I agree to the \(Text("Terms of Service").foregroundColor(GM.primarySolid)) and \(Text("Privacy Policy").foregroundColor(GM.primarySolid))")
-                            .gmFont(.caption)
-                            .foregroundColor(GM.textPrimary)
-                        Text("You must scroll to the bottom of this document to enable the checkbox.")
-                            .gmFont(11)
-                            .foregroundColor(GM.textTertiary)
-                    }
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: GMShape.card, style: .continuous).fill(GM.card))
-                .overlay(RoundedRectangle(cornerRadius: GMShape.card, style: .continuous).strokeBorder(GM.border))
-                .padding(.top, 16)
-                .onTapGesture {
-                    guard scrolledToEnd else { return }
-                    model.update { $0.termsAgreed.toggle() }
-                }
+                agreementCard
 
                 if let error = model.state.error {
                     Text(error).gmFont(.caption).foregroundColor(GM.error).padding(.top, 12)
@@ -834,73 +832,65 @@ struct TermsStepView: View {
                 }
             }
         )
+        .onAppear {
+            if model.state.termsAgreed { scrolledToEnd = true }
+        }
     }
-}
 
+    private var agreementCard: some View {
+        let accepted = model.state.termsAgreed
+        let status: LocalizedStringKey = accepted ? "Accepted"
+            : scrolledToEnd ? "Tap to accept." : "Scroll to the bottom of the summary to enable acceptance."
 
-/// The design's dropdown, as an inline animated panel — the iOS twin of the
-/// Android inline picker: same look closed, and the options render in the
-/// main window (screen-reader and automation friendly).
-struct InlinePicker: View {
-    let placeholder: String
-    let value: String
-    let options: [String]
-    let onPick: (String) -> Void
-
-    @State private var open = false
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Button {
-                withAnimation(.easeOut(duration: 0.2)) { open.toggle() }
-            } label: {
-                HStack {
-                    Text(value.isEmpty ? placeholder : value)
-                        .gmFont(13)
-                        .foregroundColor(value.isEmpty ? GM.textTertiary : GM.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: open ? "chevron.up" : "chevron.down")
-                        .gmFont(11, maxSize: 24)
-                        .foregroundColor(GM.textTertiary)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .frame(minHeight: 46)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(GM.inputFill)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(open ? GM.primarySolid : GM.border, lineWidth: 1)
-                )
-            }
-            .buttonStyle(.plain)
-
-            if open {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(options, id: \.self) { opt in
-                            Button {
-                                onPick(opt)
-                                withAnimation { open = false }
-                            } label: {
-                                Text(opt)
-                                    .gmFont(13, opt == value ? .semibold : .regular)
-                                    .foregroundColor(opt == value ? GM.primarySolid : GM.textPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 9)
-                            }
-                            .buttonStyle(.plain)
+        return Button {
+            model.update { $0.termsAgreed.toggle() }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(accepted ? GM.primarySolid : GM.card)
+                    .frame(width: 24, height: 24)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(accepted ? GM.primarySolid : GM.textSecondary, lineWidth: 1.5)
+                    }
+                    .overlay {
+                        if accepted {
+                            GrapInterfaceIcon("checkmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                        } else if !scrolledToEnd {
+                            GrapInterfaceIcon("lock.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(GM.textSecondary)
                         }
                     }
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("I agree to the Terms of Service and Privacy Policy")
+                        .gmFont(.captionMedium)
+                        .foregroundStyle(GM.textPrimary)
+                    Text(status)
+                        .gmFont(.caption)
+                        .foregroundStyle(accepted ? GM.primaryText : GM.textSecondary)
                 }
-                .frame(maxHeight: 210)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(GM.card))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(GM.border, lineWidth: 1))
+                .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(accepted ? GM.softFill : GM.card, in: RoundedRectangle(cornerRadius: GMShape.card))
+            .overlay {
+                RoundedRectangle(cornerRadius: GMShape.card)
+                    .strokeBorder(accepted ? GM.primarySolid : GM.border)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: GMShape.card))
         }
+        .buttonStyle(.plain)
+        .disabled(!scrolledToEnd || model.state.creating)
+        .accessibilityLabel(Text("I agree to the Terms of Service and Privacy Policy"))
+        .accessibilityValue(Text(accepted ? "Accepted" : "Not accepted"))
+        .accessibilityHint(Text(accepted ? "Tap to clear your acceptance." : status))
+        .accessibilityIdentifier("signup-terms-agreement")
+        .padding(.top, 16)
     }
 }

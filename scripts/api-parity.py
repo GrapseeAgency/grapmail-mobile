@@ -410,11 +410,9 @@ FEATURES = {
          ("MailAPI.swift", "static func mailScheduledCancel("),
          ("SendLaterSheet.swift", "struct SendLaterSheet")],
     ),
-    "original colours": (
-        [("ui/screens/mail/ReaderColourPrefs.kt", "fun setShowsOriginal("),
-         ("MainActivity.kt", "ReaderColourPrefs.clear(")],
-        [("ReaderColourPrefs.swift", "enum ReaderColourPrefs"),
-         ("SessionStore.swift", "ReaderColourPrefs.clear(")],
+    "sender colours": (
+        [("ui/screens/mail/MailHtmlBody.kt", "val lightDesign = mailHasAuthoredColours(html)")],
+        [("MailHtmlBody.swift", "let lightDesign = mailHasAuthoredColours(html)")],
     ),
     "morning card": (
         [("ui/mailfeatures/MorningCard.kt", "fun GoodMorningCard("),

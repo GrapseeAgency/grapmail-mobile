@@ -35,15 +35,23 @@ struct ComposeFormattingEditor: UIViewRepresentable {
     /// Whether a drop would be taken right now (not while sending/uploading).
     var dropEnabled = false
     var onDropHover: (Bool) -> Void = { _ in }
+    var onEditingFocus: (Bool) -> Void = { _ in }
     let onChange: (String, String?) -> Void
+    @Environment(\.dynamicTypeSize) private var dts
+
+    fileprivate var bodyFontSize: Int {
+        max(16, Int(GMType.scaledSize(16, for: dts).rounded()))
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.preferredContentMode = .mobile
         config.userContentController.add(context.coordinator, name: "draftChanged")
         config.userContentController.add(context.coordinator, name: "pickImage")
+        config.userContentController.add(context.coordinator, name: "editingFocus")
         let view = WKWebView(frame: .zero, configuration: config)
         view.isOpaque = false
         view.navigationDelegate = context.coordinator
@@ -58,6 +66,7 @@ struct ComposeFormattingEditor: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.editor = self
+        context.coordinator.applyBodyFont(to: view)
         context.coordinator.sync(view)
         context.coordinator.insertPending(view)
         context.coordinator.insertPendingText(view)
@@ -66,12 +75,14 @@ struct ComposeFormattingEditor: UIViewRepresentable {
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         view.configuration.userContentController.removeScriptMessageHandler(forName: "draftChanged")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "pickImage")
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "editingFocus")
         view.stopLoading()
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, UIDropInteractionDelegate {
         var editor: ComposeFormattingEditor
         private var ready = false
+        private var appliedBodyFontSize: Int?
         private var renderedText: String?
         private var renderedHtml: String?
         private var insertedIds = Set<String>()
@@ -140,6 +151,13 @@ struct ComposeFormattingEditor: UIViewRepresentable {
             _ = editor.onDrop?(session.items.map(\.itemProvider))
         }
 
+        func applyBodyFont(to view: WKWebView) {
+            let size = editor.bodyFontSize
+            guard ready, appliedBodyFontSize != size else { return }
+            appliedBodyFontSize = size
+            view.evaluateJavaScript("document.documentElement.style.setProperty('--gm-draft-font', '\(size)px');")
+        }
+
         func sync(_ view: WKWebView) {
             guard ready, renderedText != editor.text || renderedHtml != editor.html,
                   let arguments = try? JSONSerialization.data(withJSONObject: [editor.text, editor.html ?? ""]),
@@ -151,6 +169,8 @@ struct ComposeFormattingEditor: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             ready = true
+            appliedBodyFontSize = nil
+            applyBodyFont(to: webView)
             Self.removeWebKitDrops(webView)
             sync(webView)
             insertPending(webView)
@@ -163,6 +183,10 @@ struct ComposeFormattingEditor: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "editingFocus", let focused = message.body as? Bool {
+                editor.onEditingFocus(focused)
+                return
+            }
             if message.name == "pickImage" {
                 guard message.frameInfo.isMainFrame else { return }
                 editor.onPickImage?()

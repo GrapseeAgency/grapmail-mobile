@@ -163,13 +163,18 @@ enum NotificationPolicy {
     static func update(_ change: (inout NotificationSettingsInfo) -> Void) async -> String? {
         guard let token = SessionStore.token else { return String(localized: "Sign in again.") }
         let account = SessionStore.address
+        let generation = SessionStore.generation
         do {
             guard var next = try await ApiClient.profile(token: token).profile?.settings?.notifications else {
                 return String(localized: "Your notification settings could not be read. Try again.")
             }
             change(&next)
+            guard generation == SessionStore.generation else { return String(localized: "Sign in again.") }
             let saved = try await ApiClient.patchProfile(token: token, settings: ["notifications": next.dictionary])
-            if !saved.success, let error = saved.error { return error }
+            guard generation == SessionStore.generation else { return String(localized: "Sign in again.") }
+            guard saved.success else {
+                return saved.error ?? String(localized: "The change could not be saved. Try again.")
+            }
             store(saved.profile?.settings?.notifications ?? next, account: account)
             return nil
         } catch {

@@ -7,9 +7,13 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.grapsee.grapmail.data.DeviceId
+import com.grapsee.grapmail.data.SessionStore
 import com.grapsee.grapmail.logic.MailPollWorker
 import com.grapsee.grapmail.logic.Notifications
+import com.grapsee.grapmail.logic.PushSync
+import com.grapsee.grapmail.widget.MailWidgetState
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class GrapMailApp : Application() {
@@ -36,7 +40,12 @@ class GrapMailApp : Application() {
         // preserves the existing periodic schedule.
         Handler(Looper.getMainLooper()).postDelayed({
             Notifications.ensureChannel(this)
-            com.grapsee.grapmail.logic.PushSync.registerAsync(this)
+            PushSync.registerAsync(this)
+            PushSync.scope.launch {
+                SessionStore.sessionIds(this@GrapMailApp).collect {
+                    MailWidgetState.refresh(this@GrapMailApp)
+                }
+            }
             val request = PeriodicWorkRequestBuilder<MailPollWorker>(30, TimeUnit.MINUTES)
                 .setConstraints(
                     androidx.work.Constraints.Builder()
@@ -51,7 +60,7 @@ class GrapMailApp : Application() {
             // the device is online; a no-op when the Outbox is empty.
             com.grapsee.grapmail.logic.OutboxWorker.schedule(this)
             // This launch, and the last crash or hang if there was one.
-            com.grapsee.grapmail.logic.PushSync.scope.launch {
+            PushSync.scope.launch {
                 com.grapsee.grapmail.logic.CrashReporter.sendAtLaunch(this@GrapMailApp)
             }
         }, 1_000)

@@ -118,6 +118,7 @@ enum MailPoll {
     static let refreshIdentifier = "com.grapsee.grapmail.inbox-refresh"
     private static let lastSeenKey = "grapmail.poll.lastUnread"
     private static let newestMessageKey = "grapmail.poll.inboxHead"
+    private static let mailboxKey = "grapmail.poll.mailbox"
     static let channelName = "New mail"
     static let actionCategory = "grapmail.message"
     @MainActor private static var activeGeneration: UUID?
@@ -131,7 +132,7 @@ enum MailPoll {
 
     @MainActor
     static func runOnce(announceArrivals: Bool = true, prefetchedID: String? = nil) async -> Bool {
-        guard let token = SessionStore.token else { return false }
+        guard let token = SessionStore.token, let account = SessionStore.address, !account.isEmpty else { return false }
         let generation = SessionStore.generation
         guard activeGeneration != generation else { return false }
         activeGeneration = generation
@@ -153,9 +154,10 @@ enum MailPoll {
         NotificationCenter.default.post(name: didReadStats, object: PollResult(generation: generation, stats: stats))
         guard let count = stats.inbox?.unread else { return false }
         let defaults = UserDefaults.standard
-        let didSee = defaults.object(forKey: lastSeenKey) != nil
-        let previous = defaults.integer(forKey: lastSeenKey)
-        let priorHead = defaults.string(forKey: newestMessageKey)
+        let sameMailbox = defaults.string(forKey: mailboxKey) == account.lowercased()
+        let didSee = sameMailbox && defaults.object(forKey: lastSeenKey) != nil
+        let previous = didSee ? defaults.integer(forKey: lastSeenKey) : 0
+        let priorHead = didSee ? defaults.string(forKey: newestMessageKey) : nil
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard !Task.isCancelled, generation == SessionStore.generation else { return false }
@@ -186,13 +188,15 @@ enum MailPoll {
             recent = nil
         }
         guard !Task.isCancelled, generation == SessionStore.generation else { return false }
+        defaults.set(account.lowercased(), forKey: mailboxKey)
         defaults.set(count, forKey: lastSeenKey)
         if let recent { defaults.set(recent.first?.id ?? "", forKey: newestMessageKey) }
-        else { defaults.removeObject(forKey: newestMessageKey) }
+        else if !sameMailbox { defaults.removeObject(forKey: newestMessageKey) }
         // The widget and Lock Screen card show what this read actually saw -
         // the same numbers, at the moment they were true. Written before any
         // early return so a read that announces nothing still corrects it.
-        WidgetBridge.update(unread: count, account: SessionStore.address, latest: recent?.first, recent: recent ?? [], signedIn: true)
+        let widgetRows = recent ?? savedPage?.messages.filter { !$0.id.isEmpty } ?? []
+        WidgetBridge.update(unread: count, account: account, latest: widgetRows.first, recent: widgetRows, signedIn: true)
         guard didSee, canNotify else { return recent != nil }
         guard announceArrivals, !UserDefaults.standard.bool(forKey: "gm.focusQuiet") else { return true }
         // Keep this device's copy of the notification rules current (at most every
@@ -290,19 +294,15 @@ enum MailPoll {
         if let message, let account = SessionStore.address, !account.isEmpty {
             if !privatePreview { content.subtitle = account }
             content.categoryIdentifier = actionCategory
-            // The reply path needs the sender's address and the subject at the
-            // moment the person answers; both are carried here so the inline
-            // send never has to fetch the message back. `e2e` marks a sealed
-            // message, where replying inline would send plaintext.
+            content.threadIdentifier = message.threadId?.nilIfBlank() ?? message.id
             content.userInfo = ["messageId": message.id, "threadId": message.threadId ?? "", "account": account,
-                                "sender": privatePreview ? "" : (message.from?.address ?? ""),
-                                "subject": privatePreview ? "" : (message.subject ?? ""),
                                 "e2e": message.isE2eEncrypted ? "1" : "0",
                                 "privatePreview": privatePreview ? "1" : "0"]
         }
 
         var notification: UNNotificationContent = content
-        if !privatePreview, let message, let sender = message.from?.display.nilIfBlank() {
+        if !privatePreview, let message {
+            let sender = message.from?.display.nilIfBlank() ?? message.from?.address?.nilIfBlank() ?? "GrapMail"
             // A one-time sign-in code leads the title and gets its own "Copy
             // code" button (CodeFinder.swift; never for sealed or hidden mail —
             // `privatePreview` covers both).
@@ -315,7 +315,6 @@ enum MailPoll {
             let subject = message.subject?.nilIfBlank() ?? String(localized: "(no subject)")
             let preview = message.snippet?.nilIfBlank()
             content.body = [subject, preview].compactMap { $0 }.joined(separator: "\n")
-            content.threadIdentifier = message.threadId ?? message.id
             if let address = message.from?.address?.nilIfBlank(),
                let avatar = await senderAvatar(sender, address: address) {
                 // A communication banner titles itself with the person's name,
@@ -673,20 +672,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// lives for the whole process, and every future sign-in needs the hook.
     private var sessionChangeObserver: NSObjectProtocol?
 
-    /// The mail category's actions, shared by the plain mail category and the
-    /// sign-in code one (which puts "Copy code" in front of the same set).
-    private static var mailActions: [UNNotificationAction] {
+    private static var filingActions: [UNNotificationAction] {
         [
             UNNotificationAction(identifier: "archive", title: String(localized: "Archive", comment: "Mail notification action")),
             UNNotificationAction(identifier: "read", title: String(localized: "Mark as read", comment: "Mail notification action")),
-            // Inline reply: the person answers without the app ever coming
-            // forward. `reply.text` is the text field itself; `reply` stays
-            // as the door into the full composer - the option the encrypted
-            // path falls back to.
-            UNTextInputNotificationAction(identifier: "reply.text", title: String(localized: "Reply", comment: "Mail notification action"), options: [],
-                                          textInputButtonTitle: String(localized: "Send", comment: "Inline reply send button"), textInputPlaceholder: String(localized: "Reply…", comment: "Inline reply placeholder")),
-            UNNotificationAction(identifier: "reply", title: String(localized: "Reply in app", comment: "Mail notification action"), options: [.foreground]),
-            UNNotificationAction(identifier: "more", title: String(localized: "More", comment: "Mail notification action"), options: [.foreground]),
         ]
     }
 
@@ -695,8 +684,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories([
-            UNNotificationCategory(identifier: MailPoll.actionCategory, actions: Self.mailActions,
-                                   intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: MailPoll.actionCategory, actions: [
+                UNNotificationAction(identifier: "reply", title: String(localized: "Reply", comment: "Mail notification action"),
+                                     options: [.foreground]),
+            ] + Self.filingActions, intentIdentifiers: [], options: []),
             // A message with a one-time sign-in code (CodeFinder.swift): the
             // Notification Service Extension and `MailPoll.announce` stamp
             // this category. "Copy code" runs in the background; it asks for
@@ -706,7 +697,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 UNNotificationAction(identifier: CodeFinder.copyActionIdentifier,
                                      title: String(localized: "Copy code", comment: "Mail notification action: copies the sign-in code in the message"),
                                      options: [.authenticationRequired]),
-            ] + Self.mailActions, intentIdentifiers: [], options: []),
+            ] + Self.filingActions, intentIdentifiers: [], options: []),
             // Security alerts are their own category: the OS renders "This was
             // me" / "Secure account" from it, and the response handler below
             // routes by it. setNotificationCategories REPLACES the set, so both
@@ -852,27 +843,33 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 guard let token = await ApiClient.pushBearer(for: account) else { return }
                 let generation = SessionStore.generation
                 let kind: MailAction = action == "archive" ? .archive : .read
-                if (try? await ApiClient.mailAction(token: token, id: messageId, action: kind)) != nil,
-                   account.caseInsensitiveCompare(SessionStore.address ?? "") == .orderedSame,
-                   generation == SessionStore.generation {
-                    await MailStore.shared.invalidate(.inbox, generation: generation)
-                    if kind == .read {
-                        await MailStore.shared.patchFlags(id: messageId, read: true, generation: generation)
-                    } else {
-                        await MailStore.shared.invalidate(.archive, generation: generation)
-                    }
+                guard (try? await ApiClient.mailAction(token: token, id: messageId, action: kind)) != nil else { return }
+                let delivered = await center.deliveredNotifications()
+                let matches = delivered.compactMap { delivery -> String? in
+                    let data = delivery.request.content.userInfo
+                    let mailbox = (data["mailbox"] as? String) ?? (data["account"] as? String)
+                    guard data["messageId"] as? String == messageId,
+                          mailbox?.caseInsensitiveCompare(account) == .orderedSame else { return nil }
+                    return delivery.request.identifier
+                }
+                center.removeDeliveredNotifications(withIdentifiers: matches)
+                guard account.caseInsensitiveCompare(SessionStore.address ?? "") == .orderedSame,
+                      generation == SessionStore.generation else { return }
+                await MailStore.shared.invalidate(.inbox, generation: generation)
+                if kind == .read {
+                    await MailStore.shared.patchFlags(id: messageId, read: true, generation: generation)
+                } else {
+                    await MailStore.shared.invalidate(.archive, generation: generation)
                 }
             }
             return
         }
         if action == "reply.text" {
-            // Inline reply. Sent through the same authenticated endpoint the
-            // composer uses, threading by the message id that produced the
-            // notification. Encrypted messages and announcements with no
-            // sender fall back to the composer instead of guessing.
+            // A response to an alert delivered before the conversation editor
+            // became the destination for Reply.
             let text = ((response as? UNTextInputNotificationResponse)?.userText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let sender = (info["sender"] as? String)?.nilIfBlank()
-            let encrypted = (info["e2e"] as? String) == "1"
+            let encrypted = (info["e2e"] as? String) == "1" || (info["encrypted"] as? String) == "1"
             if !text.isEmpty, !encrypted, let sender {
                 Task {
                     defer { completionHandler() }
@@ -881,8 +878,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                     let replySubject = subject.map { $0.lowercased().hasPrefix("re:") ? $0 : "Re: \($0)" } ?? ""
                     let request = MailSendRequest(to: [sender], subject: replySubject,
                                                   bodyText: text, inReplyTo: messageId)
-                    if (try? await ApiClient.mailSend(token: token, request)) != nil {
-                        await MailStore.shared.invalidate(.sent, generation: SessionStore.generation)
+                    let generation = SessionStore.generation
+                    if let sent = try? await ApiClient.mailSend(token: token, request),
+                       ["sent", "delivered", "sending", "queued"].contains(sent.status),
+                       account.caseInsensitiveCompare(SessionStore.address ?? "") == .orderedSame,
+                       generation == SessionStore.generation {
+                        await MailStore.shared.invalidate(.sent, generation: generation)
                     }
                 }
                 return

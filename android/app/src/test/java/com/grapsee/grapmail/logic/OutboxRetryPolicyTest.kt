@@ -49,7 +49,7 @@ class OutboxRetryPolicyTest {
 
     @Test
     fun onlyTheThreeDeliveryStatesCountAsAccepted() {
-        for (s in listOf("sent", "queued", "delivered")) assertTrue(s, OutboxRetryPolicy.accepted(s))
+        for (s in listOf("sent", "queued", "delivered", "sending")) assertTrue(s, OutboxRetryPolicy.accepted(s))
         for (s in listOf("failed", "bounced", "", "SENT", null)) assertFalse("$s", OutboxRetryPolicy.accepted(s))
     }
 

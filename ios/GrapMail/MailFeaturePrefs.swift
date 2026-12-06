@@ -55,18 +55,15 @@ final class MailFeaturePrefs {
         set { defaults.set(newValue, forKey: Key.readReceipts) }
     }
 
-    /// Hide known tracking pixels and remote images while reading. On by
-    /// default — the same stance the web reader takes, because a remote pixel
-    /// is the tracking mechanism itself, not a decoration.
+    /// Flag tracking pixels and default to holding remote images when enabled.
     var trackerShieldEnabled: Bool {
-        get { defaults.object(forKey: Key.trackerShield) as? Bool ?? true }
+        get { defaults.object(forKey: Key.trackerShield) as? Bool ?? false }
         set { defaults.set(newValue, forKey: Key.trackerShield) }
     }
 
-    /// Load remote images anyway. Off by default, and only meaningful as the
-    /// person's own exception to the shield above.
+    /// Honour an explicit image setting. Otherwise follow Tracker shield.
     var allowRemoteImages: Bool {
-        get { defaults.bool(forKey: Key.remoteImages) }
+        get { defaults.object(forKey: Key.remoteImages) as? Bool ?? !trackerShieldEnabled }
         set { defaults.set(newValue, forKey: Key.remoteImages) }
     }
 

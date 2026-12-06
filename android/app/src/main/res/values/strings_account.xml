@@ -149,6 +149,8 @@
     <string name="acct_terms_section_privacy_body">GrapMail uses your account and mailbox data to operate the service. Read about account data, notifications, remote images and deletion in the %1$s.</string>
     <string name="acct_i_agree_to_the_terms_of_service_and">I agree to the Terms of Service and Privacy Policy.</string>
     <string name="acct_you_must_scroll_to_the_bottom_of">You must scroll to the bottom of this document to enable the checkbox.</string>
+    <string name="acct_terms_agreement_ready">Tick the box to continue.</string>
+    <string name="acct_terms_agreement_accepted">Agreement confirmed.</string>
 
     <!-- HumanVerifyScreen.kt -->
     <string name="acct_cancel_verification">Cancel verification</string>

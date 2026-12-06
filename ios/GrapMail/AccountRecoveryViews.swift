@@ -61,7 +61,7 @@ struct ForgotPasswordView: View {
                     enabled: !identifier.isEmpty,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -161,7 +161,7 @@ struct RecoveryCodeView: View {
                     title: String(localized: "Continue", comment: "Button title (recovery code screen)"),
                     enabled: code.count == 6,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -309,7 +309,7 @@ struct NewPasswordView: View {
                     enabled: ready,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -384,7 +384,7 @@ struct ResetDoneView: View {
                 GradientButton(
                     title: String(localized: "Back to Sign In", comment: "Button title (reset done screen)"),
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -431,7 +431,7 @@ struct RecoveryPendingView: View {
                         ? String(localized: "The link works for 1 hour. Check your spam folder, or tap Send again for a new one.", comment: "Info panel text (recovery pending screen)")
                         : String(localized: "We're verifying your recovery request. This usually takes a few minutes, but can take up to 24 hours in some cases.", comment: "Info panel text (recovery pending screen)"),
                     icon: {
-                        Image(systemName: "clock")
+                        GrapInterfaceIcon("clock")
                             .gmFont(15, .medium)
                             .foregroundColor(GM.primarySolid)
                     }
@@ -444,7 +444,7 @@ struct RecoveryPendingView: View {
                     title: model.resetChannel == "email" ? String(localized: "Send again", comment: "Button title (recovery pending screen)") : String(localized: "Try Again", comment: "Button title (recovery pending screen)"),
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -527,7 +527,7 @@ struct FindAddressView: View {
                     enabled: !phone.isEmpty,
                     busy: busy,
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -624,7 +624,7 @@ struct AddressFoundView: View {
                 GradientButton(
                     title: String(localized: "Back to Sign In", comment: "Button title (address found screen)"),
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )
@@ -709,7 +709,7 @@ struct PhoneVerifyView: View {
                         enabled: !national.isEmpty,
                         busy: busy,
                         trailing: AnyView(
-                            Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                            GrapInterfaceIcon("arrow.right")
                                 .gmFont(15, .semibold, maxSize: 24)
                                 .foregroundColor(.white)
                         )
@@ -728,7 +728,7 @@ struct PhoneVerifyView: View {
                         enabled: code.count == 6,
                         busy: busy,
                         trailing: AnyView(
-                            Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                            GrapInterfaceIcon("arrow.right")
                                 .gmFont(15, .semibold, maxSize: 24)
                                 .foregroundColor(.white)
                         )
@@ -762,8 +762,7 @@ struct PhoneVerifyView: View {
                     Text(country.dial)
                         .gmFont(15)
                         .foregroundColor(GM.textPrimary)
-                    Image(systemName: "chevron.down")
-                        .gmFont(11, .semibold, maxSize: 24)
+                    GrapInterfaceIcon("chevron.down", size: 11, maximumSize: 24)
                         .foregroundColor(GM.textTertiary)
                 }
             }
@@ -824,6 +823,7 @@ struct PhoneVerifyView: View {
 
     private func verify() {
         guard let challenge = model.phoneChallengeId else { return }
+        let generation = SessionStore.generation
         guard let session = SessionStore.token else {
             error = String(localized: "Sign in first so the number can be saved to your account.", comment: "Phone verification error")
             return
@@ -833,15 +833,18 @@ struct PhoneVerifyView: View {
             defer { busy = false }
             do {
                 let verified = try await ApiClient.verifyPhone(challengeId: challenge, code: code)
+                guard generation == SessionStore.generation else { return }
                 guard let proof = verified.phoneToken else {
                     error = String(localized: "That code is not correct.", comment: "Verification code error")
                     return
                 }
                 _ = try await ApiClient.linkPhone(sessionToken: session, phoneToken: proof)
+                guard generation == SessionStore.generation else { return }
                 let phone = verified.phone ?? model.phone
                 model.verifiedPhone = phone
                 onVerified(phone)
             } catch {
+                guard generation == SessionStore.generation else { return }
                 switch apiCode(error) {
                 case "PHONE_IN_USE": self.error = String(localized: "That number is already linked to another account.", comment: "Phone verification error")
                 case "VERIFY_FAILED", "BAD_CODE": self.error = String(localized: "That code is not correct.", comment: "Verification code error")
@@ -888,7 +891,7 @@ struct PhoneVerifiedView: View {
                         }
                         Spacer(minLength: 8)
                         HStack(spacing: 5) {
-                            Image(systemName: "checkmark.circle.fill")
+                            GrapInterfaceIcon("checkmark.circle.fill")
                                 .gmFont(12, .semibold)
                             Text("Verified").gmFont(12, .semibold)
                         }
@@ -905,7 +908,7 @@ struct PhoneVerifiedView: View {
                 GradientButton(
                     title: String(localized: "Go to Account Security", comment: "Button title (phone verified screen)"),
                     trailing: AnyView(
-                        Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                        GrapInterfaceIcon("arrow.right")
                             .gmFont(15, .semibold, maxSize: 24)
                             .foregroundColor(.white)
                     )

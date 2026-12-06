@@ -217,6 +217,7 @@ data class MailMessageFullDto(
      * without this device's key and passphrase.
      */
     val e2eEnvelope: kotlinx.serialization.json.JsonObject? = null,
+    val bcc: List<String> = emptyList(),
     val attachments: List<MailAttachmentDto> = emptyList(),
 )
 
@@ -310,6 +311,7 @@ data class MailThreadResponse(
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class MailBodyResponse(
+    val draftHtml: String? = null,
     @kotlinx.serialization.json.JsonNames("success")
     val success: Boolean = true,
     @kotlinx.serialization.json.JsonNames("bodyHtml", "html")
@@ -749,6 +751,7 @@ data class MailSendResponse(
 /** `POST /grapmail/draft` — `grapmail.ts:1160`. */
 @Serializable
 data class MailDraftResponse(
+    val attachmentsSaved: Boolean = false,
     val success: Boolean = false,
     val id: String? = null,
     val threadId: String? = null,

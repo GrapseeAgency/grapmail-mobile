@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,12 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -226,9 +221,9 @@ internal fun SendLaterFlow(onClose: () -> Unit, onSchedule: (Instant) -> Unit) {
                             SendLaterOption.Kind.MondayMorning -> stringResource(R.string.compose_send_later_monday_morning)
                         }
                         val icon = when (option.kind) {
-                            SendLaterOption.Kind.LaterToday -> Icons.Rounded.Schedule
-                            SendLaterOption.Kind.TomorrowMorning -> Icons.Rounded.LightMode
-                            SendLaterOption.Kind.MondayMorning -> Icons.Rounded.DateRange
+                            SendLaterOption.Kind.LaterToday -> GrapGlyph.Clock.vector
+                            SendLaterOption.Kind.TomorrowMorning -> GrapGlyph.Sun.vector
+                            SendLaterOption.Kind.MondayMorning -> GrapGlyph.Calendar.vector
                         }
                         val instant = option.at.toInstant()
                         SendLaterRow(
@@ -237,7 +232,7 @@ internal fun SendLaterFlow(onClose: () -> Unit, onSchedule: (Instant) -> Unit) {
                         ) { hideThen { onSchedule(instant) } }
                     }
                     SendLaterRow(
-                        icon = Icons.Rounded.CalendarMonth,
+                        icon = GrapGlyph.Calendar.vector,
                         label = stringResource(R.string.compose_send_later_pick),
                         detail = stringResource(R.string.compose_send_later_pick_hint),
                         tag = "gm-send-later-pick",
@@ -337,7 +332,7 @@ internal fun SendLaterFlow(onClose: () -> Unit, onSchedule: (Instant) -> Unit) {
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         }
                         TextButton(onClick = { useInput = !useInput }) {
-                            Icon(if (useInput) Icons.Rounded.Schedule else Icons.Rounded.Keyboard, null,
+                            Icon(if (useInput) GrapGlyph.Clock.vector else GrapGlyph.Keyboard.vector, null,
                                 modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(if (useInput) R.string.compose_send_later_use_clock else R.string.compose_send_later_type_time))

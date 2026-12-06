@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
@@ -48,13 +49,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MarkEmailRead
-import androidx.compose.material.icons.rounded.MarkEmailUnread
-import androidx.compose.material.icons.rounded.MoveToInbox
-import androidx.compose.material.icons.rounded.Snooze
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.grapsee.grapmail.ui.components.GMMotion
 import com.grapsee.grapmail.ui.components.rememberMotionReduced
@@ -235,12 +229,12 @@ private fun swipeTones(glyph: SwipeGlyph): SwipeTones = when (glyph) {
 }
 
 private fun swipeVector(glyph: SwipeGlyph): ImageVector = when (glyph) {
-    SwipeGlyph.Read -> Icons.Rounded.MarkEmailRead
-    SwipeGlyph.Unread -> Icons.Rounded.MarkEmailUnread
-    SwipeGlyph.Star -> Icons.Rounded.Star
-    SwipeGlyph.Unstar -> Icons.Rounded.StarBorder
-    SwipeGlyph.Snooze -> Icons.Rounded.Snooze
-    else -> Icons.Rounded.MoveToInbox
+    SwipeGlyph.Read -> GrapGlyph.Read.vector
+    SwipeGlyph.Unread -> GrapGlyph.Unread.vector
+    SwipeGlyph.Star -> GrapGlyph.Star.filledVector
+    SwipeGlyph.Unstar -> GrapGlyph.Star.vector
+    SwipeGlyph.Snooze -> GrapGlyph.Clock.vector
+    else -> GrapGlyph.Inbox.vector
 }
 
 @Composable

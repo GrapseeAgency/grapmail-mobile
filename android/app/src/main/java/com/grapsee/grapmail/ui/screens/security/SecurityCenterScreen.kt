@@ -6,6 +6,7 @@
 
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -40,34 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Login
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AddToHomeScreen
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.GppMaybe
-import androidx.compose.material.icons.rounded.Laptop
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Password
-import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.PhonelinkErase
-import androidx.compose.material.icons.rounded.PhonelinkLock
-import androidx.compose.material.icons.rounded.RemoveModerator
-import androidx.compose.material.icons.rounded.Router
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Support
-import androidx.compose.material.icons.rounded.TabletAndroid
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -554,12 +527,12 @@ fun SecurityCenterScreen(
 private fun CenterTopBar(onBack: () -> Unit) {
     val colors = secColors()
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                Icons.AutoMirrored.Rounded.ArrowBack,
+                GrapGlyph.Back.vector,
                 contentDescription = stringResource(R.string.mail_common_back),
                 tint = colors.textPrimary,
             )
@@ -569,8 +542,6 @@ private fun CenterTopBar(onBack: () -> Unit) {
             stringResource(R.string.seccenter_title),
             style = Title,
             color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
     }
@@ -776,14 +747,14 @@ private fun CenterFooter(onDeviceKeys: (() -> Unit)?) {
     val colors = secColors()
     Spacer(Modifier.height(24.dp))
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(horizontal = 4.dp)) {
-        Icon(Icons.Rounded.Shield, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+        Icon(GrapGlyph.Shield.vector, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.seccenter_footer), style = Caption, color = colors.textSecondary)
     }
     if (onDeviceKeys != null) {
         Spacer(Modifier.height(8.dp))
         SecurityRow(
-            icon = Icons.Rounded.PhonelinkLock,
+            icon = GrapGlyph.DeviceLock.vector,
             title = stringResource(R.string.seccenter_device_keys_link),
             subtitle = stringResource(R.string.seccenter_footer_link_hint),
             onClick = onDeviceKeys,
@@ -951,10 +922,10 @@ private fun sortDevices(list: List<SecurityDeviceDto>): List<SecurityDeviceDto> 
     )
 
 private fun deviceIcon(device: SecurityDeviceDto): ImageVector = when {
-    device.formFactor == "phone" -> Icons.Rounded.Smartphone
-    device.formFactor == "tablet" -> Icons.Rounded.TabletAndroid
-    device.formFactor == "desktop" || device.kind == "browser" -> Icons.Rounded.Laptop
-    else -> Icons.Rounded.Devices
+    device.formFactor == "phone" -> GrapGlyph.Phone.vector
+    device.formFactor == "tablet" -> GrapGlyph.Tablet.vector
+    device.formFactor == "desktop" || device.kind == "browser" -> GrapGlyph.Laptop.vector
+    else -> GrapGlyph.Devices.vector
 }
 
 @Composable
@@ -1103,12 +1074,12 @@ private fun DeviceCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (device.current) Pill(thisLabel, colors.primaryContainer, colors.onPrimaryContainer)
-                        if (device.trusted) Pill(trustedLabel, colors.successContainer, colors.success, Icons.Rounded.VerifiedUser)
+                        if (device.trusted) Pill(trustedLabel, colors.successContainer, colors.success, GrapGlyph.Shield.vector)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
+                    Icon(GrapGlyph.Pin.vector, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(location, style = Caption, color = colors.textSecondary)
                 }
@@ -1126,7 +1097,7 @@ private fun DeviceCard(
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) {
                     Icon(
-                        Icons.Rounded.MoreVert,
+                        GrapGlyph.MoreVertical.vector,
                         contentDescription = stringResource(R.string.seccenter_more_options_for, label),
                         tint = colors.textSecondary,
                     )
@@ -1135,7 +1106,7 @@ private fun DeviceCard(
                     if (device.current) {
                         DropdownMenuItem(
                             text = { Text(signOutLabel, color = colors.textPrimary) },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = colors.textSecondary) },
+                            leadingIcon = { Icon(GrapGlyph.SignOut.vector, contentDescription = null, tint = colors.textSecondary) },
                             onClick = { menu = false; onSignOut() },
                         )
                     }
@@ -1143,7 +1114,7 @@ private fun DeviceCard(
                         DropdownMenuItem(
                             text = { Text(notMeLabel, color = if (actionsBlocked) colors.textTertiary else colors.error) },
                             leadingIcon = {
-                                Icon(Icons.Rounded.GppMaybe, contentDescription = null,
+                                Icon(GrapGlyph.WarnShield.vector, contentDescription = null,
                                     tint = if (actionsBlocked) colors.textTertiary else colors.error)
                             },
                             enabled = !actionsBlocked,
@@ -1153,7 +1124,7 @@ private fun DeviceCard(
                     if (canRemove) {
                         DropdownMenuItem(
                             text = { Text(removeLabel, color = if (actionsBlocked) colors.textTertiary else colors.textPrimary) },
-                            leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.textSecondary) },
+                            leadingIcon = { Icon(GrapGlyph.Trash.vector, contentDescription = null, tint = colors.textSecondary) },
                             enabled = !actionsBlocked,
                             onClick = { menu = false; onRemove() },
                         )
@@ -1179,23 +1150,23 @@ private fun SecurityTimelineEventDto.needsReview(): Boolean =
     !reported && !acknowledged && action in setOf("ALERT", "STEP_UP", "BLOCK")
 
 private fun eventIcon(type: String): ImageVector = when (type) {
-    "signin" -> Icons.AutoMirrored.Rounded.Login
-    "signin_new_device" -> Icons.Rounded.AddToHomeScreen
-    "signin_suspicious" -> Icons.Rounded.GppMaybe
-    "signin_blocked" -> Icons.Rounded.Block
-    "password_changed" -> Icons.Rounded.VpnKey
-    "passkey_added" -> Icons.Rounded.Fingerprint
-    "passkey_removed" -> Icons.Rounded.PersonRemove
-    "two_step_enabled" -> Icons.Rounded.VerifiedUser
-    "two_step_disabled" -> Icons.Rounded.RemoveModerator
-    "recovery_requested", "recovery_used" -> Icons.Rounded.Support
-    "recovery_codes_generated" -> Icons.Rounded.Password
-    "device_added" -> Icons.Rounded.PhonelinkLock
-    "device_removed" -> Icons.Rounded.PhonelinkErase
-    "session_signed_out" -> Icons.AutoMirrored.Rounded.Logout
-    "not_me_reported" -> Icons.Rounded.Flag
-    "account_created" -> Icons.Rounded.AutoAwesome
-    else -> Icons.Rounded.Shield
+    "signin" -> GrapGlyph.SignIn.vector
+    "signin_new_device" -> GrapGlyph.SignIn.vector
+    "signin_suspicious" -> GrapGlyph.WarnShield.vector
+    "signin_blocked" -> GrapGlyph.Block.vector
+    "password_changed" -> GrapGlyph.Key.vector
+    "passkey_added" -> GrapGlyph.Fingerprint.vector
+    "passkey_removed" -> GrapGlyph.AccountRemove.vector
+    "two_step_enabled" -> GrapGlyph.Shield.vector
+    "two_step_disabled" -> GrapGlyph.ShieldOff.vector
+    "recovery_requested", "recovery_used" -> GrapGlyph.Help.vector
+    "recovery_codes_generated" -> GrapGlyph.Key.vector
+    "device_added" -> GrapGlyph.DeviceLock.vector
+    "device_removed" -> GrapGlyph.DeviceErase.vector
+    "session_signed_out" -> GrapGlyph.SignOut.vector
+    "not_me_reported" -> GrapGlyph.Flag.vector
+    "account_created" -> GrapGlyph.Spark.vector
+    else -> GrapGlyph.Shield.vector
 }
 
 /** §3.3 disc colour: the type's default, `high` risk always error, `medium` warning unless already error. */
@@ -1397,22 +1368,22 @@ private fun SecurityEventSheet(
             )
             Spacer(Modifier.height(12.dp))
             DetailRow(
-                Icons.Rounded.Schedule,
+                GrapGlyph.Clock.vector,
                 stringResource(R.string.seccenter_sheet_when),
                 parseInstantMillis(event.occurredAt)?.let { fullDateTime(it) } ?: notRecorded,
             )
             DetailRow(
-                Icons.Rounded.Devices,
+                GrapGlyph.Devices.vector,
                 stringResource(R.string.seccenter_sheet_device),
                 event.deviceLabel?.takeIf { it.isNotBlank() } ?: notRecorded,
             )
             DetailRow(
-                Icons.Rounded.LocationOn,
+                GrapGlyph.Pin.vector,
                 stringResource(R.string.seccenter_sheet_location),
                 event.location?.label?.takeIf { it.isNotBlank() } ?: stringResource(R.string.seccenter_location_unavailable),
             )
             event.ipMasked?.takeIf { it.isNotBlank() }?.let {
-                DetailRow(Icons.Rounded.Router, stringResource(R.string.seccenter_sheet_network), it)
+                DetailRow(GrapGlyph.Router.vector, stringResource(R.string.seccenter_sheet_network), it)
             }
             Spacer(Modifier.height(18.dp))
             if (event.notMeAllowed) {
@@ -1489,7 +1460,7 @@ fun SecurityHubSafetyHeader(
     )
     Spacer(Modifier.height(8.dp))
     SecurityRow(
-        icon = Icons.Rounded.Devices,
+        icon = GrapGlyph.Devices.vector,
         title = stringResource(R.string.seccenter_title),
         subtitle = stringResource(R.string.seccenter_hub_row_subtitle),
         onClick = onOpenCenter,

@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,8 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,7 +199,7 @@ fun OnboardingScreen(
                     trailing = {
                         Spacer(Modifier.size(8.dp))
                         Icon(
-                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            GrapGlyph.Next.vector,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )

@@ -36,6 +36,7 @@
     <!-- In-flight and failure lines in the composer. -->
     <string name="compose_send_later_scheduling">Scheduling…</string>
     <string name="compose_send_later_offline">No connection, so nothing was scheduled. Your message is still here.</string>
+    <string name="compose_send_unconfirmed">GrapMail could not confirm the send. Check Sent or Scheduled before retrying.</string>
 
     <!-- The receipt snackbar shown after compose closes. %1$s: e.g. "Tue 8:00 AM". -->
     <string name="compose_send_later_scheduled_for">Scheduled for %1$s</string>

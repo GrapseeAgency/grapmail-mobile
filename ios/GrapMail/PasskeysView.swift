@@ -56,7 +56,7 @@ struct PasskeysView: View {
                     }
                 }
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primaryText).accessibilityHidden(true)
+                    GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primaryText).accessibilityHidden(true)
                     Text("A passkey works only where your iCloud Keychain is — revoking a device does not remove its passkey, and deleting a passkey does not revoke the device that made it.")
                         .gmFont(12)
                         .foregroundColor(GM.textSecondary)
@@ -182,7 +182,7 @@ private struct PasskeyCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "key.viewfinder")
+                GrapInterfaceIcon("key.viewfinder")
                     .gmFont(15, .medium)
                     .foregroundColor(GM.primaryText)
                     .accessibilityHidden(true)

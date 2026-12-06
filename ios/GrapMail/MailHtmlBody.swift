@@ -26,14 +26,6 @@ import WebKit
 /// The reader script (below) also reports the height whenever the body
 /// resizes, coalesced to one report per animation frame.
 ///
-/// Dark mode: the sender's design is redrawn dark by `EmailDarkening` (light
-/// fills dark, dark text light, brand fills and buttons kept, table lines kept
-/// visible, images untouched, 4.5:1 text) instead of being drawn on a white
-/// box. Its script is an app-installed user script in its own content world,
-/// so page JavaScript stays off and the CSP below is unchanged. The body is
-/// invisible over the dark card until the script finishes (one second at
-/// most), so neither a white flash nor the undarkened design is ever shown.
-///
 /// Text size: the message's text follows the person's Dynamic Type setting.
 /// The app's own style block sets `-webkit-text-size-adjust` to the body text
 /// style's scale (`UIFontMetrics(.body)`: 100 % at the default size), clamped
@@ -46,10 +38,7 @@ import WebKit
 /// The base is the reader's 16 px on a 1.55 line (round8-spec §5.1), so at the
 /// default text size the HTML body and a plain-text body read the same.
 ///
-/// Reader script (round8-spec §5.2, §5.5): a second app-installed user script,
-/// in its OWN content world (`ReaderDocumentScript.world`), the same way the
-/// darkening script runs — page JavaScript stays off and the CSP is
-/// unchanged. It (1) gives every `<img>` with numeric width/height attributes
+/// The reader script runs in its own content world. Page JavaScript stays off. It (1) gives every `<img>` with numeric width/height attributes
 /// that aspect ratio before it decodes, so late images do not jump the card;
 /// (2) folds the TRAILING quoted history (Gmail, Apple Mail, Outlook,
 /// Thunderbird, Yahoo, Proton, or an "On … wrote:" line over a blockquote)
@@ -63,9 +52,6 @@ struct MailHtmlBodyView: UIViewRepresentable {
     let allowImages: Bool
     let onOpenLink: (String) -> Void
     @Binding var contentHeight: CGFloat
-    /// false = show the sender's original colours in a dark reader — the
-    /// reader's "Show original colours" control (ReaderColourPrefs.swift).
-    var darkeningEnabled: Bool = true
     /// The message the quoted-history fold belongs to (its open state is
     /// remembered under this key for the session); nil = never fold.
     var quoteKey: String? = nil
@@ -89,12 +75,6 @@ struct MailHtmlBodyView: UIViewRepresentable {
         // mode ignores the document's viewport and the text-size percentage
         // below, which would leave the body unscaled there.
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
-        // The app's own darkening script, in an isolated world — not page
-        // script, so `allowsContentJavaScript = false` above still holds for
-        // everything the message carries. It is a no-op on light documents.
-        EmailDarkening.install(on: configuration.userContentController)
-        // The reader script (quote fold, image boxes, height reports), in its
-        // own isolated world, after the darkening script.
         ReaderDocumentScript.install(on: configuration.userContentController,
                                      handler: ReaderScriptHandler(context.coordinator))
         let webView = WKWebView(frame: .zero, configuration: configuration)
@@ -119,12 +99,10 @@ struct MailHtmlBodyView: UIViewRepresentable {
         let textScale = emailTextScale(for: dynamicTypeSize)
         if context.coordinator.loadedHtml != html || context.coordinator.loadedAllow != allowImages
             || context.coordinator.loadedScheme != colorScheme
-            || context.coordinator.loadedDarkening != darkeningEnabled
             || context.coordinator.loadedTextScale != textScale {
             context.coordinator.loadedHtml = html
             context.coordinator.loadedAllow = allowImages
             context.coordinator.loadedScheme = colorScheme
-            context.coordinator.loadedDarkening = darkeningEnabled
             context.coordinator.loadedTextScale = textScale
             let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
             // The fold's state is read when the document is built, so a
@@ -132,7 +110,7 @@ struct MailHtmlBodyView: UIViewRepresentable {
             let fold = ReaderFold(enabled: quoteKey != nil, forwarded: forwarded,
                                   open: quoteKey.map { ReaderSession.openQuotes.contains($0) } ?? false)
             let document = mailDocument(html: html, allowImages: allowImages, traits: traits,
-                                        darkeningEnabled: darkeningEnabled, textScale: textScale, fold: fold)
+                                        textScale: textScale, fold: fold)
             context.coordinator.navigation = webView.loadHTMLString(document, baseURL: nil)
         }
     }
@@ -151,7 +129,6 @@ struct MailHtmlBodyView: UIViewRepresentable {
         var loadedHtml: String?
         var loadedAllow: Bool?
         var loadedScheme: ColorScheme?
-        var loadedDarkening: Bool?
         var loadedTextScale: Int?
         var navigation: WKNavigation?
         /// A quote fold was just toggled: the height change it causes
@@ -271,22 +248,28 @@ private struct ReaderFold {
     let open: Bool
 }
 
+private let mailColourPattern = try! NSRegularExpression(
+    pattern: #"\sbgcolor="[^"]+"|<font\b[^>]*\scolor="[^"]+"|"# +
+        #"\sstyle="(?:[^"]*;)?\s*(?:color|background(?:-color)?)\s*:"# +
+        #"(?!\s*(?:transparent|inherit|initial|unset|currentcolor)\s*[;"])\s*[^";\s]"#,
+    options: .caseInsensitive
+)
+
+func mailHasAuthoredColours(_ html: String) -> Bool {
+    mailColourPattern.firstMatch(in: html, range: NSRange(html.startIndex..<html.endIndex, in: html)) != nil
+}
+
 /// App-authored, constant except for the palette colours interpolated into it —
 /// this is the island's own typography, not something a sender styled.
 private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollection,
-                          darkeningEnabled: Bool, textScale: Int, fold: ReaderFold) -> String {
+                          textScale: Int, fold: ReaderFold) -> String {
     // https only: the server upgrades http images, and a cleartext request
     // would show the network what was opened.
     // data: is only ever an inline image of this same message (the server draws
     // cid: parts from the message's own attachments), so it shows without the
     // remote-image opt-in and tells no sender anything.
     let imageSources = allowImages ? "data: https:" : "data:"
-    let authoredColors = html.contains(" style=\"") || html.contains(" bgcolor=\"")
-    let darkening = EmailDarkening.isActive(isDark: traits.userInterfaceStyle == .dark, enabled: darkeningEnabled)
-    // A sender's light design keeps its own white canvas only when nothing is
-    // going to darken it: light mode, or a dark reader with darkening off. Its
-    // chrome (quote bar, image chips) is then drawn in the light palette too.
-    let lightDesign = authoredColors && !darkening
+    let lightDesign = mailHasAuthoredColours(html)
     let chrome = lightDesign ? UITraitCollection(userInterfaceStyle: .light) : traits
     let canvas = lightDesign ? "#FFFFFF" : "transparent"
     let paletteText = UIColor(GM.textPrimary).resolvedColor(with: traits).hexString
@@ -296,11 +279,8 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
     let link = lightDesign ? "#174EA6" : UIColor(GM.primarySolid).resolvedColor(with: traits).hexString
     let chip = UIColor(GM.bgTinted).resolvedColor(with: chrome).hexString
     let pill = UIColor(GM.softFill).resolvedColor(with: chrome).hexString
-    let surface = UIColor(GM.card).resolvedColor(with: traits).hexString
     // Plain String constants keep the concatenation below cheap to type-check.
-    let rootAttributes: String = EmailDarkening.rootAttributes(active: darkening, surfaceHex: surface, textHex: paletteText)
     let readerAttributes: String = ReaderDocumentScript.rootAttributes(fold)
-    let pendingCSS: String = EmailDarkening.pendingCSS(active: darkening)
     // Dynamic Type (see the type's comment). `html` hides its own overflow so
     // the body's sideways scroll belongs to the body, not to the (fixed) page.
     let scale = "\(textScale)%"
@@ -325,14 +305,14 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "font:500 13px -apple-system,'Helvetica Neue',sans-serif;cursor:pointer;}" +
         ".gm-quote-dots{font-weight:700;font-size:15px;margin-right:8px;letter-spacing:1px;}" +
         ".gm-quote{margin-top:8px;}"
-    return "<!DOCTYPE html><html\(rootAttributes)\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
+    return "<!DOCTYPE html><html\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src \(imageSources); style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:\(canvas);}" +
         "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:16px;line-height:1.55;color:" + text + ";" +
-        "word-wrap:break-word;overflow-wrap:break-word;padding:0 2px;}" +
+        "word-wrap:break-word;overflow-wrap:break-word;}" +
         "a{color:" + link + ";}" +
         "img{max-width:100%!important;height:auto;}" +
         "table,div{max-width:100%!important;}" +
@@ -342,11 +322,10 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         // A blocked remote image has no `src` at all — WebKit draws its alt
         // text as an inline broken image, and this turns that into a
         // deliberate-looking chip instead of a broken-image glyph.
-        "img[data-blocked-src],img[data-grapmail-blocked-src],img[data-cid-src]{display:inline-block;min-height:16px;padding:4px 10px;" +
+        "img[data-blocked-src]:not([src]),img[data-grapmail-blocked-src]:not([src]),img[data-cid-src]:not([src]){display:inline-block;min-height:16px;padding:4px 10px;" +
         "border:1px dashed " + border + ";border-radius:8px;background:" + chip + ";color:" + muted + ";font-size:12px;}" +
         layoutCSS +
         quoteCSS +
-        pendingCSS +
         textSizeCSS +
         "</style></head><body>" + html + "</body></html>"
 }
@@ -390,7 +369,7 @@ extension UIColor {
 // MARK: - the reader script
 
 /// The reader's own document script (see `MailHtmlBodyView`'s comment). Runs
-/// at document end in an isolated content world after `EmailDarkening`; only
+/// at document end in an isolated content world. Only
 /// that world can see the `gmReader` message handler. Every step is wrapped so
 /// a failure leaves the document exactly as the sender's markup drew it.
 private enum ReaderDocumentScript {
@@ -457,8 +436,7 @@ private enum ReaderDocumentScript {
     var imgs = body.querySelectorAll('img[width][height]');
     for (var i = 0; i < imgs.length; i++) {
       var im = imgs[i];
-      if (im.hasAttribute('data-blocked-src') || im.hasAttribute('data-grapmail-blocked-src') ||
-          im.hasAttribute('data-cid-src')) continue;
+      if (!im.hasAttribute('src')) continue;
       var w = NUM.exec(im.getAttribute('width') || ''), h = NUM.exec(im.getAttribute('height') || '');
       if (!w || !h) continue;
       var wv = parseFloat(w[1]), hv = parseFloat(h[1]);

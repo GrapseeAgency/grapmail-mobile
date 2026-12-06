@@ -157,6 +157,8 @@ final class MailboxModel: ObservableObject {
         var subject = ""
         var body = ""
         var bodyHtml: String?
+        var draftPreviewHtml: String? = nil
+        var attachments: [MailAttachment] = []
         var inReplyTo: String?
         /// The draft row this compose was opened FROM. Non-empty means the
         /// person is continuing a saved message, and a successful send
@@ -165,10 +167,6 @@ final class MailboxModel: ObservableObject {
         /// one updates that row.
         var draftId = ""
         var sending = false
-        /// The undo-send window: the message is held on-device for five
-        /// seconds after Send, with Undo offered the whole time. Nothing is
-        /// on the wire and nothing claims sent during it.
-        var pendingSend = false
         /// The server's own verdict, shown verbatim. Never a local "Sent".
         var result: String?
         var resultStatus: String?
@@ -190,12 +188,7 @@ final class MailboxModel: ObservableObject {
         /// receipt's Undo target and the time it shows.
         var scheduledId: String?
         var scheduledFor: String?
-        /// "outbox": no connection at Send; the message waits in Outbox.swift and
-        /// goes out by itself when the device is online. Accepted, so the
-        /// composer closes and Send cannot queue it twice.
-        /// "scheduled": the server holds it until `scheduledFor`; accepted for
-        /// the same reason.
-        var accepted: Bool { resultStatus == "sent" || resultStatus == "queued" || resultStatus == "delivered" || resultStatus == "outbox" || resultStatus == "scheduled" }
+        var accepted: Bool { resultStatus == "sent" || resultStatus == "queued" || resultStatus == "delivered" || resultStatus == "sending" || resultStatus == "scheduled" }
     }
 
     struct LabelState {
@@ -1182,9 +1175,26 @@ final class MailboxModel: ObservableObject {
     /// the one action that cannot be undone and therefore never rides along with a
     /// bulk "delete" — the reference's Delete button trashes; this is the second,
     /// explicit step the design's confirmation screen is for.
-    func deletePermanently() {
-        let ids = Array(state.selection)
-        guard state.box == .trash, !ids.isEmpty, !state.busy, pendingRowActions.isEmpty, let token else { return }
+    func deletePermanently(messageId: String? = nil, onResult: (String?) -> Void = { _ in }) {
+        let ids = messageId.map { [$0] } ?? Array(state.selection)
+        guard state.box == .trash, !ids.isEmpty else {
+            let reason = String(localized: "That message could not be deleted.")
+            state.actionError = reason
+            onResult(reason)
+            return
+        }
+        guard !state.busy, pendingRowActions.isEmpty else {
+            let reason = String(localized: "A message action is already in progress.")
+            state.actionError = reason
+            onResult(reason)
+            return
+        }
+        guard let token else {
+            let reason = String(localized: "Sign in again.")
+            state.actionError = reason
+            onResult(reason)
+            return
+        }
         state.busy = true
         Task { [weak self] in
             guard let self else { return }
@@ -1217,6 +1227,7 @@ final class MailboxModel: ObservableObject {
             updated.rows.removeAll { removed.contains($0.id) }
             self.state = updated
             if !removed.isEmpty { self.load(replace: true) }
+            onResult(failure)
         }
     }
 
@@ -1584,6 +1595,17 @@ final class MailboxModel: ObservableObject {
 
     // ── thread ───────────────────────────────────────────────────────────────
 
+    private func addReplyToOpenReader(_ id: String, parentId: String, token: String) {
+        guard let target = readerTarget, thread.messages.contains(where: { $0.id == parentId }) else { return }
+        Task { [weak self] in
+            guard let reply = (try? await ApiClient.mailMessage(token: token, id: id))?.message,
+                  let self, self.sessionIsLive, self.readerTarget == target,
+                  self.thread.messages.contains(where: { $0.id == parentId }),
+                  !self.thread.messages.contains(where: { $0.id == id }) else { return }
+            self.thread.messages = (self.thread.messages + [reply]).sorted { ($0.createdAt ?? "") < ($1.createdAt ?? "") }
+        }
+    }
+
     /// Opening a thread. The list payload has no bodies by design, so the bodies
     /// are read here and memoised — a row re-rendering must not re-read a payload.
     func openThread(_ threadId: String, focusedID: String? = nil) {
@@ -1927,11 +1949,12 @@ final class MailboxModel: ObservableObject {
             try Task.checkCancellation()
             guard sessionIsLive else { throw CancellationError() }
             let html = response.bodyHtml?.nilIfBlank()
+            let missingFormattedBody = response.hasHtml && html == nil && response.bodyText?.nilIfBlank() == nil
             let render = BodyRender(html: html, bodyText: response.bodyText,
                                     blockedImages: response.blockedImages,
-                                    allowImages: allowImages, error: html == nil ? String(localized: "The formatted body was empty.") : nil)
-            if !allowImages, let html {
-                let length = html.utf16.count
+                                    allowImages: allowImages, error: missingFormattedBody ? String(localized: "The formatted body was empty.") : nil)
+            if !allowImages, render.error == nil {
+                let length = (html?.utf16.count ?? 0) + (response.bodyText?.utf16.count ?? 0)
                 if length <= 262_144 {
                     formattedBodyCache.setObject(CachedBody(render), forKey: key, cost: length * 2)
                 }
@@ -1953,7 +1976,9 @@ final class MailboxModel: ObservableObject {
     func composeUpdate(_ transform: (inout ComposeState) -> Void) {
         // A person's own change: the compose is now theirs, so the autosave
         // may carry it.
+        let oldHtml = compose.bodyHtml
         transform(&compose)
+        if compose.bodyHtml != oldHtml { compose.draftPreviewHtml = nil }
         compose.userEdited = true
         scheduleAutosave()
     }
@@ -1995,8 +2020,10 @@ final class MailboxModel: ObservableObject {
         autosaveTask?.cancel()
         if s.to.trimmingCharacters(in: .whitespaces).isEmpty
             && s.cc.trimmingCharacters(in: .whitespaces).isEmpty
+            && s.bcc.trimmingCharacters(in: .whitespaces).isEmpty
             && s.subject.trimmingCharacters(in: .whitespaces).isEmpty
-            && s.body.trimmingCharacters(in: .whitespaces).isEmpty {
+            && s.body.trimmingCharacters(in: .whitespaces).isEmpty
+            && s.bodyHtml?.nilIfBlank() == nil && s.attachments.isEmpty {
             return
         }
         autosaveTask = Task { [weak self] in
@@ -2018,17 +2045,21 @@ final class MailboxModel: ObservableObject {
             }
             self.compose.autosaving = true
             do {
+                let attachmentIds = Self.draftFileIds(self.compose)
                 let resp = try await ApiClient.mailDraft(
                     token: token,
                     MailDraftRequest(
-                        to: Self.splitAddresses(self.compose.to), cc: Self.splitAddresses(self.compose.cc),
+                        to: Self.splitAddresses(self.compose.to), cc: Self.splitAddresses(self.compose.cc), bcc: Self.splitAddresses(self.compose.bcc),
+                        attachmentIds: attachmentIds,
                         subject: self.compose.subject, bodyText: self.compose.body, bodyHtml: self.compose.bodyHtml,
                         inReplyTo: self.compose.inReplyTo,
                         id: self.compose.draftId.nilIfBlank(),
                     ))
                 guard !Task.isCancelled, self.sessionIsLive else { return }
                 self.compose.autosaving = false
-                self.compose.autosaveNote = String(localized: "Draft saved")
+                self.compose.autosaveNote = attachmentIds.isEmpty || resp.attachmentsSaved
+                    ? String(localized: "Draft saved")
+                    : String(localized: "The draft files were not saved.")
                 if let newId = resp.id { self.compose.draftId = newId }
                 self.loadedBoxes.remove(.drafts)
                 await MailStore.shared.invalidate(.drafts, generation: self.sessionGeneration)
@@ -2055,14 +2086,16 @@ final class MailboxModel: ObservableObject {
     /// all" that drops the thread's other recipients is a lie about who will
     /// read it. Forward carries no In-Reply-To: the server threads replies by
     /// that header, and a forwarded message is not a reply.
-    func prepareReply(id: String, mode: String, signature: String) {
+    func prepareReply(id: String, mode: String, signature: String, inlineReply: Bool = false) {
         guard let token else { return }
         let generation = composeGeneration
         Task { [weak self] in
-            guard let self else { return }
+            guard let self, self.composeGeneration == generation, self.sessionIsLive else { return }
             self.compose.error = nil
             let original: MailMessageFull?
-            if mode != "draft", let cached = await MailStore.shared.notificationMessage(id) {
+            if mode != "draft", let opened = self.thread.messages.first(where: { $0.id == id }) {
+                original = opened
+            } else if mode != "draft", let cached = await MailStore.shared.notificationMessage(id) {
                 original = cached
             } else {
                 original = (try? await ApiClient.mailMessage(token: token, id: id))?.message
@@ -2072,16 +2105,19 @@ final class MailboxModel: ObservableObject {
                 self.compose.error = mode == "draft" ? String(localized: "Could not open this draft.") : String(localized: "Could not load the original message.")
                 return
             }
-            let draftHtml = mode == "draft" && m.hasHtml
-                ? (try? await ApiClient.mailBody(token: token, id: id, allowImages: false))?.bodyHtml : nil
+            let renderedDraft = mode == "draft" && m.hasHtml
+                ? (try? await ApiClient.mailBody(token: token, id: id, allowImages: false, editingDraft: true)) : nil
             guard self.composeGeneration == generation, self.sessionIsLive else { return }
+            let draftHtml = renderedDraft?.draftHtml ?? renderedDraft?.bodyHtml
             if mode == "draft", m.hasHtml, draftHtml?.nilIfBlank() == nil {
                 self.compose.error = String(localized: "Could not load the draft formatting.")
                 return
             }
-            let me = self.state.accountAddress?.lowercased()
-            let quoted = Self.quoteOf(m)
+            let me = Set(([self.state.accountAddress, SessionStore.address].compactMap { $0 }
+                + self.aliasesState.list.map(\.address)).map { $0.lowercased() })
+            let quoted = inlineReply ? "" : Self.quoteOf(m)
             let sig = Self.signatureBlock(signature)
+            let primary = m.direction == "outbound" ? m.to : [m.from?.address].compactMap { $0 }
             switch mode {
             // A draft is not a reply: the row IS the person's own
             // half-written message, so it loads verbatim — no quote block,
@@ -2092,14 +2128,12 @@ final class MailboxModel: ObservableObject {
             case "draft":
                 self.compose.to = m.to.joined(separator: ", ")
                 self.compose.cc = m.cc.joined(separator: ", ")
-                // No bcc: the message DTO has no bcc field, because the
-                // route strips it before storing — a draft's hidden
-                // recipients are genuinely not recoverable, so the composer
-                // leaves the field empty rather than showing a list it
-                // invented.
+                self.compose.bcc = m.bcc.joined(separator: ", ")
                 self.compose.subject = m.subject ?? ""
                 self.compose.body = m.bodyText ?? ""
                 self.compose.bodyHtml = draftHtml
+                self.compose.draftPreviewHtml = renderedDraft?.bodyHtml
+                self.compose.attachments = m.attachments
                 self.compose.inReplyTo = m.inReplyTo
                 self.compose.draftId = m.id
                 self.compose.result = nil
@@ -2107,11 +2141,13 @@ final class MailboxModel: ObservableObject {
                 self.compose.error = nil
             case "all":
                 var seen = Set<String>()
-                let others = ([m.from?.address].compactMap { $0 } + m.to + m.cc)
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty && $0.lowercased() != me }
-                    .filter { seen.insert($0.lowercased()).inserted }
-                self.compose.to = others.joined(separator: ", ")
+                func addresses(_ values: [String]) -> [String] {
+                    values.map { $0.trimmingCharacters(in: .whitespaces) }.filter {
+                        !$0.isEmpty && !me.contains($0.lowercased()) && seen.insert($0.lowercased()).inserted
+                    }
+                }
+                self.compose.to = addresses(primary + m.to).joined(separator: ", ")
+                self.compose.cc = addresses(m.cc).joined(separator: ", ")
                 self.compose.subject = Self.replySubject(m.subject)
                 self.compose.body = quoted + sig
                 self.compose.inReplyTo = m.id
@@ -2122,7 +2158,7 @@ final class MailboxModel: ObservableObject {
                 self.compose.body = head + quoted + sig
                 self.compose.inReplyTo = nil
             default:
-                self.compose.to = m.from?.address ?? ""
+                self.compose.to = primary.first { !$0.isEmpty && !me.contains($0.lowercased()) } ?? primary.first ?? ""
                 self.compose.subject = Self.replySubject(m.subject)
                 self.compose.body = quoted + sig
                 self.compose.inReplyTo = m.id
@@ -2212,46 +2248,18 @@ final class MailboxModel: ObservableObject {
         return try? await ApiClient.mailE2ePlan(token, addresses: addresses).plan
     }
 
+    /// Compose toggle "Request read receipt". Sent with /send; reset with each new compose.
+    @Published var requestReadReceipt = false
+
     /// Send. The receipt shows `status` and `deliveryError` as the server reported
     /// them — a message the queue has only accepted is not a delivered message,
     /// and saying otherwise is the exact dishonesty the send-status test exists to
     /// pin. With an envelope, the server stores its notice in place of the body:
     /// `bodyText` goes empty, because a sealed message's plaintext never
     /// travels — that is the whole claim the encrypt row makes.
-    // ── undo send ────────────────────────────────────────────────────────────
-    //
-    // The reference's signature safety net. For five seconds after Send the
-    // message exists ONLY on this device: nothing is on the wire, nothing is
-    // claimed sent, and the composer offers Undo the whole time. Undo hands
-    // back the text exactly as Send received it; the window's end fires the
-    // real send, and only the server's own answer produces a receipt.
-
-    private struct HeldSend {
-        let token: String
-        let request: MailSendRequest
-        let draftId: String
-        let generation: Int
-    }
-
-    private var pendingSendTask: Task<Void, Never>?
-    private var heldSend: HeldSend?
-
-    /// Compose toggle "Request read receipt". Sent with /send; reset with each new compose.
-    @Published var requestReadReceipt = false
-
     func send(e2eEnvelope: String? = nil, attachmentIds: [String] = []) {
-        guard let token, !compose.sending, !compose.accepted, !compose.pendingSend else { return }
-        // An empty To is refused here, not by the server: a message with no
-        // recipient is not a send, and a receipt naming the server's 422 after
-        // the person pressed Send twice is worse than a button that says why
-        // it is waiting. Cc and Bcc do not count -- the route requires `to`.
-        if Self.splitAddresses(compose.to).isEmpty {
-            compose.error = String(localized: "Add at least one recipient in To.")
-            return
-        }
-        // The envelope is validated NOW, not at the end of the window: an
-        // unprepareable seal refuses the send whole, five seconds early, while
-        // the composer still holds everything the person wrote.
+        guard let token, !compose.sending, !compose.accepted else { return }
+        if refuseMissingRecipient() { return }
         var envelopeJson: RawJSON? = nil
         if let env = e2eEnvelope {
             guard let parsed = RawJSON(object: env) else {
@@ -2267,69 +2275,22 @@ final class MailboxModel: ObservableObject {
             bodyHtml: envelopeJson == nil ? compose.bodyHtml : nil,
             inReplyTo: compose.inReplyTo, e2eEnvelope: envelopeJson, attachmentIds: attachmentIds,
             requestReadReceipt: requestReadReceipt && envelopeJson == nil)
-        let held = HeldSend(
-            token: token, request: req, draftId: compose.draftId,
-            generation: composeGeneration,
-        )
-        heldSend = held
-        stopAutosaveDebounce()
-        // sending stays FALSE through the window: no network call is in
-        // flight, and the composer text is left untouched so Undo hands back
-        // exactly what the person wrote.
-        compose.pendingSend = true
-        compose.error = nil
-        compose.result = nil
-        compose.resultStatus = nil
-        pendingSendTask?.cancel()
-        pendingSendTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard let self, !Task.isCancelled else { return }
-            // In-flight autosave settles first, then the draft id is captured
-            // live — the receipt's cleanup targets the row that exists NOW.
-            let pending = self.stopAutosaveDebounce()
-            await pending?.value
-            let draft = self.compose.draftId
-            let refreshed = HeldSend(token: held.token, request: held.request,
-                                     draftId: draft, generation: held.generation)
-            await MainActor.run { self.executeSend(refreshed) }
-        }
-    }
-
-    /// The undo-send window's tap. Cancels the held send before it touches the
-    /// network; the composer text was never cleared, so this hands back the
-    /// message exactly as Send received it — editable, re-sendable.
-    func undoSend() {
-        pendingSendTask?.cancel()
-        pendingSendTask = nil
-        heldSend = nil
-        compose.pendingSend = false
-        GMHaptics.marking()
-    }
-
-    private func executeSend(_ held: HeldSend) {
-        guard !Task.isCancelled, held.generation == composeGeneration, sessionIsLive else { return }
-        heldSend = nil
-        pendingSendTask = nil
-        let generation = held.generation
-        let token = held.token
+        let generation = composeGeneration
+        let originalDraft = compose.draftId
         let pending = stopAutosaveDebounce()
-        compose.pendingSend = false
         compose.sending = true
         compose.error = nil
         compose.result = nil
         compose.resultStatus = nil
         Task { [weak self] in
-            await pending?.value
-            // No generation gate here on purpose: once the window expired
-            // without Undo, the send is owed — a composer the person closed
-            // in the meantime must not swallow the mail. Only the UI updates
-            // below are generation-gated.
             guard let self, self.sessionIsLive else { return }
-            let draft = held.draftId
             do {
-                let r = try await ApiClient.mailSend(token: token, held.request)
+                let r = try await ApiClient.mailSend(token: token, req)
+                // An in-flight autosave may have created the draft while sending.
+                await pending?.value
                 guard self.sessionIsLive else { return }
-                let sent = r.status == "sent" || r.status == "queued" || r.status == "delivered"
+                let draft = self.composeGeneration == generation ? self.compose.draftId : originalDraft
+                let accepted = ["sent", "delivered", "sending", "queued"].contains(r.status)
                 if self.composeGeneration == generation {
                     var updated = self.compose
                     updated.sending = false
@@ -2338,13 +2299,16 @@ final class MailboxModel: ObservableObject {
                     // kept only as the last resort of a refusal.
                     updated.result = r.message ?? r.error
                     updated.resultStatus = r.status
-                    updated.error = r.deliveryError ?? r.error ?? (sent ? nil : String(localized: "Could not send this message. Try again."))
-                    if sent { updated.draftId = "" }
+                    updated.error = r.deliveryError ?? r.error ?? (accepted ? nil : String(localized: "Could not send this message. Try again."))
+                    if accepted { updated.draftId = "" }
                     self.compose = updated
                 }
-                if sent {
+                if accepted {
                     self.loadedBoxes.remove(.sent)
                     self.loadedBoxes.remove(.inbox)
+                    if let replyId = r.id, let parentId = req.inReplyTo {
+                        self.addReplyToOpenReader(replyId, parentId: parentId, token: token)
+                    }
                     await MailStore.shared.invalidate(.sent, generation: self.sessionGeneration)
                     await MailStore.shared.invalidate(.inbox, generation: self.sessionGeneration)
                 }
@@ -2353,7 +2317,7 @@ final class MailboxModel: ObservableObject {
                 // server accepted the message, so a failed send leaves the
                 // draft exactly where it was. Deleting first would trade a
                 // half-written mail for an error message.
-                if !draft.isEmpty && sent {
+                if !draft.isEmpty && accepted {
                     // The mail IS sent. A draft row that outlives its send
                     // is a stale copy, not a lost message, so a failed
                     // cleanup stays silent and does not touch the receipt.
@@ -2362,30 +2326,14 @@ final class MailboxModel: ObservableObject {
                         await MailStore.shared.invalidate(.drafts, generation: self.sessionGeneration)
                     }
                 }
-                if sent, self.sessionIsLive { self.load(replace: true) }
+                if accepted, self.sessionIsLive { self.load(replace: true) }
                 // The success tap is for the server's answer, not for the
                 // button: a send the relay has only QUEUED gets the same tap a
                 // delivered one would, and the receipt already says those are
                 // different claims in words. A refused send gets the error tap.
-                if sent { GMHaptics.success() }
+                if accepted { GMHaptics.success() }
                 else { GMHaptics.failure() }
             } catch {
-                // No answer at all (no connection, a timeout): the server never
-                // decided, so the message goes to the Outbox. A refusal
-                // (ApiError.http) is the server's decision and stays an error.
-                if Self.isOffline(error), let address = SessionStore.address,
-                   let body = try? ApiClient.encodedSendBody(held.request) {
-                    await Outbox.shared.enqueue(address: address, body: body, draftId: draft)
-                    guard self.composeGeneration == generation, self.sessionIsLive else { return }
-                    var updated = self.compose
-                    updated.sending = false
-                    updated.error = nil
-                    updated.resultStatus = "outbox"
-                    updated.result = String(localized: "No connection. Saved in the Outbox: it sends by itself when you are back online.")
-                    self.compose = updated
-                    GMHaptics.success()
-                    return
-                }
                 guard self.composeGeneration == generation, self.sessionIsLive else { return }
                 GMHaptics.failure()
                 self.compose.sending = false
@@ -2399,23 +2347,33 @@ final class MailboxModel: ObservableObject {
     // docs/SEND_LATER_IOS_HANDOFF.md §2. The normal `POST /send` body plus
     // `sendAt`; the server holds the row as 'scheduled' until its time.
     //
-    // No five-second undo hold: nothing leaves before the chosen time, and the
-    // receipt's Undo (`DELETE /scheduled/:id`) is the take-back. No Outbox
-    // either: `Outbox.accepted` counts only sent/queued/delivered, so a
-    // scheduled answer replayed from the Outbox would be reported as a failure
-    // and orphan the draft — and a chosen time can expire while it waits. An
-    // offline schedule therefore says so and leaves the composer as it was.
+    // The receipt's Undo (`DELETE /scheduled/:id`) cancels the scheduled send.
+    // If scheduling fails offline, the composer keeps the message.
 
-    /// The To check both Send and the clock button make before anything else.
-    /// True (and the composer's error set) when To is empty.
+    /// Shared recipient check for Send and Schedule.
+    private static func draftFileIds(_ state: ComposeState) -> [String] {
+        state.attachments.filter { file in
+            guard let cid = file.contentId else { return true }
+            return state.bodyHtml?.contains("cid:\(cid)") == true
+        }.map(\.id)
+    }
+
+    func addComposeAttachment(_ file: MailAttachment) {
+        composeUpdate { $0.attachments.append(file) }
+    }
+
+    func removeComposeAttachment(_ id: String) {
+        composeUpdate { $0.attachments.removeAll { $0.id == id } }
+    }
+
     func refuseMissingRecipient() -> Bool {
-        guard Self.splitAddresses(compose.to).isEmpty else { return false }
-        compose.error = String(localized: "Add at least one recipient in To.")
+        guard [compose.to, compose.cc, compose.bcc].allSatisfy({ Self.splitAddresses($0).isEmpty }) else { return false }
+        compose.error = String(localized: "Add at least one recipient.")
         return true
     }
 
     func scheduleSend(at date: Date, e2eEnvelope: String? = nil, attachmentIds: [String] = []) {
-        guard let token, !compose.sending, !compose.accepted, !compose.pendingSend else { return }
+        guard let token, !compose.sending, !compose.accepted else { return }
         if refuseMissingRecipient() {
             GMHaptics.failure()
             return
@@ -2445,6 +2403,7 @@ final class MailboxModel: ObservableObject {
         let request = req
         let generation = composeGeneration
         let subject = compose.subject
+        let originalDraft = compose.draftId
         let pending = stopAutosaveDebounce()
         compose.sending = true
         compose.scheduling = true
@@ -2456,14 +2415,14 @@ final class MailboxModel: ObservableObject {
             // live: the cleanup below targets the row that exists NOW.
             await pending?.value
             guard let self, self.sessionIsLive else { return }
-            let draft = self.compose.draftId
+            let draft = self.composeGeneration == generation ? self.compose.draftId : originalDraft
             do {
                 let r = try await ApiClient.mailSend(token: token, request)
                 guard self.sessionIsLive else { return }
                 let scheduled = r.status == "scheduled"
                 // A deployment that predates `sendAt` sends at once; that is
                 // still a send the server accepted, and the receipt says which.
-                let sentNow = r.status == "sent" || r.status == "queued" || r.status == "delivered"
+                let sentNow = ["sent", "queued", "delivered", "sending"].contains(r.status)
                 let accepted = scheduled || sentNow
                 if self.composeGeneration == generation {
                     // One state write: the composer's close, the receipt and
@@ -2515,9 +2474,12 @@ final class MailboxModel: ObservableObject {
                 GMHaptics.failure()
                 self.compose.sending = false
                 self.compose.scheduling = false
-                self.compose.error = Self.isOffline(error)
-                    ? String(localized: "No connection, so nothing was scheduled. Your message is still here.")
-                    : Self.describe(error)
+                switch error {
+                case ApiError.http(408, _, _), ApiError.network, is URLError:
+                    self.compose.error = String(localized: "GrapMail could not confirm the send. Check Sent or Scheduled before retrying.")
+                default:
+                    self.compose.error = Self.describe(error)
+                }
             }
         }
     }
@@ -2559,13 +2521,6 @@ final class MailboxModel: ObservableObject {
         }
     }
 
-    /// A failure with no answer from the server: offline, unreachable, timed out.
-    nonisolated static func isOffline(_ error: Error) -> Bool {
-        if error is URLError { return true }
-        if case ApiError.network = error { return true }
-        return false
-    }
-
     /// Save as a draft. Discarding a half-written message without asking is the
     /// other way a mail app loses something; this is what the back button does.
     func saveDraft(onSaved: @escaping () -> Void = {}) {
@@ -2578,12 +2533,21 @@ final class MailboxModel: ObservableObject {
             await pending?.value
             guard let self, self.composeGeneration == generation, self.sessionIsLive else { return }
             let req = MailDraftRequest(
-                to: Self.splitAddresses(snapshot.to), cc: Self.splitAddresses(snapshot.cc),
+                to: Self.splitAddresses(snapshot.to), cc: Self.splitAddresses(snapshot.cc), bcc: Self.splitAddresses(snapshot.bcc),
+                attachmentIds: Self.draftFileIds(snapshot),
                 subject: snapshot.subject, bodyText: snapshot.body, bodyHtml: snapshot.bodyHtml, inReplyTo: snapshot.inReplyTo,
                 id: self.compose.draftId.nilIfBlank())
             do {
                 let resp = try await ApiClient.mailDraft(token: token, req)
                 guard self.sessionIsLive else { return }
+                if !(req.attachmentIds ?? []).isEmpty && !resp.attachmentsSaved {
+                    if self.composeGeneration == generation {
+                        self.compose.sending = false
+                        if let newId = resp.id { self.compose.draftId = newId }
+                        self.compose.error = String(localized: "The draft files were not saved.")
+                    }
+                    return
+                }
                 if self.composeGeneration == generation {
                     var updated = self.compose
                     updated.sending = false

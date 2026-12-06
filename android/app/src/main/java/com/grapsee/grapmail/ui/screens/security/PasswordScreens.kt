@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,7 +101,7 @@ fun ChangePasswordScreen(
             Column {
                 GradientButton(
                     if (afterSuspicious) stringResource(R.string.acct_update_password) else stringResource(R.string.acct_change_password),
-                    trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                    trailing = { Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                     onClick = {
                         when {
                             current.isBlank() -> { error = context.getString(R.string.acct_enter_your_current_password); return@GradientButton }
@@ -163,7 +160,7 @@ fun ChangePasswordScreen(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = palette.error, modifier = Modifier.size(17.dp))
+                Icon(GrapGlyph.Warning.vector, contentDescription = null, tint = palette.error, modifier = Modifier.size(17.dp))
                 Text(
                     stringResource(R.string.acct_unrecognized_activity_was_found_on),
                     fontSize = 12.sp,
@@ -174,15 +171,15 @@ fun ChangePasswordScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-        AppTextField(stringResource(R.string.acct_current_password), current, { current = it; error = null }, password = true, leading = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+        AppTextField(stringResource(R.string.acct_current_password), current, { current = it; error = null }, password = true, leading = { Icon(GrapGlyph.Lock.vector, contentDescription = null) },
             autofill = GMAutofill.Password)
         Spacer(Modifier.height(12.dp))
-        AppTextField(stringResource(R.string.acct_new_password_2), next, { next = it; error = null }, password = true, leading = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+        AppTextField(stringResource(R.string.acct_new_password_2), next, { next = it; error = null }, password = true, leading = { Icon(GrapGlyph.Lock.vector, contentDescription = null) },
             autofill = GMAutofill.NewPassword)
         Spacer(Modifier.height(12.dp))
         AppTextField(
             stringResource(R.string.acct_confirm_new_password_2), confirm, { confirm = it; error = null },
-            password = true, leading = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+            password = true, leading = { Icon(GrapGlyph.Lock.vector, contentDescription = null) },
             error = if (confirm.isNotEmpty() && !matches) stringResource(R.string.acct_passwords_do_not_match) else null,
             autofill = GMAutofill.NewPassword,
         )
@@ -243,7 +240,7 @@ fun PasswordChangedScreen(
             Text(stringResource(R.string.acct_whats_next_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(16.dp))
+                Icon(GrapGlyph.Lock.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(16.dp))
                 Text(
                     stringResource(R.string.acct_youll_need_to_sign_in_again_on_your),
                     fontSize = 13.sp,

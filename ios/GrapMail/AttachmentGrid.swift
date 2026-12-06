@@ -406,8 +406,7 @@ struct ReaderAttachmentsView: View {
                 if downloading.contains(a.id) {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: "square.and.arrow.down")
-                        .gmFont(17, .medium, maxSize: 26)
+                    GrapInterfaceIcon("square.and.arrow.down", size: 17, maximumSize: 26)
                         .foregroundColor(GM.primaryText)
                 }
             }
@@ -428,8 +427,7 @@ struct ReaderAttachmentsView: View {
                 if busy.contains(key) {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: "square.and.arrow.up")
-                        .gmFont(17, .medium, maxSize: 26)
+                    GrapInterfaceIcon("square.and.arrow.up", size: 17, maximumSize: 26)
                         .foregroundColor(GM.primaryText)
                 }
             }
@@ -444,14 +442,14 @@ struct ReaderAttachmentsView: View {
 
     @ViewBuilder private func menuItems(_ a: MailAttachment) -> some View {
         Button { open(a) } label: {
-            Label(String(localized: "Open", table: "Reader"), systemImage: "eye")
+            Label { Text(String(localized: "Open", table: "Reader")) } icon: { GrapInterfaceIcon("eye") }
         }
         Button { onDownload(a) } label: {
-            Label(String(localized: "Save", table: "Reader"), systemImage: "square.and.arrow.down")
+            Label { Text(String(localized: "Save", table: "Reader")) } icon: { GrapInterfaceIcon("square.and.arrow.down") }
         }
         .disabled(downloading.contains(a.id))
         Button { shareFiles([a], key: "share:\(a.id)", noteKey: a.id) } label: {
-            Label(String(localized: "Share", table: "Reader"), systemImage: "square.and.arrow.up")
+            Label { Text(String(localized: "Share", table: "Reader")) } icon: { GrapInterfaceIcon("square.and.arrow.up") }
         }
     }
 
@@ -609,8 +607,7 @@ private struct AttachmentTile: View {
                         .accessibilityHidden(true)
                 } else {
                     VStack(spacing: 4) {
-                        Image(systemName: kind.glyph)
-                            .gmFont(22, .medium, maxSize: 30)
+                        GrapInterfaceIcon(kind.glyph, size: 22, maximumSize: 30)
                             .foregroundColor(kind.tint)
                         Text(AttachmentKind.displayName(attachment))
                             .gmFont(11)
@@ -658,8 +655,7 @@ private struct AttachmentTile: View {
             }
             .overlay(alignment: .topTrailing) {
                 if encrypted {
-                    Image(systemName: "lock.fill")
-                        .gmFont(10, .semibold, maxSize: 16)
+                    GrapInterfaceIcon("lock.fill", size: 10, maximumSize: 16)
                         .foregroundColor(GM.successInk)
                         .padding(5)
                         .background(Circle().fill(GM.card))
@@ -722,7 +718,7 @@ private struct FileTypeTile: View {
                     .minimumScaleFactor(0.7)
                     .padding(.horizontal, 2)
             } else {
-                Image(systemName: kind.glyph)
+                GrapInterfaceIcon(kind.glyph)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(GM.onPrimary)
             }
@@ -730,7 +726,7 @@ private struct FileTypeTile: View {
         .frame(width: 40, height: 40)
         .overlay(alignment: .bottomTrailing) {
             if encrypted {
-                Image(systemName: "lock.fill")
+                GrapInterfaceIcon("lock.fill")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundColor(GM.successInk)
                     .padding(3)

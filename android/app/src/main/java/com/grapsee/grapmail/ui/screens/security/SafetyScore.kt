@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.content.Context
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -22,10 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -489,7 +486,7 @@ fun SafetyRing(
             ) { check ->
                 if (check) {
                     Icon(
-                        Icons.Rounded.Check,
+                        GrapGlyph.Check.vector,
                         contentDescription = null,
                         tint = colors.success,
                         modifier = Modifier.size(size * 0.42f).scale(checkScale),
@@ -718,7 +715,7 @@ fun SafetyChecklistRow(entry: SafetyChecklistEntry, onClick: () -> Unit) {
         // pieces are hidden so TalkBack does not read them a second time.
         Row(Modifier.weight(1f).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (entry.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                if (entry.done) GrapGlyph.CheckCircle.vector else GrapGlyph.Circle.vector,
                 contentDescription = null,
                 tint = if (entry.done) colors.successFill else colors.border,
                 modifier = Modifier.size(24.dp),

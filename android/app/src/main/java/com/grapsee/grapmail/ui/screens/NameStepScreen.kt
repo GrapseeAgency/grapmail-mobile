@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,10 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,7 +76,7 @@ fun NameStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> Unit
                 enabled = state.firstName.isNotBlank() && state.lastName.isNotBlank(),
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
         },
@@ -143,7 +140,7 @@ private fun FieldWithError(
             keyboardActions = keyboardActions,
             leading = {
                 Icon(
-                    Icons.Rounded.Person,
+                    GrapGlyph.Account.vector,
                     contentDescription = null,
                     tint = palette.textTertiary,
                     modifier = Modifier.size(20.dp),
@@ -160,7 +157,7 @@ private fun FieldWithError(
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Rounded.Error,
+                        GrapGlyph.Alert.vector,
                         contentDescription = null,
                         tint = palette.error,
                         modifier = Modifier.size(16.dp),

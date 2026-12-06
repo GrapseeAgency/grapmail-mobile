@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,11 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,7 +77,7 @@ fun PasswordStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> 
                 enabled = requirementsMet,
                 trailing = {
                     Spacer(Modifier.size(10.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             )
         },
@@ -102,7 +98,7 @@ fun PasswordStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> 
                     .background(palette.softFill),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Mail, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(20.dp))
+                Icon(GrapGlyph.Mail.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -202,7 +198,7 @@ fun PasswordStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> 
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Lock.vector, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.acct_password_requirements), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             }
@@ -222,7 +218,7 @@ private fun RequirementLine(label: String, met: Boolean) {
         modifier = Modifier.padding(vertical = 4.dp),
     ) {
         Icon(
-            Icons.Rounded.Check,
+            GrapGlyph.Check.vector,
             contentDescription = null,
             tint = if (met) palette.success else palette.textTertiary,
             modifier = Modifier.size(16.dp),

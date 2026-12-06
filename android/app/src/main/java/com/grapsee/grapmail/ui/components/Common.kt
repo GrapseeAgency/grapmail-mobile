@@ -27,12 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -66,14 +60,12 @@ import androidx.compose.ui.unit.sp
 import com.grapsee.grapmail.ui.theme.LocalPalette
 
 /**
- * True when the person has asked for large text (font scale 130% and up).
- * Rows that sit side by side at the default size (label + value, title +
- * action) stack vertically instead of clipping. Phones at the default font
- * never see a difference.
+ * Labels sharing a row with values or actions need room at larger sizes
+ * and in narrow windows, including when display zoom reduces the width.
  */
 @Composable
 @ReadOnlyComposable
-fun gmPrefersStackedRows(): Boolean = LocalDensity.current.fontScale >= 1.3f
+fun gmPrefersStackedRows(): Boolean = gmIsNarrowWindow() || LocalDensity.current.fontScale >= 1.3f
 
 /**
  * Shared primary action with a theme-matched fill and a wrapping label.
@@ -214,7 +206,7 @@ fun AppTextField(
                 if (password) {
                     IconButton(onClick = { visible = !visible }) {
                         Icon(
-                            if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            if (visible) GrapGlyph.EyeOff.vector else GrapGlyph.Eye.vector,
                             contentDescription = if (visible) stringResource(R.string.mail_password_hide)
                             else stringResource(R.string.mail_password_show),
                             tint = palette.textTertiary,
@@ -260,7 +252,7 @@ fun StepProgress(step: Int, total: Int = 5, onBack: (() -> Unit)? = null) {
     // At large text or in a very narrow window (cover screens, narrow split
     // screen) five labels cannot share one line: the circles stay, and only
     // the current step's name is written, centred beneath them.
-    val compactLabels = gmPrefersStackedRows() || gmIsNarrowWindow()
+    val compactLabels = gmPrefersStackedRows()
     Column(Modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -330,7 +322,7 @@ fun RequirementRow(label: String, met: Boolean) {
     val palette = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(
-            if (met) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
+            if (met) GrapGlyph.CheckCircle.vector else GrapGlyph.Check.vector,
             contentDescription = null,
             tint = if (met) palette.success else palette.textTertiary,
             modifier = Modifier.size(18.dp),

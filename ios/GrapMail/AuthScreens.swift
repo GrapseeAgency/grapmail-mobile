@@ -87,16 +87,12 @@ struct WelcomeView: View {
                     Spacer(minLength: 24)
 
                     GradientButton(title: String(localized: "Create Account", comment: "Welcome screen primary button"), trailing: AnyView(
-                        Image(systemName: "arrow.right")
-                            .gmFont(15, .semibold, maxSize: 26)
+                        GrapInterfaceIcon("arrow.right", size: 15, maximumSize: 26)
                             .foregroundColor(.white)
-                            .flipsForRightToLeftLayoutDirection(true)
                     ), action: onCreateAccount)
                     OutlineActionButton(title: String(localized: "Sign In", comment: "Welcome screen secondary button"), trailing: AnyView(
-                        Image(systemName: "arrow.right")
-                            .gmFont(15, .semibold, maxSize: 26)
+                        GrapInterfaceIcon("arrow.right", size: 15, maximumSize: 26)
                             .foregroundColor(GM.textPrimary)
-                            .flipsForRightToLeftLayoutDirection(true)
                     ), action: onSignIn)
                     .padding(.top, short ? 14 : 20)
 

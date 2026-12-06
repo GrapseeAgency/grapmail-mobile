@@ -37,8 +37,7 @@ struct HumanVerifyView: View {
                 HStack {
                     if let onBack {
                         Button(action: onBack) {
-                            Image(systemName: "chevron.left").flipsForRightToLeftLayoutDirection(true)
-                                .gmFont(17, .semibold, maxSize: 28)
+                            GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                                 .foregroundColor(GM.textPrimary)
                         }
                         .buttonStyle(.plain)
@@ -88,7 +87,7 @@ struct HumanVerifyView: View {
                             reloadKey += 1
                         } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: "arrow.clockwise")
+                                GrapInterfaceIcon("arrow.clockwise")
                                     .gmFont(14)
                                     .foregroundColor(GM.primarySolid)
                                 Text("Get a new challenge")
@@ -123,11 +122,22 @@ struct HumanVerifyView: View {
                     .opacity(model.state.humanVerified ? 1 : 0.45)
                     .padding(.top, 18)
 
-                    // Branding disclosure (mobile apps: no badge required, text optional).
-                    // TODO(branding): linkify "Privacy Policy" / "Terms of Service" per the guidelines.
-                    Text("This app is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.")
+                    VStack(spacing: 4) {
+                        Text("This app is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.")
+                            .foregroundColor(GM.textSecondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 16) {
+                                googlePrivacyLink
+                                googleTermsLink
+                            }
+                            VStack(spacing: 0) {
+                                googlePrivacyLink
+                                googleTermsLink
+                            }
+                        }
+                        .tint(GM.primarySolid)
+                    }
                         .gmFont(11)
-                        .foregroundColor(GM.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 10)
@@ -138,6 +148,16 @@ struct HumanVerifyView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+    }
+
+    private var googlePrivacyLink: some View {
+        Link("Privacy Policy", destination: URL(string: "https://policies.google.com/privacy")!)
+            .frame(minHeight: 44)
+    }
+
+    private var googleTermsLink: some View {
+        Link("Terms of Service", destination: URL(string: "https://policies.google.com/terms")!)
+            .frame(minHeight: 44)
     }
 
     private var securityCheckCard: some View {
@@ -163,7 +183,7 @@ struct HumanVerifyView: View {
             if model.state.humanVerified {
                 // Server-confirmed verdict only. The WebView is no longer needed.
                 HStack(spacing: 10) {
-                    Image(systemName: "checkmark.seal.fill")
+                    GrapInterfaceIcon("checkmark.seal.fill")
                         .gmFont(17)
                         .foregroundColor(GM.primarySolid)
                     Text("Verified — thank you!")
@@ -195,7 +215,7 @@ struct HumanVerifyView: View {
                 if let message = model.state.humanVerifyError {
                     Text(message)
                         .gmFont(12)
-                        .foregroundColor(.red) // TODO(theme): swap for a palette error color if one exists
+                        .foregroundColor(GM.error)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -361,7 +381,7 @@ struct AccountCreatedView: View {
             // Profile card with Active chip
             CreatedProfileCard(name: name, address: address) {
                 HStack(spacing: 4) {
-                    Image(systemName: "checkmark").gmFont(11, .semibold).foregroundColor(GM.success)
+                    GrapInterfaceIcon("checkmark").gmFont(11, .semibold).foregroundColor(GM.success)
                     Text("Active").gmFont(12, .medium).foregroundColor(GM.success)
                 }
                 .padding(.horizontal, 10)
@@ -384,7 +404,7 @@ struct AccountCreatedView: View {
             Spacer(minLength: 8)
 
             GradientButton(title: String(localized: "Continue to Onboarding", comment: "Button title (account created screen)"), trailing: AnyView(
-                Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                GrapInterfaceIcon("arrow.right")
                     .gmFont(15, .semibold, maxSize: 26)
                     .foregroundColor(.white)
             ), action: onContinueOnboarding)
@@ -419,7 +439,7 @@ struct AccountCreatedView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(tile)
                 .frame(width: min(tileSize, 60), height: min(tileSize, 60))
-                .overlay(Image(systemName: icon).gmFont(17, maxSize: 30).foregroundColor(tint))
+                .overlay(GrapInterfaceIcon(icon, size: 17, maximumSize: 30).foregroundColor(tint))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).gmFont(14, .semibold).foregroundColor(GM.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -486,8 +506,7 @@ struct AccountCreatedAltView: View {
                 Button {
                     UIPasteboard.general.string = address
                 } label: {
-                    Image(systemName: "doc.on.doc")
-                        .gmFont(15, maxSize: 26)
+                    GrapInterfaceIcon("doc.on.doc", size: 15, maximumSize: 26)
                         .foregroundColor(GM.textTertiary)
                 }
             }
@@ -500,12 +519,12 @@ struct AccountCreatedAltView: View {
             Spacer(minLength: 8)
 
             GradientButton(title: String(localized: "Go to Mailbox", comment: "Button title (account created screen)"), trailing: AnyView(
-                Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                GrapInterfaceIcon("arrow.right")
                     .gmFont(15, .semibold, maxSize: 26)
                     .foregroundColor(.white)
             ), action: onGoToMailbox)
             OutlineActionButton(title: String(localized: "Continue to Onboarding", comment: "Button title (account created screen)"), trailing: AnyView(
-                Image(systemName: "arrow.right").flipsForRightToLeftLayoutDirection(true)
+                GrapInterfaceIcon("arrow.right")
                     .gmFont(15, .semibold, maxSize: 26)
                     .foregroundColor(GM.primarySolid)
             ), action: onContinueOnboarding)
@@ -523,7 +542,7 @@ struct AccountCreatedAltView: View {
 
     private func simpleRow(_ icon: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon)
+            GrapInterfaceIcon(icon)
                 .gmFont(17)
                 .foregroundColor(GM.textSecondary)
                 .frame(width: rowIcon)

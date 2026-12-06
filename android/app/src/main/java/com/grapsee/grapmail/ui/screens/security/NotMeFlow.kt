@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,12 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Password
-import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -310,7 +305,7 @@ fun NotMeConfirmSheet(
                     stringResource(R.string.seccenter_notme_bullet_password),
                 ).forEach { line ->
                     Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.textSecondary,
+                        Icon(GrapGlyph.Check.vector, contentDescription = null, tint = colors.textSecondary,
                             modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(10.dp))
                         Text(line, style = Body, color = colors.textPrimary, modifier = Modifier.weight(1f))
@@ -513,10 +508,10 @@ fun RecoveryReviewScreen(
             }
     }
     val rows = listOf(
-        Triple(SafetyItem.RecoveryEmail, Icons.Rounded.Email, R.string.seccenter_review_recovery_email),
-        Triple(SafetyItem.RecoveryPhone, Icons.Rounded.PhoneAndroid, R.string.seccenter_review_phone),
-        Triple(SafetyItem.RecoveryCodes, Icons.Rounded.Password, R.string.seccenter_review_recovery_codes),
-        Triple(SafetyItem.Passkey, Icons.Rounded.Fingerprint, R.string.seccenter_review_passkeys),
+        Triple(SafetyItem.RecoveryEmail, GrapGlyph.Mail.vector, R.string.seccenter_review_recovery_email),
+        Triple(SafetyItem.RecoveryPhone, GrapGlyph.Phone.vector, R.string.seccenter_review_phone),
+        Triple(SafetyItem.RecoveryCodes, GrapGlyph.Key.vector, R.string.seccenter_review_recovery_codes),
+        Triple(SafetyItem.Passkey, GrapGlyph.Fingerprint.vector, R.string.seccenter_review_passkeys),
     )
     BackHandler { onDone() }
     AccountScreen(

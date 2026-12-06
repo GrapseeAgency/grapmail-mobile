@@ -766,8 +766,7 @@ struct SecurityCenterView: View {
 
     private var footerNote: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "shield")
-                .gmFont(15, maxSize: 24)
+            GrapInterfaceIcon("shield", size: 15, maximumSize: 24)
                 .foregroundColor(GM.textSecondary)
                 .accessibilityHidden(true)
             Text(secL("Locations are approximate and based on your network."))
@@ -858,10 +857,8 @@ struct SecTopBar: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .gmFont(17, .semibold, maxSize: 28)
+                GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                     .foregroundColor(GM.textPrimary)
-                    .flipsForRightToLeftLayoutDirection(true)
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel(Text(secL("Back")))
@@ -936,7 +933,7 @@ struct SecBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             if let icon {
-                Image(systemName: icon).gmFont(12, .semibold, maxSize: 20).accessibilityHidden(true)
+                GrapInterfaceIcon(icon, size: 12, maximumSize: 20).accessibilityHidden(true)
             }
             Text(text).gmFont(.captionMedium).lineLimit(1)
         }
@@ -980,7 +977,7 @@ struct SecDeviceCard: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: SecDeviceCopy.icon(device))
+                    GrapInterfaceIcon(SecDeviceCopy.icon(device))
                         .gmFont(20, .medium, maxSize: 32)
                         .foregroundColor(GM.textSecondary)
                         .frame(width: disc, height: disc)
@@ -1012,8 +1009,7 @@ struct SecDeviceCard: View {
                     .padding(.top, 2)
                 }
                 HStack(spacing: 6) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .gmFont(13, maxSize: 20)
+                    GrapInterfaceIcon("mappin.and.ellipse", size: 13, maximumSize: 20)
                         .accessibilityHidden(true)
                     Text(SecDeviceCopy.location(device.location))
                         .gmFont(.caption)
@@ -1044,24 +1040,24 @@ struct SecDeviceCard: View {
         Menu {
             if device.current {
                 Button(role: .destructive, action: onSignOut) {
-                    Label(secL("Sign out"), systemImage: "rectangle.portrait.and.arrow.right")
+                    Label { Text(secL("Sign out")) } icon: { GrapInterfaceIcon("rectangle.portrait.and.arrow.right") }
                 }
             } else {
                 if device.notMeAllowed {
                     Button(role: .destructive, action: onNotMe) {
-                        Label(secL("This wasn't me"), systemImage: "exclamationmark.shield")
+                        Label { Text(secL("This wasn't me")) } icon: { GrapInterfaceIcon("exclamationmark.shield") }
                     }
                     .disabled(actionsDisabled)
                 }
                 if device.removal != nil {
                     Button(action: onRemove) {
-                        Label(secL("Remove device"), systemImage: "minus.circle")
+                        Label { Text(secL("Remove device")) } icon: { GrapInterfaceIcon("minus.circle") }
                     }
                     .disabled(actionsDisabled)
                 }
             }
         } label: {
-            Image(systemName: "ellipsis")
+            GrapInterfaceIcon("ellipsis")
                 .rotationEffect(.degrees(90))
                 .gmFont(17, .semibold, maxSize: 28)
                 .foregroundColor(GM.textSecondary)
@@ -1245,7 +1241,7 @@ struct SecEventRow: View {
         let tone = SecEventCopy.tone(event)
         Button(action: onOpen) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: SecEventCopy.icon(event.type))
+                GrapInterfaceIcon(SecEventCopy.icon(event.type))
                     .gmFont(14, .semibold, maxSize: 24)
                     .foregroundColor(SecEventCopy.ink(tone))
                     .frame(width: disc, height: disc)

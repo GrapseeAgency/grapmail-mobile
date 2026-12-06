@@ -43,11 +43,13 @@ final class ValidatorsTests: XCTestCase {
         XCTAssertTrue(young.error?.contains("13") ?? false)
     }
 
-    func testAgeCountsWholeYears() {
-        let cal = Calendar.current
-        let thirteen = cal.date(byAdding: .year, value: -13, to: Date())!
-        XCTAssertEqual(Validators.age(from: thirteen), 13)
-        XCTAssertEqual(Validators.age(from: cal.date(byAdding: .day, value: 1, to: thirteen)!), 12)
+    func testAgeCountsWholeYearsAtTheUTCBirthdayBoundary() throws {
+        let birthday = try XCTUnwrap(Calendar.date(year: 2013, month: 11, day: 30))
+        let formatter = ISO8601DateFormatter()
+        let before = try XCTUnwrap(formatter.date(from: "2026-11-29T15:59:59-08:00"))
+        let onBirthday = try XCTUnwrap(formatter.date(from: "2026-11-29T16:00:00-08:00"))
+        XCTAssertEqual(Validators.age(from: birthday, asOf: before), 12)
+        XCTAssertEqual(Validators.age(from: birthday, asOf: onBirthday), 13)
     }
 
     func testHandleCharsAndValidity() {

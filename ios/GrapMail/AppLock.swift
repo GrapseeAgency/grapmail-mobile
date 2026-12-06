@@ -144,8 +144,7 @@ struct AppLockOverlay: View {
 
     private var content: some View {
         VStack(spacing: 12) {
-            Image(systemName: "lock.fill")
-                .gmFont(34, .semibold, maxSize: 60)
+            GrapInterfaceIcon("lock.fill", size: 34, maximumSize: 60)
                 .foregroundColor(Color.primary)
             Text("GrapMail is locked")
                 .gmFont(17, .semibold)
@@ -197,7 +196,7 @@ struct AppLockRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "faceid")
+            GrapInterfaceIcon("faceid")
                 .gmFont(17)
                 .foregroundColor(Color.secondary)
                 .frame(width: iconWidth)

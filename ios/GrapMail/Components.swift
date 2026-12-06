@@ -245,7 +245,7 @@ struct AppTextField: View {
             }
             HStack(spacing: 10) {
             if let leadingIcon {
-                Image(systemName: leadingIcon)
+                GrapInterfaceIcon(leadingIcon)
                     .gmFont(16, maxSize: 28)
                     .foregroundColor(GM.textTertiary)
             }
@@ -280,7 +280,7 @@ struct AppTextField: View {
             }
             if isPassword {
                 Button { visible.toggle() } label: {
-                    Image(systemName: visible ? "eye.slash" : "eye")
+                    GrapInterfaceIcon(visible ? "eye.slash" : "eye")
                         .gmFont(14, maxSize: 26)
                         .foregroundColor(GM.textSecondary)
                         .frame(minWidth: 44, minHeight: 44)
@@ -409,8 +409,7 @@ struct FieldErrorRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "exclamationmark.circle.fill")
-                .gmFont(13, maxSize: 24)
+            GrapInterfaceIcon("exclamationmark.circle.fill", size: 13, maximumSize: 24)
                 .foregroundColor(GM.error)
             Text(text)
                 .gmFont(.caption)
@@ -440,10 +439,8 @@ struct WizardScaffold<Body: View, Bottom: View>: View {
                 if let onBack {
                     HStack {
                         Button(action: onBack) {
-                            Image(systemName: "chevron.left")
-                                .gmFont(17, .semibold, maxSize: 28)
+                            GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                                 .foregroundColor(GM.textPrimary)
-                                .flipsForRightToLeftLayoutDirection(true)
                                 // A 44 pt target, and a spoken name: a bare
                                 // chevron is read as an image, not as Back.
                                 .frame(minWidth: 44, minHeight: 44)

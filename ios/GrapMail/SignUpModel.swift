@@ -114,6 +114,7 @@ final class SignUpModel: ObservableObject {
 
     /// Step 5: create the real account, then sign it in immediately.
     func createAccount(onCreated: @escaping (String, String) -> Void, onError: @escaping (String) -> Void) {
+        guard !state.creating else { return }
         guard state.termsAgreed else {
             onError(String(localized: "Please read and agree to the terms to continue.", comment: "Sign-up error: terms not accepted"))
             return
@@ -144,9 +145,11 @@ final class SignUpModel: ObservableObject {
                 // The gateway answers `grapmail` (and no account object); the
                 // old local route answered `account.address`.
                 let fullName = "\(s.firstName) \(s.lastName)".trimmingCharacters(in: .whitespaces)
-                let address = resp.grapmail ?? resp.account?.address ?? "\(s.chosenHandle)@grapsee.com"
+                guard resp.success, let address = resp.grapmail?.nilIfBlank() ?? resp.account?.address.nilIfBlank() else {
+                    throw ApiError.http(status: 200, code: resp.code,
+                                        message: resp.error ?? String(localized: "Could not create the account. Please try again.", comment: "Sign-up error: generic"))
+                }
                 update {
-                    $0.creating = false
                     $0.createdAddress = address
                     $0.createdName = resp.account?.name ?? fullName
                     $0.photoSaved = resp.avatarSaved
@@ -172,6 +175,7 @@ final class SignUpModel: ObservableObject {
                         break
                     }
                 }
+                update { $0.creating = false }
                 onCreated(address, resp.account?.name ?? fullName)
             } catch let ApiError.http(_, code, message) {
                 update { $0.creating = false }

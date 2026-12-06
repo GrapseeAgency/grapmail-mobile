@@ -340,9 +340,7 @@ struct OnboardingView: View {
         GradientButton(
             title: currentScene.ctaText,
             trailing: AnyView(
-                Image(systemName: "arrow.right")
-                    .gmFont(15, .semibold, maxSize: 26)
-                    .flipsForRightToLeftLayoutDirection(true)
+                GrapInterfaceIcon("arrow.right", size: 15, maximumSize: 26)
             ),
             action: {
                 if sceneIndex < onboardingScenes.count - 1 {

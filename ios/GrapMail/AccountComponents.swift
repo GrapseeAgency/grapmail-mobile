@@ -152,10 +152,8 @@ struct AccountHeader: View {
             if let onBack {
                 HStack {
                     Button(action: onBack) {
-                        Image(systemName: "chevron.left")
-                            .gmFont(17, .semibold, maxSize: 28)
+                        GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                             .foregroundColor(GM.textPrimary)
-                            .flipsForRightToLeftLayoutDirection(true)
                             // A 44 pt target, not just the 17 pt glyph.
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
@@ -209,7 +207,7 @@ struct StatusChip: View {
         let bg = tone == .success ? GM.successContainer : GM.warningContainer
         let ink = tone == .success ? GM.success : GM.warning
         HStack(spacing: 8) {
-            Image(systemName: tone == .success ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+            GrapInterfaceIcon(tone == .success ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .gmFont(14, .semibold)
             Text(text)
                 .gmFont(13, .semibold)
@@ -305,7 +303,7 @@ struct CodeExpiry: View {
                     ? String(format: "%02d:%02d", remaining / 60, remaining % 60)
                     : String(localized: "expired", comment: "Verification code countdown once the code has run out")
                 HStack(spacing: 7) {
-                    Image(systemName: "clock")
+                    GrapInterfaceIcon("clock")
                         .gmFont(13)
                         .foregroundColor(GM.textTertiary)
                     // One sentence with the countdown inside it, so a translation
@@ -368,7 +366,7 @@ struct FooterNote: View {
                 Spacer().frame(height: 16)
             }
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "checkmark.shield.fill")
+                GrapInterfaceIcon("checkmark.shield.fill")
                     .gmFont(15)
                     .foregroundColor(GM.primaryText)
                 Text(attributed)
@@ -483,8 +481,7 @@ struct TwoStepRibbon: View {
                     .fill(done ? GM.primaryTop.opacity(0.45) : (active ? GM.primarySolid : GM.stepInactive))
                     .frame(width: min(dot, 40), height: min(dot, 40))
                 if done {
-                    Image(systemName: "checkmark")
-                        .gmFont(11, .bold, maxSize: 18)
+                    GrapInterfaceIcon("checkmark", size: 11, maximumSize: 18)
                         .foregroundColor(GM.onPrimary)
                 } else {
                     Text("\(n)")
@@ -508,7 +505,7 @@ struct CopyButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: "doc.on.doc")
+                GrapInterfaceIcon("doc.on.doc")
                     .gmFont(12, .semibold)
                 Text(title)
                     .gmFont(13, .semibold)
@@ -533,7 +530,7 @@ struct RuleLine: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
+            GrapInterfaceIcon("checkmark.circle.fill")
                 .gmFont(15)
                 .foregroundColor(met ? GM.primaryText : GM.textTertiary)
             Text(label)
@@ -566,8 +563,7 @@ struct IconTile: View {
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 40
 
     var body: some View {
-        Image(systemName: systemName)
-            .gmFont(17, .medium, maxSize: 30)
+        GrapInterfaceIcon(systemName, size: 17, maximumSize: 30)
             .foregroundColor(GM.primaryText)
             .frame(width: min(tile, 60), height: min(tile, 60))
             .background(RoundedRectangle(cornerRadius: GMShape.thumb, style: .continuous).fill(GM.softFill))

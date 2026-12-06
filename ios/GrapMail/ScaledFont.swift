@@ -11,7 +11,7 @@ import UIKit
 //
 //   Text("Inbox").gmFont(17, .semibold)            // view modifier
 //   Text("Inbox").gmFont(.title)                    // design token
-//   Image(systemName: "star").gmFont(15, maxSize: 28) // icons may be capped
+//   GrapInterfaceIcon("star", size: 15, maximumSize: 28) // icons may be capped
 //
 // Where a `Text` must stay a `Text` (concatenation with `+`), read the size
 // from the environment and use the `Font` form:
@@ -144,8 +144,8 @@ extension View {
 
 // MARK: - Responsive layout helpers
 
-/// An HStack that becomes a VStack at the accessibility text sizes, where a
-/// row of label + value + button no longer fits across a phone.
+/// A row that stacks when it runs out of room or uses accessibility text.
+/// The same views survive the change, including any focused field.
 struct GMAdaptiveStack<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var dts
     var spacing: CGFloat? = nil
@@ -154,10 +154,60 @@ struct GMAdaptiveStack<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        if dts.isAccessibilitySize {
-            VStack(alignment: horizontalAlignment, spacing: spacing, content: content)
+        GMFittingStack(
+            row: HStackLayout(alignment: verticalAlignment, spacing: spacing),
+            column: VStackLayout(alignment: horizontalAlignment, spacing: spacing),
+            stackForTextSize: dts.isAccessibilitySize
+        )(content: content)
+    }
+}
+
+private struct GMFittingStack: Layout {
+    let row: HStackLayout
+    let column: VStackLayout
+    let stackForTextSize: Bool
+
+    static var layoutProperties: LayoutProperties {
+        var properties = LayoutProperties()
+        // Existing callers use Spacer to separate horizontal content.
+        properties.stackOrientation = .horizontal
+        return properties
+    }
+
+    struct Cache {
+        var row: HStackLayout.Cache
+        var column: VStackLayout.Cache
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache(row: row.makeCache(subviews: subviews), column: column.makeCache(subviews: subviews))
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        row.updateCache(&cache.row, subviews: subviews)
+        column.updateCache(&cache.column, subviews: subviews)
+    }
+
+    private func stacks(_ proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> Bool {
+        if stackForTextSize { return true }
+        guard let width = proposal.width, width.isFinite else { return false }
+        return row.sizeThatFits(proposal: .unspecified, subviews: subviews, cache: &cache.row).width > width
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        if stacks(proposal, subviews: subviews, cache: &cache) {
+            let tight = ProposedViewSize(width: proposal.width, height: nil)
+            return column.sizeThatFits(proposal: tight, subviews: subviews, cache: &cache.column)
+        }
+        return row.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache.row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        if stacks(proposal, subviews: subviews, cache: &cache) {
+            let tight = ProposedViewSize(width: proposal.width, height: nil)
+            column.placeSubviews(in: bounds, proposal: tight, subviews: subviews, cache: &cache.column)
         } else {
-            HStack(alignment: verticalAlignment, spacing: spacing, content: content)
+            row.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache.row)
         }
     }
 }

@@ -111,24 +111,34 @@ final class ScreenshotWalkUITests: XCTestCase {
 
         // Welcome
         tap(app.buttons["Create Account"].firstMatch, "Create Account")
-        typeIntoTextField("Enter your first name", "Arafat")
-        typeIntoTextField("Enter your last name", "Hossain")
+        typeIntoTextField("First name", "Arafat")
+        typeIntoTextField("Last name", "Hossain")
         snap("02-step1-name-light")
         tap(app.buttons["Next"].firstMatch, "Next (step 1)")
 
-        // Step 2 — basic info: menu pickers + gender chip
+        // Step 2 — type a birthday directly and correct an impossible date.
         require(app.staticTexts["Basic Info"].firstMatch, "Step 2 header")
-        // All three picks are index 1 — the panel's first item — at one shared
-        // offset: January 1, 2013 is a valid 13-year-old date. pickInline
-        // asserts the row label changed: a missed geometry tap used to leave
-        // the birthday empty, Next silently disabled (GradientButton guards
-        // its action), and the walk died two steps later on 'yourname'.
-        pickInline("Month", "January")
-        pickInline("Day", "1")
-        pickInline("Year", "2013")
+        let month = app.textFields["signup-birthday-month"]
+        let day = app.textFields["signup-birthday-day"]
+        let year = app.textFields["signup-birthday-year"]
+        let birthdayKeyboardAction = app.buttons["signup-birthday-keyboard-action"]
+        let birthdayNext = app.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier != %@", "Next", "signup-birthday-keyboard-action")).firstMatch
+
+        focusAndType(month, "birthday month", "02")
+        focusAndType(day, "birthday day", "30")
+        focusAndType(year, "birthday year", "1990")
+        require(app.staticTexts["Enter a real birthday."].firstMatch, "birthday validation error")
+        XCTAssertFalse(birthdayNext.isEnabled, "Step 2 allowed an impossible birthday")
+
+        let erase = XCUIKeyboardKey.delete.rawValue
+        focusAndType(day, "birthday day correction", erase + erase + "28")
+        if birthdayKeyboardAction.exists { birthdayKeyboardAction.tap() }
+        inertDismiss()
+        waitEnabled(birthdayNext, "Next (valid birthday)")
         tap(app.buttons["Female"].firstMatch, "Female chip")
         snap("03-step2-basicinfo-light")
-        tap(app.buttons["Next"].firstMatch, "Next (step 2)")
+        tap(birthdayNext, "Next (step 2)")
 
         // Step 3 — address (custom unique handle)
         require(app.staticTexts["Choose your GrapMail address"].firstMatch, "Step 3 header", timeout: 10)
@@ -168,40 +178,24 @@ final class ScreenshotWalkUITests: XCTestCase {
                       "checkpoint verdict never arrived — widget unsolved (test keys not configured / no hand to solve it) or the verdict call failed")
         tap(verifyContinue, "Continue (post-verification)")
 
-        // Step 5 — terms: the gate is REAL scroll detection. The document is
-        // a fixed 300pt card with its OWN inner ScrollView. Swiping the text
-        // element or dragging a coordinate inside the card scrolls the OUTER
-        // WizardScaffold page instead of the inner doc, so scrolledToEnd
-        // never fires and the agree checkbox stays disabled. The reliable
-        // primitive is XCUIElement.swipeUp() on the inner ScrollView itself —
-        // identified as the only scroll view about 300pt tall (the outer page
-        // fills the screen). Repeat until the gate opens.
+        // Step 5 — test the document's own scroll area and explicit acceptance.
         let docHeader = app.staticTexts["GrapMail Terms of Service"].firstMatch
         require(docHeader, "Terms document", timeout: 8)
-        let docScroll = app.scrollViews.allElementsBoundByIndex.first { $0.frame.height < 340 }
-        XCTAssertNotNil(docScroll, "terms document inner ScrollView not found")
-        let create = app.buttons["Create Account"].firstMatch
-        require(create, "Create Account (terms)", timeout: 6)
-        for _ in 1..<8 {
-            if create.isEnabled { break }
-            docScroll?.swipeUp(velocity: .slow)
-            usleep(500_000)
+        let docScroll = require(app.scrollViews["signup-terms-document"].firstMatch, "Terms summary scroll view")
+        let agree = require(app.buttons["signup-terms-agreement"].firstMatch, "Terms and Privacy Policy checkbox")
+        let create = require(app.buttons["Create Account"].firstMatch, "Create Account (terms)")
+        XCTAssertFalse(create.isEnabled, "Create Account enabled before acceptance")
+        for _ in 1..<8 where !agree.isEnabled {
+            docScroll.swipeUp(velocity: .slow)
         }
-        sleep(1)
-        // The agree line is a CONCATENATED Text ("I agree to the " +
-        // "Terms of Service" + " and " + "Privacy Policy"), which SwiftUI
-        // exposes as ONE static text whose label is the whole sentence - so
-        // an exact "I agree to the " query never matched (the 'missing: Agree
-        // card' failure). Match on the stable prefix.
-        let agree = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "I agree to the")).firstMatch
-        tap(agree, "Agree card")
-        // The tap only toggles once scrolledToEnd enabled the checkbox; prove
-        // the gate opened by the Create Account button becoming enabled before
-        // tapping it, so a stuck scroll fails HERE with a clear reason rather
-        // than two steps later as 'missing: Human verification'.
-        XCTAssertTrue(create.waitForExistence(timeout: 4) && create.isEnabled,
-                      "Create Account still disabled — the agree gate never opened (scrolledToEnd false)")
+        waitEnabled(agree, "Terms and Privacy Policy checkbox")
+        agree.tap()
+        waitEnabled(create, "Create Account after acceptance")
+        XCTAssertEqual(agree.value as? String, "Accepted")
+        agree.tap()
+        XCTAssertFalse(create.isEnabled, "Clearing acceptance did not disable Create Account")
+        agree.tap()
+        waitEnabled(create, "Create Account after accepting again")
         snap("06-step5-terms-light")
         create.tap()
 
@@ -724,34 +718,6 @@ final class ScreenshotWalkUITests: XCTestCase {
             snap(shot)
         }
         app.terminate()
-    }
-
-    /// Open an inline picker and choose `option` (always the panel's first
-    /// item: January / 1 / 2013 = a valid 13-year-old date). Tap the option
-    /// ELEMENT, not a measured coordinate: the option lives in a clipped
-    /// animated ScrollView, and a coordinate tap taken from `opt.frame`
-    /// landed just outside the clip and never selected (the walk stalled at
-    /// step 2 with an empty birthday, disabling 'Next'). XCUITest's element
-    /// tap hits the option's real center and closes the panel.
-    ///
-    /// The pick is NOT verified by re-reading the row: selecting an option
-    /// changes the row's label away from `placeholder`, which makes the
-    /// `buttons[placeholder]` query resolve to zero, and reading `.label` on
-    /// it throws 'No matches found for ... IN identifiers' (that throw, not a
-    /// real UI bug, failed the walk). Instead the whole birthday is proven
-    /// valid downstream: 'Next (step 2)' only enables when it is, and the
-    /// Step 3 header the walk requires right after is the pass/fail gate.
-    private func pickInline(_ placeholder: String, _ option: String) {
-        app.swipeDown() // page to top — stable frames, no drift between taps
-        sleep(1)
-        let row = app.buttons[placeholder].firstMatch
-        tap(row, "picker \(placeholder)")
-        sleep(1) // panel expansion settles
-        let opt = app.buttons[option].firstMatch
-        // If the panel didn't open on the first row tap, tap once more.
-        if !opt.waitForExistence(timeout: 3) { tap(row, "re-open \(placeholder)") }
-        require(opt, "option \(option) in \(placeholder) panel", timeout: 4).tap()
-        sleep(1) // panel collapse settles before the next picker opens
     }
 
     /// Open one Account Security hub row, snapshot the screen it lands on,

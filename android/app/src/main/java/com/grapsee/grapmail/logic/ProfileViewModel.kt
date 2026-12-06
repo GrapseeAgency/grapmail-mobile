@@ -173,7 +173,7 @@ class ProfileViewModel @JvmOverloads constructor(
                 if (!SessionStore.isCurrent(context, session.id)) return@launch
                 if (cached != null) {
                     _state.update { it.copy(profile = cached, loading = false, fatal = null) }
-                    com.grapsee.grapmail.data.MailDisplayPrefs.apply(context, cached.settings)
+                    com.grapsee.grapmail.data.MailDisplayPrefs.apply(context, session.address, cached.settings)
                 }
             }
             _state.update { it.copy(loading = it.profile == null) }
@@ -191,7 +191,8 @@ class ProfileViewModel @JvmOverloads constructor(
                         profileLoadedAt = android.os.SystemClock.elapsedRealtime()
                         MailStore.putProfile(context, session.id, fresh)
                     }
-                    com.grapsee.grapmail.data.MailDisplayPrefs.apply(getApplication(), fresh?.settings)
+                    if (!SessionStore.isCurrent(context, session.id)) return@launch
+                    com.grapsee.grapmail.data.MailDisplayPrefs.apply(context, session.address, fresh?.settings)
                     if (fresh != null && fresh.avatarUrl != state.value.profile?.avatarUrl) {
                         avatarLoad?.cancel()
                         avatarLoad = null
@@ -241,14 +242,14 @@ class ProfileViewModel @JvmOverloads constructor(
                 }
             }
                 .onSuccess { bytes ->
-                    if (state.value.profile?.avatarUrl == url) {
+                    if (SessionStore.isCurrent(getApplication(), session.id) && state.value.profile?.avatarUrl == url) {
                         _state.update { it.copy(avatar = bytes, avatarTried = true) }
                         AvatarPhoto.cache(getApplication(), session, bytes)
                     }
                 }
                 .onFailure { e ->
                     if (e is kotlinx.coroutines.CancellationException) throw e
-                    if (state.value.profile?.avatarUrl != url) return@onFailure
+                    if (!SessionStore.isCurrent(getApplication(), session.id) || state.value.profile?.avatarUrl != url) return@onFailure
                     val none = (e as? ApiException)?.code == "NO_AVATAR"
                     _state.update {
                         it.copy(
@@ -294,7 +295,8 @@ class ProfileViewModel @JvmOverloads constructor(
                         profileLoadedAt = android.os.SystemClock.elapsedRealtime()
                         MailStore.putProfile(context, session.id, it)
                     }
-                    com.grapsee.grapmail.data.MailDisplayPrefs.apply(getApplication(), resp.profile?.settings)
+                    if (!SessionStore.isCurrent(context, session.id)) return@launch
+                    com.grapsee.grapmail.data.MailDisplayPrefs.apply(context, session.address, resp.profile?.settings)
                     _state.update {
                         it.copy(
                             busy = false,

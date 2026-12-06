@@ -372,7 +372,9 @@ object MailStore {
 
     /** Drop a message's pairs when the message itself goes away, so a permanent
      *  delete cannot leave a ghost label keyed on an id nothing has any more. */
-    suspend fun forgetAssignments(messageId: String) = mutex.withLock {
+    suspend fun forgetAssignments(messageId: String, sessionContext: android.content.Context? = null,
+                                  sessionId: String? = null) = mutex.withLock {
+        if (sessionId != null && (sessionContext == null || !SessionStore.isCurrent(sessionContext, sessionId))) return@withLock
         assignments = assignments?.minus(messageId)
     }.also { scheduleSnapshotWrite() }
 
@@ -536,14 +538,18 @@ object MailStore {
             page
         } }
 
-    suspend fun forgetBody(id: String) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    suspend fun forgetBody(id: String, sessionContext: android.content.Context? = null,
+                           sessionId: String? = null) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val context = sessionContext ?: appContext
+        val ownerId = sessionId ?: context?.let { SessionStore.snapshot(it)?.id }
         mutex.withLock {
+            if (ownerId != null && (context == null || !SessionStore.isCurrent(context, ownerId))) return@withLock
             bodies.remove(id)
             attachmentsByMessage.remove(id)
-            appContext?.let { context ->
+            if (context != null) {
                 evictDiskEntries(context, { it.id == id }, includeBodies = false)
-                SessionStore.snapshot(context)?.let { session ->
-                    android.util.AtomicFile(notificationFile(context, id, session.id)).delete()
+                if (ownerId != null) {
+                    android.util.AtomicFile(notificationFile(context, id, ownerId)).delete()
                 }
             }
         }

@@ -162,10 +162,7 @@ struct GMAvatarView: View, Equatable {
                     .minimumScaleFactor(0.5)
                     .foregroundColor(GM.onPrimary)
             } else {
-                Image(systemName: "person.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size * 0.5, height: size * 0.5)
+                GrapSymbol(.account, size: size * 0.5)
                     .foregroundColor(GM.onPrimary)
             }
             if colorScheme == .dark {

@@ -2,6 +2,7 @@
 
 package com.grapsee.grapmail.ui.screens.account
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -35,10 +36,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddCircleOutline
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -271,7 +268,7 @@ private fun ChooserContent(
             ) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Rounded.AddCircleOutline,
+                        GrapGlyph.AddCircle.vector,
                         contentDescription = null,
                         tint = palette.primarySolid,
                         modifier = Modifier.size(28.dp),
@@ -406,7 +403,7 @@ private fun ChooserRow(
         Box {
             IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    Icons.Rounded.MoreVert,
+                    GrapGlyph.MoreVertical.vector,
                     contentDescription = stringResource(R.string.wb_chooser_more_options, name),
                     tint = palette.textSecondary,
                 )
@@ -418,7 +415,7 @@ private fun ChooserRow(
             ) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.wb_remove_from_device), style = Body, color = palette.textPrimary) },
-                    leadingIcon = { Icon(Icons.Rounded.PersonRemove, contentDescription = null, tint = palette.textSecondary) },
+                    leadingIcon = { Icon(GrapGlyph.AccountRemove.vector, contentDescription = null, tint = palette.textSecondary) },
                     onClick = {
                         menuOpen = false
                         confirmRemove = true

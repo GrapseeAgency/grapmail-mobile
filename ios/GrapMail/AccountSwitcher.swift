@@ -24,6 +24,11 @@ struct AccountSwitcher: View {
 
     private var displayedAddress: String? { activeAddress ?? accounts.first?.address }
 
+    private var preferredHeight: CGFloat {
+        let rows = CGFloat(278 + (accountsExpanded ? accounts.count * 48 + 59 : 0))
+        return min(478, rows * min(max(textScale, 1), 1.6))
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 3) {
@@ -40,7 +45,7 @@ struct AccountSwitcher: View {
                             Text("GrapMail Account").gmFont(12).foregroundStyle(GM.textSecondary)
                         }
                         Spacer(minLength: 2)
-                        Image(systemName: accountsExpanded ? "chevron.up" : "chevron.down")
+                        GrapInterfaceIcon(accountsExpanded ? "chevron.up" : "chevron.down")
                             .gmFont(13, .semibold, maxSize: 24).foregroundStyle(GM.textSecondary)
                     }
                     .frame(minHeight: 54)
@@ -64,7 +69,7 @@ struct AccountSwitcher: View {
             .padding(12)
         }
         .scrollBounceWhenNeeded()
-        .frame(width: 320, height: min(478, CGFloat(278 + (accountsExpanded ? accounts.count * 48 + 59 : 0))) * min(max(textScale, 1), 1.6))
+        .frame(idealWidth: 320, maxWidth: 320, idealHeight: preferredHeight, maxHeight: preferredHeight)
         .background {
             LinearGradient(colors: [GM.cardAlt, GM.card], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
@@ -100,7 +105,7 @@ struct AccountSwitcher: View {
                     .lineLimit(dts.isAccessibilitySize ? nil : 1).truncationMode(.middle)
                 Spacer(minLength: 2)
                 if active {
-                    Image(systemName: "checkmark").gmFont(15, .bold)
+                    GrapInterfaceIcon("checkmark").gmFont(15, .bold)
                         .foregroundStyle(GM.successInk).accessibilityHidden(true)
                 } else if let unread = unreads[account.address], unread > 0 {
                     Text(unread > 99 ? "99+" : String(unread)).gmFont(11, .semibold)
@@ -129,10 +134,10 @@ struct AccountSwitcher: View {
                         handler: @escaping () -> Void) -> some View {
         Button(action: handler) {
             HStack(spacing: 12) {
-                Image(systemName: icon).gmFont(16, .medium).frame(width: min(iconColumn, 48))
+                GrapInterfaceIcon(icon).gmFont(16, .medium).frame(width: min(iconColumn, 48))
                 Text(title).gmFont(14, destructive ? .semibold : .medium)
                 Spacer()
-                if chevron { Image(systemName: "chevron.right").gmFont(11, .semibold, maxSize: 24).flipsForRightToLeftLayoutDirection(true) }
+                if chevron { GrapInterfaceIcon("chevron.right", size: 11, maximumSize: 24) }
             }
             .foregroundStyle(destructive ? GM.error : GM.textPrimary)
             .padding(.horizontal, 10)
@@ -179,9 +184,9 @@ struct AccountSwitcher: View {
 
 extension View {
     @ViewBuilder
-    func keepAccountPopover() -> some View {
+    func accountSwitcherPresentation() -> some View {
         if #available(iOS 16.4, *) {
-            presentationCompactAdaptation(.popover)
+            presentationCompactAdaptation(.sheet)
                 .presentationBackground(GM.card)
         } else {
             self

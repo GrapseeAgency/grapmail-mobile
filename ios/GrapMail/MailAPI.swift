@@ -132,6 +132,7 @@ struct MailMessageFull: Codable, Identifiable {
     var from: MailPerson?
     var to: [String] = []
     var cc: [String] = []
+    var bcc: [String] = []
     var subject: String?
     var snippet: String?
     var isRead = false
@@ -152,7 +153,7 @@ struct MailMessageFull: Codable, Identifiable {
     var attachments: [MailAttachment] = []
 
     private enum CodingKeys: String, CodingKey {
-        case id, threadId, direction, status, from, to, cc, subject, snippet,
+        case id, threadId, direction, status, from, to, cc, bcc, subject, snippet,
              isRead, isStarred, hasAttachments, unsubscribe, isE2eEncrypted,
              createdAt, bodyText, bodyHtml, hasHtml, inReplyTo, sizeBytes, e2eEnvelope,
              attachments
@@ -166,6 +167,7 @@ struct MailMessageFull: Codable, Identifiable {
         from = c.lenientOpt(.from)
         to = c.lenient(.to, [])
         cc = c.lenient(.cc, [])
+        bcc = c.lenient(.bcc, [])
         subject = c.lenientOpt(.subject)
         snippet = c.lenientOpt(.snippet)
         isRead = c.lenient(.isRead, false)
@@ -349,16 +351,18 @@ struct MailThreadResponse: Decodable {
 /// means "there is no formatted view", not "the field went missing".
 struct MailBodyResponse: Decodable {
     var success = true
+    var draftHtml: String?
     var bodyHtml: String?
     var bodyText: String?
     var blockedImages = 0
     var hasHtml = false
 
     private enum CodingKeys: String, CodingKey {
-        case success, bodyHtml, html, bodyText, text, blockedImages, remoteImageCount, hasHtml
+        case draftHtml, success, bodyHtml, html, bodyText, text, blockedImages, remoteImageCount, hasHtml
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        draftHtml = c.lenientOpt(.draftHtml)
         success = c.lenient(.success, true)
         bodyHtml = c.lenientOpt(.bodyHtml) ?? c.lenientOpt(.html)
         bodyText = c.lenientOpt(.bodyText) ?? c.lenientOpt(.text)
@@ -1066,14 +1070,16 @@ struct MailSendResponse: Decodable {
 
 struct MailDraftResponse: Decodable {
     var success = false
+    var attachmentsSaved = false
     var id: String?
     var threadId: String?
     var error: String?
     var code: String?
 
-    private enum CodingKeys: String, CodingKey { case success, id, threadId, error, code }
+    private enum CodingKeys: String, CodingKey { case attachmentsSaved, success, id, threadId, error, code }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        attachmentsSaved = c.lenient(.attachmentsSaved, false)
         success = c.lenient(.success, false)
         id = c.lenientOpt(.id)
         threadId = c.lenientOpt(.threadId)
@@ -1389,6 +1395,8 @@ struct MailSendRequest: Encodable {
 struct MailDraftRequest: Encodable {
     var to: [String] = []
     var cc: [String] = []
+    var bcc: [String] = []
+    var attachmentIds: [String]? = nil
     var subject: String = ""
     var bodyText: String = ""
     var bodyHtml: String? = nil
@@ -1597,8 +1605,8 @@ extension ApiClient {
     /// as `remoteImages=true` only when the person asked for this message's remote
     /// images. Throws like every other call — the model decides what the
     /// reader falls back to (the stripped-text branch it always had).
-    static func mailBody(token: String, id: String, allowImages: Bool) async throws -> MailBodyResponse {
-        let query = "?preserveDesign=true" + (allowImages ? "&remoteImages=true" : "")
+    static func mailBody(token: String, id: String, allowImages: Bool, editingDraft: Bool = false) async throws -> MailBodyResponse {
+        let query = "?preserveDesign=true" + (allowImages ? "&remoteImages=true" : "") + (editingDraft ? "&editingDraft=true" : "")
         return try await mailGet("/message/\(id.percentEncodedPath())/html\(query)", bearer: token)
     }
 
@@ -1612,34 +1620,34 @@ extension ApiClient {
         if action == .snooze, let until {
             body = try encoder.encode(MailSnoozeRequest(until: until))
         }
-        return try await request(
+        let response: MailMessageResponse = try await request(
             "\(mailBase)/message/\(id.percentEncodedPath())/\(action.apiValue)",
             method: "PATCH", body: body, bearer: token)
+        guard response.success else { throw ApiError.http(status: 200, code: nil, message: "") }
+        return response
     }
 
     /// Permanent destruction, valid only from Trash.
     static func mailDeletePermanent(token: String, id: String) async throws {
-        _ = try await request(
+        let response: MailMessageResponse = try await request(
             "\(mailBase)/message/\(id.percentEncodedPath())",
-            method: "DELETE", bearer: token) as MailSendResponse
+            method: "DELETE", bearer: token)
+        guard response.success else { throw ApiError.http(status: 200, code: nil, message: "") }
     }
 
-    /// Remove one message row by id. Same DELETE route as above; this
-    /// wrapper exists so the CALLER'S INTENT is named — a draft that was
-    /// just sent is not mail being destroyed, it is the copy the person
-    /// already replaced. Send-then-delete, never the reverse: deleting
-    /// first would lose the mail if the send fails.
+    /// Remove the saved draft after the server accepts its replacement.
     static func mailDeleteMessage(token: String, id: String) async throws {
-        _ = try await request(
-            "\(mailBase)/message/\(id.percentEncodedPath())",
-            method: "DELETE", bearer: token) as MailSendResponse
+        let response: MailMessageResponse = try await request(
+            "\(mailBase)/message/\(id.percentEncodedPath())?draft=1",
+            method: "DELETE", bearer: token)
+        guard response.success else { throw ApiError.http(status: 200, code: nil, message: "") }
     }
 
     /// `POST /send`, with an `Idempotency-Key` (SendKeys.swift): if the answer
     /// to a send is lost and the same message goes again, the server replays
     /// the first answer instead of sending a second email.
     static func mailSend(token: String, _ req: MailSendRequest) async throws -> MailSendResponse {
-        let body = try encoder.encode(req)
+        let body = try encodedSendBody(req)
         guard let url = URL(string: "\(base)\(mailBase)/send") else {
             throw ApiError.http(status: -1, code: nil, message: "Bad URL")
         }
@@ -1648,18 +1656,35 @@ extension ApiClient {
         request.setValue(SendKeys.shared.key(for: body), forHTTPHeaderField: "Idempotency-Key")
         request.httpBody = body
         let (data, http) = try await authenticatedResponse(for: request, bearer: token)
-        // The server answered, so this send is finished either way; a 5xx was
-        // not remembered there and may be retried with the same key.
-        if http.statusCode < 500 { SendKeys.shared.settle(body) }
         guard http.statusCode < 400 else {
-            throw mailFailure(data: data, http: http)
+            let error = mailFailure(data: data, http: http)
+            // Keep the key while the original request is still in progress.
+            if case .http(let status, let code, _) = error, (400..<500).contains(status),
+               status != 408, code != "SEND_IN_PROGRESS" {
+                SendKeys.shared.settle(body)
+            }
+            throw error
         }
-        return try decoder.decode(MailSendResponse.self, from: data)
+        let result = try decodeSendReceipt(data, status: http.statusCode)
+        SendKeys.shared.settle(body)
+        return result
     }
 
     /// The exact JSON body `mailSend` would post, for the Outbox to store.
     static func encodedSendBody(_ req: MailSendRequest) throws -> Data {
-        try encoder.encode(req)
+        let sendEncoder = JSONEncoder()
+        // Both the app's retry key and the server's request fingerprint use the body bytes.
+        sendEncoder.outputFormatting = .sortedKeys
+        return try sendEncoder.encode(req)
+    }
+
+    private static func decodeSendReceipt(_ data: Data, status: Int) throws -> MailSendResponse {
+        guard let receipt = try? decoder.decode(MailSendResponse.self, from: data),
+              receipt.success, receipt.id?.nilIfBlank() != nil,
+              let verdict = receipt.status, ["sent", "delivered", "sending", "queued", "scheduled"].contains(verdict) else {
+            throw ApiError.http(status: status, code: "SEND_UNCONFIRMED", message: "")
+        }
+        return receipt
     }
 
     /// `POST /send` for an Outbox item: the stored body and the key minted with
@@ -1676,12 +1701,17 @@ extension ApiClient {
         guard http.statusCode < 400 else {
             throw mailFailure(data: data, http: http)
         }
-        return try decoder.decode(MailSendResponse.self, from: data)
+        return try decodeSendReceipt(data, status: http.statusCode)
     }
 
     static func mailDraft(token: String, _ req: MailDraftRequest) async throws -> MailDraftResponse {
-        try await request("\(mailBase)/draft", method: "POST",
-                          body: try encoder.encode(req), bearer: token)
+        let draft: MailDraftResponse = try await request("\(mailBase)/draft", method: "POST",
+                                                         body: try encoder.encode(req), bearer: token)
+        guard draft.success, draft.id?.nilIfBlank() != nil else {
+            throw ApiError.http(status: 200, code: draft.code,
+                                message: draft.error ?? String(localized: "The draft was not saved."))
+        }
+        return draft
     }
 
     static func mailLabels(_ token: String) async throws -> MailLabelsResponse {
@@ -2140,13 +2170,19 @@ struct MailScheduledResponse: Decodable {
 extension ApiClient {
     /// `GET /grapmail/scheduled` — the account's future sends, soonest first.
     static func mailScheduledList(_ token: String) async throws -> MailScheduledResponse {
-        try await request("\(mailBase)/scheduled", bearer: token)
+        let response: MailScheduledResponse = try await request("\(mailBase)/scheduled", bearer: token)
+        guard response.success == true, response.messages != nil else {
+            throw ApiError.http(status: 200, code: nil, message: "")
+        }
+        return response
     }
 
     /// `DELETE /grapmail/scheduled/:id` — take one future send back. The
     /// server clears `scheduled_at`, so the worker will never deliver it.
     static func mailScheduledCancel(_ token: String, id: String) async throws -> MailScheduledResponse {
-        try await request("\(mailBase)/scheduled/\(id.percentEncodedPath())",
-                          method: "DELETE", bearer: token)
+        let response: MailScheduledResponse = try await request("\(mailBase)/scheduled/\(id.percentEncodedPath())",
+                                                                 method: "DELETE", bearer: token)
+        guard response.success == true else { throw ApiError.http(status: 200, code: nil, message: "") }
+        return response
     }
 }

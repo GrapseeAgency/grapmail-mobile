@@ -11,9 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** An uploaded image waiting to be placed in the editor (see insertImage in the HTML). */
 internal data class InlineImage(val contentId: String, val preview: String, val alt: String, val width: Int)
@@ -29,9 +31,16 @@ private class DraftEditorState {
     var renderedHtml: String? = null
     var text = ""
     var html: String? = null
+    var bodyFontSize = 16
+    private var appliedFontSize = 0
 
     fun sync(view: WebView) {
-        if (!ready || (renderedText == text && renderedHtml == html)) return
+        if (!ready) return
+        if (bodyFontSize != appliedFontSize) {
+            appliedFontSize = bodyFontSize
+            view.evaluateJavascript("document.documentElement.style.setProperty('--gm-draft-font', '${bodyFontSize}px');", null)
+        }
+        if (renderedText == text && renderedHtml == html) return
         renderedText = text
         renderedHtml = html
         val arguments = JSONArray().put(text).put(html.orEmpty())
@@ -40,10 +49,8 @@ private class DraftEditorState {
 }
 
 /**
- * The formatting editor. Its text follows the system font size the same way
- * the reader's HTML body does ([mailTextZoom]: the composition's font scale,
- * capped at 200 %), so switching between the plain field and this editor
- * never changes the size of what the person is typing.
+ * Match the native composer's 16 sp body, including Android's nonlinear
+ * text scaling. Apply it to the draft field so the toolbar keeps its height.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -59,6 +66,7 @@ internal fun ComposeFormattingEditor(
     onTextInserted: () -> Unit = {},
     onDragDrop: ((DragEvent) -> Boolean)? = null,
     onDragHover: (Boolean) -> Unit = {},
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     val state = remember { DraftEditorState() }
     val currentChange = rememberUpdatedState(onChange)
@@ -67,7 +75,8 @@ internal fun ComposeFormattingEditor(
     val currentTextInserted = rememberUpdatedState(onTextInserted)
     val currentDrop = rememberUpdatedState(onDragDrop)
     val currentHover = rememberUpdatedState(onDragHover)
-    val textZoom = mailTextZoom(LocalDensity.current.fontScale)
+    val currentFocusChange = rememberUpdatedState(onFocusChange)
+    val bodyFontSize = with(LocalDensity.current) { 16.sp.toDp().value.roundToInt() }
     AndroidView(
         modifier = modifier,
         factory = { context ->
@@ -77,7 +86,8 @@ internal fun ComposeFormattingEditor(
             view.settings.allowFileAccess = false
             view.settings.allowContentAccess = false
             view.settings.blockNetworkLoads = true
-            view.settings.textZoom = textZoom
+            view.settings.useWideViewPort = true
+            view.settings.textZoom = 100
             view.addJavascriptInterface(object {
                 @JavascriptInterface
                 fun changed(payload: String) {
@@ -90,6 +100,11 @@ internal fun ComposeFormattingEditor(
                         state.renderedHtml = rich
                         currentChange.value(plain, rich)
                     }
+                }
+
+                @JavascriptInterface
+                fun editingFocus(focused: Boolean) {
+                    view.post { currentFocusChange.value(focused) }
                 }
 
                 @JavascriptInterface
@@ -124,7 +139,7 @@ internal fun ComposeFormattingEditor(
             view
         },
         update = { view ->
-            if (view.settings.textZoom != textZoom) view.settings.textZoom = textZoom
+            state.bodyFontSize = bodyFontSize
             state.text = text
             state.html = html
             state.sync(view)
@@ -143,6 +158,7 @@ internal fun ComposeFormattingEditor(
         onRelease = { view ->
             state.ready = false
             view.setOnDragListener(null)
+            view.onFocusChangeListener = null
             view.removeJavascriptInterface("GrapMailDraft")
             view.destroy()
         },

@@ -10,15 +10,21 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.grapsee.grapmail.ui.components.GrapGlyph
+import com.grapsee.grapmail.ui.components.GrapIconBadge
+import com.grapsee.grapmail.ui.components.GrapIconTone
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,38 +40,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.AllInbox
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.rounded.MailOutline
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Report
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -140,7 +114,6 @@ import com.grapsee.grapmail.data.title
 import com.grapsee.grapmail.logic.FeatureTipId
 import com.grapsee.grapmail.logic.FeatureTipsStore
 import com.grapsee.grapmail.logic.MailboxViewModel
-import com.grapsee.grapmail.ui.components.BoxTab
 import com.grapsee.grapmail.ui.components.CountBadge
 import com.grapsee.grapmail.ui.components.FeatureTipAnchor
 import com.grapsee.grapmail.ui.components.FeatureTipsSessionEffect
@@ -240,19 +213,13 @@ fun MailboxScreen(
     var showSenderSheet by remember { mutableStateOf(false) }
     var searchDraft by remember(state.box) { mutableStateOf(state.query) }
     var selectedCategory by remember(state.box) { mutableStateOf<String?>(null) }
-    // Good morning card (ui/mailfeatures/MorningCard.kt): the part of its
-    // summary that was tapped narrows the inbox to those rows, until its chip
-    // (or the same part again) clears it.
-    var digestFilter by remember(state.box) {
-        mutableStateOf<com.grapsee.grapmail.ui.mailfeatures.DigestFilter?>(null)
-    }
     // New-mail arrival (see MailArrivals): the row ids this list has already
     // shown, started afresh whenever it stops being the same list -- folder,
     // search, filter, sort, category. An account switch rebuilds this screen,
     // so it starts afresh then too. "Remove animations" skips the entrance.
     val arrivalsReduced = com.grapsee.grapmail.ui.components.rememberMotionReduced()
     val arrivals = remember(
-        state.box, state.query, state.filter, state.sort, selectedCategory, digestFilter,
+        state.box, state.query, state.filter, state.sort, selectedCategory,
         state.advFrom, state.advTo, state.advSubject, state.advFiles, state.advAfter, state.advBefore,
     ) { MailArrivals() }
     LaunchedEffect(listState, arrivals) {
@@ -279,7 +246,6 @@ fun MailboxScreen(
     // Mail settings → density, date format and time zone, applied to the rows
     // below. The saved copy draws the first frame; the account is re-read once
     // so a change made on the website shows up here too.
-    remember { com.grapsee.grapmail.data.MailDisplayPrefs.ensureLoaded(smartCtx) }
     LaunchedEffect(Unit) { com.grapsee.grapmail.data.MailDisplayPrefs.refresh(smartCtx) }
     var showFollowUps by remember { mutableStateOf(false) }
 
@@ -305,44 +271,26 @@ fun MailboxScreen(
         }
     }
 
-    // The on-device digest the Good morning card and the code chips read:
-    // mail that needs a reply (the rule shared with iOS -- see MailDigest),
-    // tracking mail, and sign-in codes from the last hour. Computed off the
-    // main thread and re-read each minute, so a code ages out of its window
-    // without a refresh. `followUpKeys` is every thread the follow-up memory
-    // is waiting on (not only the overdue set the banner counts), and
-    // `digestKnownSenders` the priority senders the categorizer knows.
-    var followUpKeys by remember { mutableStateOf(emptySet<String>()) }
-    var digestKnownSenders by remember { mutableStateOf(emptySet<String>()) }
-    val digestMe = state.accountAddress
-    val digestRows = state.rows
-    val digestBox = state.box
-    val digestTick by androidx.compose.runtime.produceState(0L) {
+    // Refresh code chips when a code expires, even if the mailbox stays open.
+    val inboxRows = state.rows
+    val inboxBox = state.box
+    val codeClock by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
         while (true) {
-            value = System.currentTimeMillis()
             kotlinx.coroutines.delay(60_000)
+            value = System.currentTimeMillis()
         }
     }
-    val digest by androidx.compose.runtime.produceState(
-        com.grapsee.grapmail.ui.mailfeatures.MailDigest.Empty,
-        digestRows, digestBox, followUpKeys, smartOn, digestTick, digestMe, digestKnownSenders,
+    val signInCodes by androidx.compose.runtime.produceState(
+        emptyMap<String, String>(), inboxRows, inboxBox, codeClock,
     ) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            com.grapsee.grapmail.ui.mailfeatures.MailDigest.of(
-                digestRows, digestBox, followUpKeys, smartOn, System.currentTimeMillis(),
-                me = digestMe, knownSenders = digestKnownSenders,
-            )
+            com.grapsee.grapmail.ui.mailfeatures.MailDigest.freshCodes(inboxRows, inboxBox, codeClock)
         }
     }
-    val morning = com.grapsee.grapmail.ui.mailfeatures.rememberMorningCardState(state.accountAddress)
-    // The card belongs to the primary, unfiltered Inbox only: not another
-    // folder, not a search, not a sort/filter, advanced or category view.
-    val morningEligible = state.box == MailBox.Inbox && state.query.isBlank() &&
+    val plainInbox = state.box == MailBox.Inbox && state.query.isBlank() &&
         state.filter == MailFilter.All && selectedCategory == null &&
         state.advFrom.isBlank() && state.advTo.isBlank() && state.advSubject.isBlank() &&
         !state.advFiles && state.advAfter.isBlank() && state.advBefore.isBlank()
-    val showMorning = morningEligible && morning.visible && state.hasRows
-    var morningCardPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var safetySlotPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Round 8 — C (round8-spec §3.6, §4.3 B): the one safety slot at the top
     // of the list — the "Finish securing your account" banner, or the safety
@@ -350,23 +298,13 @@ fun MailboxScreen(
     // off (no LocalSecurityCenterLinks is provided then).
     val safetySlot = com.grapsee.grapmail.ui.screens.security.rememberMailboxSafetySlot(
         address = state.accountAddress,
-        inbox = morningEligible,
+        inbox = plainInbox,
         selecting = state.selecting,
         searching = state.query.isNotBlank() || searchDraft.isNotBlank(),
         online = com.grapsee.grapmail.ui.components.rememberOnline(),
-        morningVisible = showMorning,
+        morningVisible = false,
     )
-    LaunchedEffect(showMorning) {
-        if (showMorning) {
-            // Inserted above a list resting at its top (a new period after a
-            // dismiss): bring it into view instead of parking it off screen.
-            if (listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) {
-                listState.scrollToItem(0)
-            }
-        } else {
-            digestFilter = null
-        }
-    }
+
 
     LaunchedEffect(searchDraft) {
         kotlinx.coroutines.delay(350)
@@ -447,6 +385,7 @@ fun MailboxScreen(
         !showSnoozeSheet && !showPermanentConfirm && !showSenderSheet && !showFollowUps
     val tipListAtTop by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
 
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
@@ -590,7 +529,6 @@ fun MailboxScreen(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    BoxTabRow(state.box, drawerCounts(state), vm::open)
                     if (state.box == com.grapsee.grapmail.data.MailBox.Inbox && smartOn) {
                         // F07 split inbox: the categories are read here, on the
                         // device, from each row's sender and subject — and the
@@ -617,19 +555,12 @@ fun MailboxScreen(
                 // computed off the hot path and refreshed when the screen
                 // resumes or the follow-up sheet closes.
                 var followUpCount by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-                suspend fun recountFollowUps(): Int {
-                    val (overdue, awaiting, known) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        // Settings → Follow-up reminders: off means no banner.
-                        val list = if (!followUpPrefs.followUpsEnabled) emptyList<Pair<String, String>>()
-                            else followUpPrefs.overdueAwaitingReplies(followUpPrefs.followUpDays)
-                        Triple(list, followUpPrefs.awaitingReplyKeys(), followUpPrefs.prioritySenders())
+                suspend fun recountFollowUps(): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    if (followUpPrefs.followUpsEnabled) {
+                        followUpPrefs.overdueAwaitingReplies(followUpPrefs.followUpDays).size
+                    } else {
+                        0
                     }
-                    // The Good morning card's "need a reply" reads every thread
-                    // still awaiting an answer, as iOS does -- not the overdue
-                    // set alone, which no longer counts on its own.
-                    followUpKeys = awaiting
-                    digestKnownSenders = known
-                    return overdue.size
                 }
                 androidx.compose.runtime.LaunchedEffect(followUpPrefs.followUpDays, showFollowUps) {
                     followUpCount = recountFollowUps()
@@ -784,12 +715,7 @@ fun MailboxScreen(
                                 }
                             }
                         }
-                        // The Good morning card's filter narrows what the category
-                        // chips left, the same local way.
-                        val shownRows = androidx.compose.runtime.remember(categoryRows, digestFilter, digest) {
-                            val f = digestFilter
-                            if (f == null) categoryRows else categoryRows.filter { digest.matches(f, it) }
-                        }
+                        val shownRows = categoryRows
                         // New mail lands above the rows already shown. A list at
                         // its very top stays at the top, so the arrival is seen
                         // rather than parked just above the viewport.
@@ -825,19 +751,6 @@ fun MailboxScreen(
                             // The box's own name is drawn above the card by the
                             // header, not as a scrolling row here: a title that
                             // scrolls away leaves the card unlabelled.
-                            if (showMorning) {
-                                item(key = "gm-morning-card", contentType = "morning") {
-                                    com.grapsee.grapmail.ui.mailfeatures.GoodMorningCard(
-                                        state = morning,
-                                        name = state.accountName,
-                                        digest = digest,
-                                        active = digestFilter,
-                                        onFilter = { digestFilter = it },
-                                        modifier = Modifier.onSizeChanged { morningCardPx = it.height },
-                                    )
-                                }
-                            }
-                            // Round 8 — C: the safety banner / nudge, below the greeting.
                             if (safetySlot.visible) {
                                 item(key = "gm-safety-slot", contentType = "safety") {
                                     Box(Modifier.fillMaxWidth().onSizeChanged { safetySlotPx = it.height }) {
@@ -940,10 +853,12 @@ fun MailboxScreen(
                                             // message you cannot edit or
                                             // send, which is a draft that
                                             // does not draft.
-                                            if (visibleBox == MailBox.Drafts) {
+                                            if (visibleBox != MailBox.Trash &&
+                                                (visibleBox == MailBox.Drafts || row.direction == "draft")
+                                            ) {
                                                 onOpenDraft(row.id)
                                             } else {
-                                                val tid = row.threadId
+                                                val tid = row.threadId.takeUnless { visibleBox == MailBox.Trash || row.status == "scheduled" }
                                                 onOpenThread(tid ?: row.id, tid != null, row.id)
                                             }
                                         },
@@ -953,7 +868,7 @@ fun MailboxScreen(
                                                 else com.grapsee.grapmail.data.MailAction.Star)
                                         },
                                         selecting = selectingRows,
-                                        signInCode = digest.codes[row.id],
+                                        signInCode = signInCodes[row.id],
                                     )
                                 }
                             }
@@ -982,17 +897,16 @@ fun MailboxScreen(
                     // themselves (shared bounds, item animation) are untouched.
                     FeatureTipAnchor(
                         FeatureTipId.Swipe, FeatureTipId.LongPress,
-                        // Shifted below the Good morning card when it is there, so
-                        // the tip still points at the first message row.
+                        // Keep the tip on the first row when the safety card is visible.
                         modifier = Modifier.align(Alignment.TopCenter)
                             .offset {
                                 androidx.compose.ui.unit.IntOffset(
                                     0,
-                                    (if (showMorning) morningCardPx else 0) + (if (safetySlot.visible) safetySlotPx else 0),
+                                    (if (safetySlot.visible) safetySlotPx else 0),
                                 )
                             }
                             .fillMaxWidth().height(76.dp),
-                        enabled = tipsClear && tipListAtTop && state.hasRows && !state.loading && digestFilter == null,
+                        enabled = tipsClear && tipListAtTop && state.hasRows && !state.loading,
                     )
                 }
             }
@@ -1174,67 +1088,89 @@ internal fun MailTopBar(
     val palette = LocalPalette.current
     var accountOpen by remember { mutableStateOf(false) }
     val tipContext = androidx.compose.ui.platform.LocalContext.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FeatureTipAnchor(FeatureTipId.Screener, enabled = tipsEnabled) {
-            androidx.compose.material3.IconButton(
-                onClick = {
-                    FeatureTipsStore.dismiss(tipContext, FeatureTipId.Screener)
-                    onMenu()
-                },
-                modifier = Modifier.testTag("mail-menu"),
-            ) {
-                Icon(Icons.Rounded.Menu, stringResource(R.string.mail_box_open_folders), tint = palette.textPrimary)
-            }
-        }
-        Box(Modifier.weight(1f)) { search() }
-        Box {
-            val accountLabel = stringResource(R.string.mail_box_account)
-            FeatureTipAnchor(FeatureTipId.Accounts, enabled = tipsEnabled && !accountOpen) {
-                androidx.compose.material3.IconButton(
-                    onClick = {
-                        FeatureTipsStore.dismiss(tipContext, FeatureTipId.Accounts)
-                        accountOpen = true
-                    },
-                    modifier = Modifier.semantics { contentDescription = accountLabel },
-                ) {
-                    if (accountPhoto == null && accountName.isBlank() && accountAddress.isNullOrBlank()) {
-                        Icon(Icons.Rounded.Person, null, tint = palette.textSecondary)
-                    } else {
-                        AccountPhoto(accountPhoto, accountName, accountAddress, 36.dp)
+    androidx.compose.ui.layout.Layout(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        content = {
+            Box {
+                FeatureTipAnchor(FeatureTipId.Screener, enabled = tipsEnabled) {
+                    androidx.compose.material3.IconButton(
+                        onClick = {
+                            FeatureTipsStore.dismiss(tipContext, FeatureTipId.Screener)
+                            onMenu()
+                        },
+                        modifier = Modifier.testTag("mail-menu"),
+                    ) {
+                        Icon(GrapGlyph.Menu.vector, stringResource(R.string.mail_box_open_folders), tint = palette.textPrimary)
                     }
                 }
             }
-            if (accountOpen) {
-                AccountSwitcherPopup(
-                    loadUnreads = loadUnreads,
-                    activeAddress = accountAddress,
-                    accountPhoto = accountPhoto,
-                    onDismiss = { accountOpen = false },
-                    onSwitch = {
-                        accountOpen = false
-                        onSwitchAccount(it)
-                    },
-                    onAddAccount = {
-                        accountOpen = false
-                        onAddAccount()
-                    },
-                    onProfile = {
-                        accountOpen = false
-                        onProfile()
-                    },
-                    onSettings = {
-                        accountOpen = false
-                        onSettings()
-                    },
-                    onSignOut = {
-                        accountOpen = false
-                        onSignOut()
-                    },
-                )
+            Box { search() }
+            Box {
+                val accountLabel = stringResource(R.string.mail_box_account)
+                FeatureTipAnchor(FeatureTipId.Accounts, enabled = tipsEnabled && !accountOpen) {
+                    androidx.compose.material3.IconButton(
+                        onClick = {
+                            FeatureTipsStore.dismiss(tipContext, FeatureTipId.Accounts)
+                            accountOpen = true
+                        },
+                        modifier = Modifier.semantics { contentDescription = accountLabel },
+                    ) {
+                        if (accountPhoto == null && accountName.isBlank() && accountAddress.isNullOrBlank()) {
+                            Icon(GrapGlyph.Account.vector, null, tint = palette.textSecondary)
+                        } else {
+                            AccountPhoto(accountPhoto, accountName, accountAddress, 36.dp)
+                        }
+                    }
+                }
+                if (accountOpen) {
+                    AccountSwitcherPopup(
+                        loadUnreads = loadUnreads,
+                        activeAddress = accountAddress,
+                        accountPhoto = accountPhoto,
+                        onDismiss = { accountOpen = false },
+                        onSwitch = {
+                            accountOpen = false
+                            onSwitchAccount(it)
+                        },
+                        onAddAccount = {
+                            accountOpen = false
+                            onAddAccount()
+                        },
+                        onProfile = {
+                            accountOpen = false
+                            onProfile()
+                        },
+                        onSettings = {
+                            accountOpen = false
+                            onSettings()
+                        },
+                        onSignOut = {
+                            accountOpen = false
+                            onSignOut()
+                        },
+                    )
+                }
             }
+    }) { children, constraints ->
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else 360.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val menu = children[0].measure(loose)
+        val account = children[2].measure(loose)
+        val inlineWidth = (width - menu.width - account.width).coerceAtLeast(0)
+        val stack = inlineWidth < maxOf(155.dp.roundToPx(), 14.sp.roundToPx() * 11)
+        val searchWidth = if (stack) width else inlineWidth
+        val field = children[1].measure(loose.copy(minWidth = searchWidth, maxWidth = searchWidth))
+        val controlsHeight = maxOf(menu.height, account.height)
+        val gap = if (stack) 4.dp.roundToPx() else 0
+        val height = if (stack) controlsHeight + gap + field.height else maxOf(controlsHeight, field.height)
+        val controlsRowHeight = if (stack) controlsHeight else height
+        layout(width, height) {
+            menu.placeRelative(0, (controlsRowHeight - menu.height) / 2)
+            account.placeRelative(width - account.width, (controlsRowHeight - account.height) / 2)
+            field.placeRelative(
+                if (stack) 0 else menu.width,
+                if (stack) controlsHeight + gap else (height - field.height) / 2,
+            )
         }
     }
 }
@@ -1260,6 +1196,10 @@ private fun AccountSwitcherPopup(
 ) {
     val palette = LocalPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    val window = androidx.compose.ui.platform.LocalConfiguration.current
+    val popupWidth = (window.screenWidthDp - 24).coerceIn(1, 330).dp
+    val popupHeight = (window.screenHeightDp - 24).coerceIn(1, 510).dp
+    val anchorGap = with(LocalDensity.current) { 6.dp.roundToPx() }
     // Sessions and the other accounts' unread counts load on entry, in the
     // background with a hard ceiling — a dead or slow session shows no pill
     // instead of holding the menu open.
@@ -1307,7 +1247,7 @@ private fun AccountSwitcherPopup(
         }
     }
     Popup(
-        popupPositionProvider = remember {
+        popupPositionProvider = remember(anchorGap) {
             object : androidx.compose.ui.window.PopupPositionProvider {
                 override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect,
                     windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
@@ -1318,7 +1258,7 @@ private fun AccountSwitcherPopup(
                         anchorBounds.left else anchorBounds.right - popupContentSize.width
                     val right = endAligned.coerceIn(0,
                         (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                    val top = (anchorBounds.bottom + 6).coerceAtMost(
+                    val top = (anchorBounds.bottom + anchorGap).coerceAtMost(
                         (windowSize.height - popupContentSize.height).coerceAtLeast(0))
                     return androidx.compose.ui.unit.IntOffset(right, top)
                 }
@@ -1341,8 +1281,8 @@ private fun AccountSwitcherPopup(
             }
             Column(
                 Modifier
-                    .width(330.dp)
-                    .heightIn(max = 510.dp)
+                    .width(popupWidth)
+                    .heightIn(max = popupHeight)
                     .shadow(12.dp, RoundedCornerShape(26.dp), clip = false)
                     .clip(RoundedCornerShape(26.dp))
                     .background(Brush.verticalGradient(listOf(palette.cardAlt, palette.card)))
@@ -1369,7 +1309,7 @@ private fun AccountSwitcherPopup(
                         )
                         Text(stringResource(R.string.mail_box_grapmail_account), fontSize = 11.sp, color = palette.textSecondary)
                     }
-                    Icon(Icons.Rounded.KeyboardArrowUp, null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Collapse.vector, null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
@@ -1396,7 +1336,7 @@ private fun AccountSwitcherPopup(
                             modifier = Modifier.weight(1f),
                         )
                         if (active) {
-                            Icon(Icons.Rounded.Check, stringResource(R.string.mail_box_active_account), tint = palette.successInk, modifier = Modifier.size(18.dp))
+                            Icon(GrapGlyph.Check.vector, stringResource(R.string.mail_box_active_account), tint = palette.successInk, modifier = Modifier.size(18.dp))
                         } else {
                             val unread = unreads[account.address]
                             if (unread != null && unread > 0) {
@@ -1423,7 +1363,7 @@ private fun AccountSwitcherPopup(
                             .background(palette.primarySolid.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Add, null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                        Icon(GrapGlyph.Add.vector, null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.mail_box_add_account), fontSize = 14.sp, fontWeight = FontWeight.Medium,
@@ -1431,8 +1371,8 @@ private fun AccountSwitcherPopup(
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
-                SwitcherActionRow(Icons.Rounded.Person, stringResource(R.string.mail_box_profile)) { onProfile() }
-                SwitcherActionRow(Icons.Rounded.Settings, stringResource(R.string.mail_drawer_settings)) { onSettings() }
+                SwitcherActionRow(GrapGlyph.Account.vector, stringResource(R.string.mail_box_profile)) { onProfile() }
+                SwitcherActionRow(GrapGlyph.Settings.vector, stringResource(R.string.mail_drawer_settings)) { onSettings() }
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
@@ -1441,7 +1381,7 @@ private fun AccountSwitcherPopup(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = palette.error, modifier = Modifier.size(20.dp))
+                    Icon(GrapGlyph.SignOut.vector, null, tint = palette.error, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.mail_box_sign_out), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.error)
                 }
@@ -1462,7 +1402,7 @@ private fun SwitcherActionRow(icon: androidx.compose.ui.graphics.vector.ImageVec
         Icon(icon, null, tint = palette.textPrimary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text(label, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = palette.textSecondary,
+        Icon(GrapGlyph.Chevron.vector, null, tint = palette.textSecondary,
             modifier = Modifier.size(18.dp))
     }
 }
@@ -1505,19 +1445,20 @@ internal fun SearchField(query: String, onQuery: (String) -> Unit, onFilter: () 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Search, null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+        Icon(GrapGlyph.Search.vector, null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
         androidx.compose.foundation.text.BasicTextField(
             cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
             value = query,
             onValueChange = onQuery,
-            maxLines = 1,
+            singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = palette.textPrimary),
             modifier = Modifier.weight(1f).testTag("mail-search")
                 .semantics { contentDescription = searchDescription },
             decorationBox = { inner ->
                 Box {
                     if (query.isEmpty()) {
-                        Text(stringResource(R.string.mail_box_search_placeholder), fontSize = 14.sp, color = palette.textTertiary)
+                        Text(stringResource(R.string.mail_box_search_placeholder), fontSize = 14.sp,
+                            color = palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     inner()
                 }
@@ -1538,28 +1479,6 @@ private fun LabelStrip(s: MailboxViewModel.MailboxUiState) {
         items(s.labels, key = { it.id }) { l ->
             LabelChip(l.name, l.unread, l.color, false)
         }
-    }
-}
-
-@Composable
-internal fun BoxTabRow(activeBox: MailBox, counts: Map<MailBox, Int?>, onSelect: (MailBox) -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
-            .testTag("mail-box-tabs"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BoxTab(MailBox.All.title, Icons.Outlined.Mail, palette.primarySolid, palette.tabBadgeAll,
-            counts[MailBox.All], activeBox == MailBox.All,
-            label = MailBox.All.displayTitle()) { onSelect(MailBox.All) }
-        BoxTab(MailBox.Starred.title, Icons.Outlined.StarBorder, palette.star, palette.tabBadgeStarred,
-            counts[MailBox.Starred], activeBox == MailBox.Starred,
-            label = MailBox.Starred.displayTitle()) { onSelect(MailBox.Starred) }
-        BoxTab(MailBox.Sent.title, Icons.AutoMirrored.Rounded.Send, palette.tabTintSent, palette.tabBadgeSent,
-            counts[MailBox.Sent], activeBox == MailBox.Sent,
-            label = MailBox.Sent.displayTitle()) { onSelect(MailBox.Sent) }
     }
 }
 
@@ -1654,9 +1573,9 @@ internal fun MailBottomBar(
                 .background(palette.card)
                 .testTag("mail-tabs"),
         ) {
-            MailBarItem(Icons.Rounded.Email, stringResource(R.string.mail_tab_mail), "mail-tab-Mail", active = inboxSelected,
+            MailBarItem(GrapGlyph.Mail.vector, stringResource(R.string.mail_tab_mail), "mail-tab-Mail", active = inboxSelected,
                 unread = unread, onClick = onMail.takeUnless { inboxSelected && overList })
-            MailBarItem(Icons.Rounded.Contacts, stringResource(R.string.mail_tab_contacts), "mail-tab-Contacts", onClick = onContacts)
+            MailBarItem(GrapGlyph.Contacts.vector, stringResource(R.string.mail_tab_contacts), "mail-tab-Contacts", onClick = onContacts)
         }
     }
 }
@@ -1724,91 +1643,68 @@ internal fun MailDrawer(
     onSignOut: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    Column(
-        // The folders scroll, the account actions are pinned. The lower group
-        // lived in the same scroller as the boxes, which laid Security and Sign
-        // out below the scroller's own interactive bounds — unreachable for a
-        // thumb, and untappable for the walk. Same shape as iOS.
-        Modifier.width(300.dp).fillMaxSize().background(palette.card)
-            .padding(top = 28.dp, bottom = 16.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            GrapMailLogo(size = 34.dp, wordmark = true)
-        }
-        Spacer(Modifier.height(20.dp))
-
+    val accountActions: @Composable () -> Unit = {
         Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                .background(palette.cardAlt, RoundedCornerShape(20.dp))
+                .padding(vertical = 5.dp),
         ) {
-        boxes.forEach { b ->
-            DrawerRow(b.title, iconFor(b), counts[b], selected = b == box) { onBox(b) }
+            DrawerRow("Settings", GrapGlyph.Settings, null, selected = false, onClick = onSettings)
+            DrawerRow("Security", GrapGlyph.Shield, null, selected = false, onClick = onSecurity)
+            DrawerRow("Help & Support", GrapGlyph.Help, null, selected = false, onClick = onHelp)
+            DrawerRow("Sign out", GrapGlyph.SignOut, null, selected = false,
+                text = stringResource(R.string.mail_box_sign_out),
+                modifier = Modifier.testTag("sign-out"), destructive = true, onClick = onSignOut)
         }
+    }
+    BoxWithConstraints {
+        val compactHeight = maxHeight < 490.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+        val panelWidth = minOf(312.dp, (maxWidth - 40.dp).coerceAtLeast(0.dp))
+        Column(
+            Modifier.width(panelWidth).fillMaxHeight().background(palette.bgTinted)
+                .statusBarsPadding().navigationBarsPadding().padding(top = 10.dp, bottom = 8.dp),
+        ) {
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                    .background(palette.softFill, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 15.dp, vertical = 14.dp)) {
+                    GrapMailLogo(size = 32.dp, wordmark = true)
+                }
+                Spacer(Modifier.height(8.dp))
+                DrawerSection(stringResource(R.string.mail_drawer_section_folders))
+                boxes.forEach { folder ->
+                    DrawerRow(folder.title, iconFor(folder), counts[folder], selected = folder == box) { onBox(folder) }
+                }
+                DrawerSection("Mail")
+                DrawerRow("Subscriptions", GrapGlyph.Subscription, null, selected = false, onClick = onSubscriptions)
+                DrawerRow("Scheduled", GrapGlyph.Clock, null, selected = false, onClick = onScheduled)
+                DrawerRow("Files", GrapGlyph.Folder, null, selected = false, onClick = onFiles)
 
+                DrawerSection("Search")
+                DrawerRow("Sort & filter", GrapGlyph.Filter, null, selected = false, onClick = onSortFilter)
+                DrawerRow("Advanced search", GrapGlyph.Search, null, selected = false, onClick = onAdvanced)
 
-        Spacer(Modifier.height(14.dp))
-        // The web account shell's Subscriptions page, on the phone. The word
-        // is the screen's claim exactly: senders detected from loaded mail,
-        // each with a handoff to stop them -- the screen itself states its
-        // scope, so the row does not have to.
-        DrawerSection("Mail")
-        DrawerRow("Subscriptions", Icons.Rounded.MailOutline, null, selected = false) {
-            onSubscriptions()
+                DrawerSection(stringResource(R.string.mail_drawer_section_sender_review))
+                DrawerRow("Pending approval", GrapGlyph.Lock, null, selected = false, onClick = onScreener)
+
+                DrawerSection("Labels")
+                DrawerRow("Manage labels", GrapGlyph.Label, null, selected = false, onClick = onLabels)
+                Spacer(Modifier.height(8.dp))
+                if (compactHeight) accountActions()
+            }
+            if (!compactHeight) {
+                Spacer(Modifier.height(6.dp))
+                accountActions()
+            }
         }
-        DrawerRow("Scheduled", Icons.Rounded.Schedule, null, selected = false) {
-            onScheduled()
-        }
-        DrawerRow("Files", Icons.Rounded.Description, null, selected = false) { onFiles() }
-
-        // The search pill carries only the field now — the two glyphs that
-        // cluttered it moved here, where every other tool lives. The pill is
-        // the reference's own "Search in mail": one field, nothing else.
-        DrawerSection("Search")
-        DrawerRow("Sort & filter", Icons.AutoMirrored.Rounded.Label, null, selected = false) { onSortFilter() }
-        DrawerRow("Advanced search", Icons.Rounded.Tune, null, selected = false) { onAdvanced() }
-
-        Spacer(Modifier.height(14.dp))
-        // Queue and Labels follow the Mail section deliberately: frame 62
-        // caught Subscriptions sitting below an unmarked fold, invisible in
-        // the drawer that is its only phone entry. Manage labels keeps a
-        // second door (the home's label strip), Pending approval keeps the
-        // Settings row -- these two survive the fold; Subscriptions must not.
-        DrawerSection("Queue")
-        DrawerRow("Pending approval", Icons.Rounded.Lock, null, selected = false) { onScreener() }
-
-        Spacer(Modifier.height(14.dp))
-        DrawerSection("Labels")
-        DrawerRow("Manage labels", Icons.AutoMirrored.Rounded.Label, null, selected = false) { onLabels() }
-        }
-
-        // No spacer here. This one carried `weight(1f)` from the layout that
-        // preceded the scrollable list, when its job was to push the account rows
-        // to the bottom. The folder list now claims `weight(1f)` too, so the two
-        // split the drawer and the list got half the room it asked for: Spam, Trash,
-        // All, the queue row and Manage labels all fell below a fold that gave no
-        // sign it scrolled, and Trash is where the permanent-delete flow lives.
-        // The scroller already takes the leftover height, so the footer sits at the
-        // bottom on its own — which is what iOS's structure does.
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
-            .background(palette.border))
-        DrawerRow("Settings", Icons.Rounded.Settings, null, selected = false) { onSettings() }
-        // Shield, not Star: the drawer's Security row means protection, and iOS
-        // draws the same meaning. Star is the Starred box's own icon, and one
-        // glyph carrying two unrelated ideas is how a drawer becomes unreadable.
-        DrawerRow("Security", Icons.Rounded.Shield, null, selected = false) { onSecurity() }
-        DrawerRow("Help & Support", Icons.AutoMirrored.Rounded.HelpOutline, null, selected = false) { onHelp() }
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.mail_box_sign_out), fontSize = 14.sp, color = palette.error,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 20.dp).clickable(onClick = onSignOut)
-                .testTag("sign-out"))
     }
 }
 
 @Composable
 private fun DrawerSection(title: String, text: String = drawerText(title)) {
     val palette = LocalPalette.current
-    Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-        color = palette.textTertiary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+    Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        color = palette.textSecondary, modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 4.dp))
 }
 
 /**
@@ -1821,7 +1717,6 @@ private fun drawerText(key: String): String {
     val id = when (key) {
         "Mail" -> R.string.mail_drawer_section_mail
         "Search" -> R.string.mail_drawer_section_search
-        "Queue" -> R.string.mail_drawer_section_queue
         "Labels" -> R.string.mail_drawer_section_labels
         "Subscriptions" -> R.string.mail_subs_title
         "Scheduled" -> R.string.mail_scheduled_title
@@ -1843,48 +1738,57 @@ private fun drawerText(key: String): String {
 @Composable
 private fun DrawerRow(
     label: String,
-    icon: ImageVector,
+    glyph: GrapGlyph,
     count: Int?,
     selected: Boolean,
     text: String = drawerText(label),
+    modifier: Modifier = Modifier,
+    destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
+    val color = when {
+        destructive -> palette.error
+        selected -> palette.primaryText
+        else -> palette.textPrimary
+    }
+    val tone = when {
+        selected -> GrapIconTone.Blue
+        glyph in setOf(GrapGlyph.Star, GrapGlyph.Clock, GrapGlyph.Spam) -> GrapIconTone.Amber
+        glyph in setOf(GrapGlyph.Send, GrapGlyph.Archive, GrapGlyph.Shield) -> GrapIconTone.Mint
+        else -> GrapIconTone.Neutral
+    }
     Row(
-        Modifier.fillMaxWidth()
-            .testTag("mail-drawer-$label")
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) palette.softFill else palette.card)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().then(if (destructive) Modifier else Modifier.testTag("mail-drawer-$label"))
+            .padding(horizontal = 10.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) palette.infoFill else Color.Transparent)
+            .then(if (selected) Modifier.semantics { this.selected = true } else Modifier)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 46.dp).padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(icon, null, tint = if (selected) palette.primarySolid else palette.textSecondary,
-            modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
+        GrapIconBadge(glyph, tone, compact = true)
         Text(text, fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) palette.primarySolid else palette.textPrimary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            color = color, modifier = Modifier.weight(1f))
         CountBadge(count)
+        if (selected) Icon(GrapGlyph.Check.vector, null, tint = color, modifier = Modifier.size(15.dp))
     }
 }
 
-private fun iconFor(b: MailBox): ImageVector = when (b) {
-    MailBox.Inbox -> Icons.Rounded.Inbox
-    MailBox.Starred -> Icons.Rounded.Star
-    MailBox.Sent -> Icons.AutoMirrored.Rounded.Send
-    MailBox.Drafts -> Icons.Rounded.Description
-    // A clock, not a bell: the box holds mail the server is holding back until a
-    // moment the user chose, and iOS draws the same metaphor in the same slot.
-    MailBox.Snoozed -> Icons.Rounded.Schedule
-    MailBox.Archive -> Icons.Rounded.Folder
-    MailBox.Spam -> Icons.Rounded.Report
-    MailBox.Trash -> Icons.Rounded.Delete
-    MailBox.Screener -> Icons.Rounded.Lock
-    MailBox.All -> Icons.Rounded.AllInbox
-    MailBox.None -> Icons.Rounded.Inbox
+private fun iconFor(box: MailBox): GrapGlyph = when (box) {
+    MailBox.Inbox, MailBox.None -> GrapGlyph.Inbox
+    MailBox.Starred -> GrapGlyph.Star
+    MailBox.Sent -> GrapGlyph.Send
+    MailBox.Drafts -> GrapGlyph.Draft
+    MailBox.Snoozed -> GrapGlyph.Clock
+    MailBox.Archive -> GrapGlyph.Archive
+    MailBox.Spam -> GrapGlyph.Spam
+    MailBox.Trash -> GrapGlyph.Trash
+    MailBox.Screener -> GrapGlyph.Lock
+    MailBox.All -> GrapGlyph.AllMail
 }
 
 // ── sheets ───────────────────────────────────────────────────────────────────
@@ -2053,7 +1957,7 @@ internal fun AdvancedSearchContent(
             Modifier.fillMaxWidth().clickable { files = !files }.padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.AttachFile, null,
+            Icon(GrapGlyph.Attachment.vector, null,
                 tint = if (files) palette.primarySolid else palette.textTertiary,
                 modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
@@ -2359,7 +2263,7 @@ private fun SheetOption(
             // not a cosmetic one, and it is what frame 83 is meant to show.
             Box(Modifier.size(18.dp).clip(CircleShape).background(palette.primarySolid),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, tint = palette.onPrimary,
+                Icon(GrapGlyph.Check.vector, null, tint = palette.onPrimary,
                     modifier = Modifier.size(12.dp))
             }
         }

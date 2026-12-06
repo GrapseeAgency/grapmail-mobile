@@ -628,7 +628,7 @@ struct CollapsedMessageRow: View {
             if own {
                 ZStack {
                     Circle().fill(GM.primaryContainer)
-                    Image(systemName: "person.fill")
+                    GrapInterfaceIcon("person.fill")
                         .font(.system(size: side * 0.45, weight: .semibold))
                         .foregroundColor(GM.onPrimaryContainer)
                 }
@@ -695,19 +695,6 @@ struct EarlierMessagesBar: View {
             Rectangle().fill(GM.border).frame(height: 1)
         }
         .frame(minHeight: 40)
-    }
-}
-
-/// The own-message accent: a 3 pt `primary` bar on the leading edge, inset 12
-/// from top and bottom.
-struct OwnMessageAccent: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 2, style: .continuous)
-            .fill(GM.primary)
-            .frame(width: 3)
-            .padding(.vertical, 12)
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
     }
 }
 
@@ -819,43 +806,5 @@ struct ReaderBodySkeleton: View {
                 .frame(width: proxy.size.width * fraction, height: 12)
         }
         .frame(height: 12)
-    }
-}
-
-/// Reply · Reply all · Forward as 40-high text-and-icon buttons, on the LAST
-/// expanded card only (the others reach them through ⋮). Stacks when the
-/// words no longer fit side by side.
-struct ReaderFooterActions: View {
-    let onReply: (String) -> Void
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
-            VStack(alignment: .leading, spacing: 6) { buttons }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private var buttons: some View {
-        action("Reply", icon: "arrowshape.turn.up.left", mode: "reply", id: "mail-card-reply")
-        action("Reply all", icon: "arrowshape.turn.up.left.2", mode: "all", id: "mail-card-reply-all")
-        action("Forward", icon: "arrowshape.turn.up.right", mode: "forward", id: "mail-card-forward")
-    }
-
-    private func action(_ label: LocalizedStringKey, icon: String, mode: String, id: String) -> some View {
-        Button { onReply(mode) } label: {
-            Label(label, systemImage: icon)
-                .gmFont(14, .semibold)
-                .foregroundColor(GM.primaryText)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 40)
-                .background(Capsule().strokeBorder(GM.border))
-                .contentShape(Capsule())
-                .fixedSize(horizontal: true, vertical: false)
-        }
-        .buttonStyle(.plain)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier(id)
     }
 }

@@ -247,7 +247,7 @@ struct E2eStatusScreen: View {
                     case false:
                         E2eCard(String(localized: "Encryption is not available on this device", comment: "Card title (end-to-end encryption status screen)")) {
                             HStack(alignment: .top, spacing: 12) {
-                                Image(systemName: "exclamationmark.triangle")
+                                GrapInterfaceIcon("exclamationmark.triangle")
                                     .gmFont(16).foregroundColor(GM.error)
                                 VStack(alignment: .leading, spacing: 0) {
                                     E2eLede(vm.state.unavailableReason ?? "")
@@ -267,7 +267,7 @@ struct E2eStatusScreen: View {
                         E2eCard(Self.headline(for: vm.state.state3),
                                 marker: "gm-e2e-state-\(vm.state.state3)") {
                             HStack(alignment: .top, spacing: 12) {
-                                Image(systemName: vm.state.state3 == "unlocked"
+                                GrapInterfaceIcon(vm.state.state3 == "unlocked"
                                       ? "checkmark.shield" : "lock")
                                     .gmFont(16)
                                     .foregroundColor(vm.state.state3 == "unlocked"

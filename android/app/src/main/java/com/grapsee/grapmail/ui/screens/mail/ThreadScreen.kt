@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,22 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Forward
-import androidx.compose.material.icons.automirrored.rounded.Reply
-import androidx.compose.material.icons.automirrored.rounded.ReplyAll
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.MailOutline
-import androidx.compose.material.icons.rounded.MarkEmailUnread
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -55,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -64,6 +48,8 @@ import androidx.compose.ui.res.stringResource
 import com.grapsee.grapmail.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +65,7 @@ import com.grapsee.grapmail.data.MailAttachmentDto
 import com.grapsee.grapmail.data.MailMessageFullDto
 import com.grapsee.grapmail.logic.MailPollWorker
 import com.grapsee.grapmail.logic.MailboxViewModel
+import com.grapsee.grapmail.logic.ProfileViewModel
 import com.grapsee.grapmail.logic.MailStep
 import com.grapsee.grapmail.ui.components.GMLayout
 import com.grapsee.grapmail.ui.components.SenderAvatar
@@ -99,32 +86,36 @@ import kotlinx.coroutines.launch
 @Composable
 fun ThreadScreen(
     vm: MailboxViewModel,
+    profile: ProfileViewModel,
     e2e: com.grapsee.grapmail.logic.E2eViewModel,
     threadId: String,
     isThread: Boolean,
     onBack: () -> Unit,
-    onReply: (MailMessageFullDto, String) -> Unit,
+    onForward: (MailMessageFullDto) -> Unit,
     onStepPrev: (MailStep) -> Unit,
     onStepNext: (MailStep) -> Unit,
     onContacts: () -> Unit,
     initialMessageId: String? = null,
     openMessageActions: Boolean = false,
+    openReply: Boolean = false,
     /** Set only when a phone opens this reader from its list row: the key the
      *  row and this reader share bounds under (MailOpenTransition.kt). */
     sharedElementKey: String? = null,
 ) {
     ThreadContent(
         vm = vm,
+        profile = profile,
         e2e = e2e,
         threadId = threadId,
         isThread = isThread,
         onBack = onBack,
-        onReply = onReply,
+        onForward = onForward,
         onStepPrev = onStepPrev,
         onStepNext = onStepNext,
         onContacts = onContacts,
         initialMessageId = initialMessageId,
         openMessageActions = openMessageActions,
+        openReply = openReply,
         showBackButton = true,
         sharedElementKey = sharedElementKey,
     )
@@ -149,6 +140,7 @@ fun ThreadScreen(
 @Composable
 fun ThreadContent(
     vm: MailboxViewModel,
+    profile: ProfileViewModel,
     e2e: com.grapsee.grapmail.logic.E2eViewModel,
     threadId: String,
     /// A row without a `threadId` falls back to its own id, and the thread route
@@ -157,10 +149,7 @@ fun ThreadContent(
     /// that exists.
     isThread: Boolean,
     onBack: () -> Unit,
-    /** The row to answer, and how: "reply", "all" or "forward". The compose
-     *  screen builds the quote and the addressing from the FULL row, so the
-     *  thread hands over the row it actually displayed. */
-    onReply: (MailMessageFullDto, String) -> Unit,
+    onForward: (MailMessageFullDto) -> Unit,
     /** Step to the previous / next loaded row without leaving the reader.
      *  The ViewModel names the target, including whether it is a conversation:
      *  the reader does not know the order, and it must not guess the route. */
@@ -169,6 +158,7 @@ fun ThreadContent(
     onContacts: () -> Unit,
     initialMessageId: String? = null,
     openMessageActions: Boolean = false,
+    openReply: Boolean = false,
     showBackButton: Boolean = true,
     /** The phone's row-to-reader shared-bounds key, or null (two-pane, a
      *  notification / deep link / widget open, previous / next, reduced motion). */
@@ -180,23 +170,65 @@ fun ThreadContent(
     val mailbox by vm.state.collectAsStateWithLifecycle()
     var expandedMessageId by remember(threadId, isThread, initialMessageId) { mutableStateOf(initialMessageId) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var replyTarget by remember(threadId, isThread) { mutableStateOf<Pair<String, String>?>(null) }
+    var replyReceipt by remember(threadId, isThread) { mutableStateOf<Pair<String, String?>?>(null) }
+    LaunchedEffect(replyReceipt) {
+        if (replyReceipt != null) {
+            kotlinx.coroutines.delay(5_000)
+            replyReceipt = null
+        }
+    }
+    fun answer(message: MailMessageFullDto, mode: String) {
+        if (replyTarget != null) return
+        if (mode == "forward") {
+            onForward(message)
+        } else {
+            replyReceipt = null
+            expandedMessageId = message.id
+            replyTarget = message.id to mode
+        }
+    }
     var didFocus by remember(threadId, initialMessageId) { mutableStateOf(false) }
     var showInitialActions by androidx.compose.runtime.saveable.rememberSaveable(threadId, initialMessageId, openMessageActions) {
         mutableStateOf(openMessageActions)
     }
     val focusIndex = if (initialMessageId == null) -1 else thread.messages.indexOfFirst { it.id == initialMessageId }
+    var didOpenReply by remember(threadId, initialMessageId, openReply) { mutableStateOf(false) }
+    LaunchedEffect(openReply, focusIndex) {
+        if (openReply && !didOpenReply && focusIndex >= 0) {
+            didOpenReply = true
+            answer(thread.messages[focusIndex], "reply")
+        }
+    }
     LaunchedEffect(focusIndex) {
         if (focusIndex >= 0 && !didFocus) {
             if (focusIndex > 0) {
-                val headerCount = if (isThread && (thread.hasMore || thread.loadingEarlier)) 3 else 2
+                val headerCount = if (isThread && (thread.hasMore || thread.loadingEarlier)) 2 else 1
                 listState.scrollToItem(focusIndex + headerCount)
             }
             didFocus = true
         }
     }
+    LaunchedEffect(replyTarget?.first) {
+        val target = replyTarget?.first ?: return@LaunchedEffect
+        val index = thread.messages.indexOfFirst { it.id == target }
+        if (index >= 0) {
+            val headerCount = if (isThread && (thread.hasMore || thread.loadingEarlier)) 2 else 1
+            listState.scrollToItem(index + headerCount)
+        }
+    }
+    LaunchedEffect(thread.messages.lastOrNull()?.id) {
+        val latest = thread.messages.lastOrNull()
+        if (replyReceipt != null && replyTarget == null && latest?.direction == "outbound") {
+            val headerCount = if (isThread && (thread.hasMore || thread.loadingEarlier)) 2 else 1
+            listState.scrollToItem(thread.messages.lastIndex + headerCount)
+        }
+    }
     val active = thread.messages.firstOrNull { it.id == expandedMessageId } ?: thread.messages.lastOrNull()
     val subject = thread.messages.firstOrNull()?.subject?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mail_no_subject)
     var pendingAction by remember(threadId, isThread) { mutableStateOf(false) }
+    var readerVisible by remember(threadId, isThread) { mutableStateOf(false) }
+    var confirmPermanentId by remember(threadId, isThread) { mutableStateOf<String?>(null) }
     var showNavigation by remember { mutableStateOf(false) }
     val filed = remember(threadId, isThread) { mutableStateMapOf<String, MailAction>() }
     val feedback = remember(threadId, isThread) { mutableStateMapOf<String, Pair<String, Boolean>>() }
@@ -206,6 +238,7 @@ fun ThreadContent(
     val at = vm.loadedPositionOf(threadId)
     val total = vm.loadedRowCount()
     val owner = LocalLifecycleOwner.current
+    LaunchedEffect(vm) { vm.loadAliases() }
     LaunchedEffect(vm, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             MailPollWorker.results.collect { vm.acceptPoll(it, atTop = false) }
@@ -221,11 +254,38 @@ fun ThreadContent(
         }
     }
 
+    confirmPermanentId?.let { id ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmPermanentId = null },
+            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.mail_permanent_title, 1, 1)) },
+            text = { Text(stringResource(R.string.mail_permanent_body)) },
+            dismissButton = {
+                TextButton(onClick = { confirmPermanentId = null }) {
+                    Text(stringResource(R.string.mail_common_cancel))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmPermanentId = null
+                    vm.deletePermanently(id) { error ->
+                        if (error == null) {
+                            if (readerVisible) onBack()
+                        } else feedback[id] = error to true
+                    }
+                }) { Text(stringResource(R.string.mail_permanent_confirm), color = palette.error) }
+            },
+        )
+    }
+
     LaunchedEffect(threadId, isThread, initialMessageId) {
         if (isThread) vm.openThread(threadId, initialMessageId) else vm.openMessage(threadId)
     }
     androidx.compose.runtime.DisposableEffect(vm, threadId, isThread) {
-        onDispose { vm.leaveReader(threadId, isThread) }
+        readerVisible = true
+        onDispose {
+            readerVisible = false
+            vm.leaveReader(threadId, isThread)
+        }
     }
 
     val archivedNote = stringResource(R.string.mail_thread_archived)
@@ -238,33 +298,42 @@ fun ThreadContent(
     // Phones, opened from the list: this surface is the tapped row's container
     // grown to full screen (shared bounds, keyed by the thread), and the body
     // inside it fades in a beat later. Both are no-ops without a key.
-    Box(modifier.mailOpenReaderBounds(sharedElementKey).fillMaxSize().background(palette.bg)) {
-    Column(Modifier.mailOpenBodyFade(sharedElementKey != null).fillMaxSize().statusBarsPadding().imePadding()) {
-        Row(
+    BoxWithConstraints(modifier.mailOpenReaderBounds(sharedElementKey).fillMaxSize().background(palette.bg)
+        .statusBarsPadding().imePadding()) {
+    val replyNeedsFullHeight = replyTarget != null && maxHeight < 220.dp
+    Column(Modifier.mailOpenBodyFade(sharedElementKey != null).fillMaxSize()) {
+        if (replyTarget == null) Row(
             // The minimum height keeps the toolbar from collapsing in a pane,
             // where there is no back arrow and the actions wait for the load.
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBackButton) {
-                ReaderIcon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mail_common_back), onClick = onBack)
+                ReaderIcon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), onClick = onBack)
             }
             Spacer(Modifier.weight(1f))
             active?.let { message ->
                 if (mailbox.box !in listOf(MailBox.Archive, MailBox.Spam, MailBox.Trash)) {
-                    ReaderIcon(Icons.Rounded.Archive, stringResource(R.string.mail_thread_archive_message),
+                    ReaderIcon(GrapGlyph.Archive.vector, stringResource(R.string.mail_thread_archive_message),
                         enabled = !pendingAction && filed[message.id] == null) {
                         file(message, MailAction.Archive, archivedNote)
                     }
                 }
                 if (mailbox.box != MailBox.Trash) {
-                    ReaderIcon(Icons.Rounded.DeleteOutline, stringResource(R.string.mail_thread_trash_message),
+                    ReaderIcon(GrapGlyph.Trash.vector, stringResource(R.string.mail_thread_trash_message),
                         enabled = !pendingAction && filed[message.id] != MailAction.Trash) {
                         file(message, MailAction.Trash, trashedNote)
                     }
                 }
+                if (mailbox.box == MailBox.Trash) {
+                    ReaderIcon(GrapGlyph.Trash.vector, stringResource(R.string.mail_permanent_confirm),
+                        enabled = !pendingAction && !mailbox.busy, tint = palette.error,
+                        modifier = Modifier.testTag("mail-delete-permanently")) {
+                        confirmPermanentId = message.id
+                    }
+                }
                 if (message.isRead) {
-                    ReaderIcon(Icons.Rounded.MarkEmailUnread, stringResource(R.string.mail_action_mark_unread),
+                    ReaderIcon(GrapGlyph.Unread.vector, stringResource(R.string.mail_action_mark_unread),
                         enabled = !pendingAction, modifier = Modifier.testTag("mail-mark-unread")) {
                         pendingAction = true
                         vm.markUnread(message.id) { error ->
@@ -274,9 +343,9 @@ fun ThreadContent(
                     }
                 }
             }
-            if (prior != null || next != null) {
+            if (showBackButton || prior != null || next != null) {
                 Box {
-                    ReaderIcon(Icons.Rounded.MoreVert, stringResource(R.string.mail_thread_navigate)) { showNavigation = true }
+                    ReaderIcon(GrapGlyph.MoreVertical.vector, stringResource(R.string.mail_action_more)) { showNavigation = true }
                     DropdownMenu(
                         expanded = showNavigation,
                         onDismissRequest = { showNavigation = false },
@@ -297,6 +366,13 @@ fun ThreadContent(
                                 showNavigation = false
                                 next?.let(onStepNext)
                             })
+                        if (showBackButton) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.mail_contacts_contacts)) },
+                                onClick = {
+                                    showNavigation = false
+                                    onContacts()
+                                })
+                        }
                     }
                 }
             }
@@ -322,19 +398,19 @@ fun ThreadContent(
             return@Column
         }
 
-        LazyColumn(
+        if (!replyNeedsFullHeight) LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "subject") {
                 Box(readable) {
                 Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(subject, fontSize = 24.sp, lineHeight = 30.sp,
-                            fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(subject, fontSize = 22.sp, lineHeight = 28.sp,
+                            fontWeight = FontWeight.Medium, color = palette.textPrimary)
                         Text(mailbox.box.displayTitle(), fontSize = 11.sp, fontWeight = FontWeight.Medium,
                             color = palette.primarySolid,
                             modifier = Modifier.background(palette.softFill, CircleShape)
@@ -342,7 +418,7 @@ fun ThreadContent(
                     }
                     if (active != null) {
                         ReaderIcon(
-                            if (active.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            if (active.isStarred) GrapGlyph.Star.filledVector else GrapGlyph.Star.vector,
                             if (active.isStarred) stringResource(R.string.mail_thread_unstar)
                             else stringResource(R.string.mail_thread_star),
                             tint = if (active.isStarred) palette.star else palette.textSecondary,
@@ -351,14 +427,6 @@ fun ThreadContent(
                         }
                     }
                 }
-                }
-            }
-            item(key = "smart-panel") {
-                Box(readable) {
-                    com.grapsee.grapmail.ui.mailfeatures.MailSmartPanel(
-                        message = active,
-                        messages = thread.messages,
-                    )
                 }
             }
             if (isThread && (thread.hasMore || thread.loadingEarlier)) {
@@ -385,7 +453,7 @@ fun ThreadContent(
                         onExpand = { expandedMessageId = message.id },
                         downloading = downloading,
                         e2e = e2e,
-                        onReply = { mode -> onReply(message, mode) },
+                        onReply = { mode -> answer(message, mode) },
                         onDownload = { a ->
                             downloading[a.id] = true
                             vm.downloadAttachment(a) { outcome ->
@@ -400,32 +468,35 @@ fun ThreadContent(
                 }
             }
         }
-        active?.let { message ->
+        val replying = replyTarget
+        if (replying != null) {
+            Box(
+                Modifier.fillMaxWidth().weight(2f, fill = false).heightIn(max = 400.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(readable.padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp))) {
+                    ComposeScreen(vm, profile, e2e, replyId = replying.first, mode = replying.second,
+                        onBack = { replyTarget = null },
+                        onReplyAccepted = { status, detail ->
+                            replyReceipt = status to detail
+                            expandedMessageId = null
+                            replyTarget = null
+                        },
+                    )
+                }
+            }
+        } else active?.let { message ->
+            replyReceipt?.let { (status, detail) ->
+                Box(readable.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    SendReceipt(status = status, detail = detail, error = null, compact = true)
+                }
+            }
             feedback[message.id]?.let { (text, isError) ->
                 Text(text, fontSize = 12.sp, color = if (isError) palette.error else palette.textSecondary,
                     modifier = readable.padding(horizontal = 18.dp, vertical = 4.dp))
             }
-            // The suggestion engine lowercases the body and runs its scan
-            // battery; keyed to the message it computes once per mail instead
-            // of once per recomposition (polls, state writes, focus changes).
-            val smartSuggestions = remember(message.id) {
-                com.grapsee.grapmail.features.SmartReplyEngine.suggest(
-                    subject = message.subject.orEmpty(),
-                    bodyText = message.bodyText.orEmpty(),
-                )
-            }
-            com.grapsee.grapmail.ui.mailfeatures.SmartReplyStrip(
-                suggestions = smartSuggestions,
-                onPick = { suggestion ->
-                    com.grapsee.grapmail.logic.MailFeaturePrefs.stageComposeInsert(suggestion)
-                    onReply(message, "reply")
-                },
-                modifier = readable,
-            )
-            ReaderReplyBar { mode -> onReply(message, mode) }
-            if (showBackButton) {
-                MailBottomBar(inboxSelected = true, unread = mailbox.unreadCount, onMail = onBack,
-                    onContacts = onContacts, overList = false)
+            if (mailbox.box != MailBox.Trash && mailbox.box != MailBox.Spam) {
+                ReaderReplyBar { mode -> answer(message, mode) }
             }
         }
     }
@@ -445,7 +516,7 @@ fun ReaderPaneEmptyState(modifier: Modifier = Modifier) {
             Modifier.size(72.dp).background(palette.softFill, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.MailOutline, contentDescription = null,
+            Icon(GrapGlyph.Mail.vector, contentDescription = null,
                 tint = palette.primarySolid, modifier = Modifier.size(32.dp))
         }
         Spacer(Modifier.height(16.dp))
@@ -478,24 +549,33 @@ private fun ReaderIcon(
 @Composable
 private fun ReaderReplyBar(onReply: (String) -> Unit) {
     val palette = LocalPalette.current
+    val reply = stringResource(R.string.mail_reply)
+    val forward = stringResource(R.string.mail_forward)
+    val font = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
+    val labelWidth = with(LocalDensity.current) {
+        maxOf(measurer.measure(reply, font).size.width, measurer.measure(forward, font).size.width).toDp()
+    }
     Column(Modifier.fillMaxWidth().background(palette.bg)) {
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-        // The bar's line spans the window; its buttons keep the reading width.
-        Row(Modifier.gmMaxWidth(GMLayout.Readable).fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        BoxWithConstraints(
+            Modifier.gmMaxWidth(GMLayout.Readable).fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            ReaderReplyButton(stringResource(R.string.mail_reply), Icons.AutoMirrored.Rounded.Reply, Modifier.weight(1f)) { onReply("reply") }
-            ReaderReplyButton(stringResource(R.string.mail_forward), Icons.AutoMirrored.Rounded.Forward, Modifier.weight(1f)) { onReply("forward") }
-            ReaderIcon(Icons.AutoMirrored.Rounded.ReplyAll, stringResource(R.string.mail_reply_all),
-                modifier = Modifier.size(48.dp).background(palette.softFill, RoundedCornerShape(16.dp)),
-                tint = palette.primarySolid) { onReply("all") }
+            val showLabels = maxWidth >= 64.dp + (labelWidth + 44.dp) * 2
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ReaderReplyButton(reply, GrapGlyph.Reply.vector, Modifier.weight(1f), showLabels) { onReply("reply") }
+                ReaderReplyButton(forward, GrapGlyph.Forward.vector, Modifier.weight(1f), showLabels) { onReply("forward") }
+                ReaderIcon(GrapGlyph.ReplyAll.vector, stringResource(R.string.mail_reply_all),
+                    modifier = Modifier.size(48.dp).background(palette.softFill, RoundedCornerShape(16.dp)),
+                    tint = palette.primarySolid) { onReply("all") }
+            }
         }
     }
 }
 
 @Composable
-private fun ReaderReplyButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun ReaderReplyButton(label: String, icon: ImageVector, modifier: Modifier, showLabel: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(16.dp)
     Row(modifier.heightIn(min = 48.dp).clip(shape).background(palette.card)
@@ -503,9 +583,11 @@ private fun ReaderReplyButton(label: String, icon: ImageVector, modifier: Modifi
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            color = palette.primarySolid, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Icon(icon, if (showLabel) null else label, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+        if (showLabel) {
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                color = palette.primarySolid, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -564,8 +646,8 @@ private fun ThreadMessageCard(
     // The images the sender's HTML part points at, and whether this message has
     // asked for them. Both belong to the message: stepping from here must not
     // carry an opt-in that was given for somebody else's mail.
-    // Settings → Tracker shield. On (the default) holds remote images until the
-    // person asks; off loads them as the message opens.
+    // Settings → Tracker shield. On holds remote images until the person asks.
+    // Off loads them as the message opens.
     val imagesByDefault = !com.grapsee.grapmail.logic.MailFeaturePrefs(
         androidx.compose.ui.platform.LocalContext.current,
     ).trackerShieldEnabled
@@ -579,8 +661,7 @@ private fun ThreadMessageCard(
     LaunchedEffect(message.id, showsBody, detailsAttempt) {
         if (showsBody) detailsError = vm.viewMessage(message.id)
     }
-    val needsFormattedBody = showsBody && !message.isE2eEncrypted && message.e2eEnvelope == null &&
-        message.hasHtml
+    val needsFormattedBody = showsBody && !message.isE2eEncrypted && message.e2eEnvelope == null && message.hasHtml
     var render by remember(message.id) { mutableStateOf<MailboxViewModel.BodyRender?>(null) }
     var renderLoading by remember(message.id) { mutableStateOf(false) }
     LaunchedEffect(message.id, shownImages, needsFormattedBody, renderAttempt) {
@@ -593,27 +674,6 @@ private fun ThreadMessageCard(
         val loaded = vm.loadBody(message.id, shownImages)
         if (loaded.error == null || render == null) render = loaded
         renderLoading = false
-    }
-    // "Show original colours": only a dark reader showing an HTML body has
-    // anything to switch (light mode never darkens). The choice is this
-    // device's, per sender (ReaderColourPrefs.kt), so the next mail from the
-    // same address opens the same way; a sender without an address keeps the
-    // choice for this message only. [localOriginal] makes the flip immediate
-    // for the card that asked, whatever the store answers.
-    val isDarkReader = palette.card.luminance() < 0.5f
-    var localOriginal by remember(message.id) { mutableStateOf<Boolean?>(null) }
-    val showOriginal = localOriginal ?: ReaderColourPrefs.showsOriginal(context, senderAddress)
-    val canToggleColours = isDarkReader && expanded && message.hasHtml &&
-        !message.isE2eEncrypted && message.e2eEnvelope == null && render?.html != null
-    var colourNote by remember(message.id) { mutableStateOf<String?>(null) }
-    val toggleColours: () -> Unit = {
-        val want = !showOriginal
-        localOriginal = want
-        ReaderColourPrefs.setShowsOriginal(context, senderAddress, want)
-        colourNote = senderAddress?.let {
-            context.getString(
-                if (want) R.string.reader_colours_remembered_original else R.string.reader_colours_remembered_dark, it)
-        }
     }
     // Large text or a very narrow window (a 320 dp phone, a cover screen, a
     // narrow split-screen half): the header's extras move onto their own
@@ -629,7 +689,7 @@ private fun ThreadMessageCard(
         ?: message.from?.address?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mail_unknown_sender)
     val recipient = message.to.firstOrNull().orEmpty()
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(palette.card).border(1.dp, palette.border, shape)
+        Modifier.fillMaxWidth().clip(shape).background(palette.card)
             .then(if (!expanded) Modifier.clickable(role = Role.Button, onClick = onExpand) else Modifier)
             .padding(horizontal = 14.dp, vertical = 14.dp),
     ) {
@@ -642,7 +702,6 @@ private fun ThreadMessageCard(
                     Text(sender, modifier = Modifier.weight(1f, fill = false), fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    com.grapsee.grapmail.ui.components.SenderBadges(message.from?.address)
                     if (roomy) {
                         messageDate?.let { date ->
                             Text(date, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1)
@@ -661,7 +720,7 @@ private fun ThreadMessageCard(
                             else stringResource(R.string.mail_scheduled_to, recipient),
                             modifier = Modifier.weight(1f, fill = false), fontSize = 12.sp,
                             color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Icon(Icons.Rounded.ExpandMore, null, tint = palette.textSecondary,
+                        Icon(GrapGlyph.Expand.vector, null, tint = palette.textSecondary,
                             modifier = Modifier.size(16.dp))
                     }
                 } else {
@@ -674,7 +733,7 @@ private fun ThreadMessageCard(
                 }
             }
             if (!expanded) {
-                Icon(Icons.Rounded.ExpandMore, stringResource(R.string.mail_thread_show_message), tint = palette.textSecondary,
+                Icon(GrapGlyph.Expand.vector, stringResource(R.string.mail_thread_show_message), tint = palette.textSecondary,
                     modifier = Modifier.padding(start = 8.dp).size(20.dp))
             } else {
                 if (unsubUrl != null && roomy) {
@@ -692,7 +751,7 @@ private fun ThreadMessageCard(
                 val watchedNote = stringResource(R.string.mail_thread_watched_note)
                 val unwatchedNote = stringResource(R.string.mail_thread_unwatched_note)
                 Box {
-                    ReaderIcon(Icons.Rounded.MoreVert, stringResource(R.string.mail_thread_message_actions)) { showActions = true }
+                    ReaderIcon(GrapGlyph.MoreVertical.vector, stringResource(R.string.mail_thread_message_actions)) { showActions = true }
                     DropdownMenu(
                         expanded = showActions,
                         onDismissRequest = { showActions = false },
@@ -700,6 +759,8 @@ private fun ThreadMessageCard(
                         shape = RoundedCornerShape(16.dp),
                     ) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.mail_reply)) }, onClick = { showActions = false; onReply("reply") })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.mail_reply_all)) }, onClick = { showActions = false; onReply("all") })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.mail_forward)) }, onClick = { showActions = false; onReply("forward") })
                         DropdownMenuItem(text = { Text(stringResource(R.string.mail_thread_share)) }, modifier = Modifier.testTag("mail-share"), onClick = {
                             showActions = false
                             val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -716,18 +777,6 @@ private fun ThreadMessageCard(
                             showActions = false
                             printMessageText(context, message, render?.bodyText) { outcome -> shareNote = outcome }
                         })
-                        // The same switch as the pill above the body, for the
-                        // person who looks for it in the menu (and for a
-                        // keyboard / switch-access user, one stop fewer).
-                        if (canToggleColours) {
-                            DropdownMenuItem(text = { Text(if (showOriginal) stringResource(R.string.reader_colours_menu_dark)
-                                else stringResource(R.string.reader_colours_menu_original)) },
-                                modifier = Modifier.testTag("mail-original-colours"), onClick = {
-                                    showActions = false
-                                    toggleColours()
-                                })
-                        }
-
                         DropdownMenuItem(text = { Text(stringResource(R.string.mail_thread_unsub_one_click)) }, modifier = Modifier.testTag("mail-unsubscribe-oneclick"), onClick = {
                             showActions = false
                             val address = message.from?.address?.takeIf { it.isNotBlank() }
@@ -801,6 +850,14 @@ private fun ThreadMessageCard(
         }
 
         if (!expanded) return@Column
+        if (message.direction == "outbound") {
+            when (message.status) {
+                "sending" -> Text(stringResource(R.string.mail_compose_sending),
+                    fontSize = 12.sp, color = palette.textSecondary)
+                "failed" -> Text(stringResource(R.string.mail_receipt_unconfirmed),
+                    fontSize = 12.sp, color = palette.error)
+            }
+        }
         // Large text / narrow window: the unsubscribe offer gets its own line
         // under the header (same tag, only one of the two is ever composed).
         if (unsubUrl != null && !roomy) {
@@ -809,6 +866,7 @@ private fun ThreadMessageCard(
             }
         }
         if (showDetails) {
+            com.grapsee.grapmail.ui.components.SenderBadges(message.from?.address)
             Column(Modifier.fillMaxWidth().padding(top = 10.dp).background(palette.bgTinted, RoundedCornerShape(12.dp))
                 .padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 message.from?.address?.let { Text(stringResource(R.string.mail_thread_details_from, it), fontSize = 12.sp, color = palette.textSecondary) }
@@ -822,7 +880,7 @@ private fun ThreadMessageCard(
         if (message.isE2eEncrypted || message.e2eEnvelope != null) {
             EncryptedBlock(message, e2e)
         } else {
-            val formatted = render
+            val formatted = render.takeIf { needsFormattedBody }
             val blockedImages = formatted?.blockedImages ?: 0
             if (blockedImages > 0 && formatted?.allowImages != true) {
                 val imagesCopy: @Composable (Modifier) -> Unit = { m ->
@@ -864,33 +922,27 @@ private fun ThreadMessageCard(
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            if (message.hasHtml && formatted?.html != null) {
-                if (canToggleColours) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        ReaderColoursPill(showingOriginal = showOriginal, onToggle = toggleColours)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
+            if (formatted?.html != null) {
                 HtmlMailBody(
                     html = formatted.html,
                     allowImages = formatted.allowImages,
                     onOpenLink = { url -> openExternally(context, url) },
                     modifier = Modifier.testTag("mail-body"),
-                    darkeningEnabled = !showOriginal,
                 )
             } else {
                 val text = message.bodyText?.takeIf { it.isNotBlank() }
                     ?: formatted?.bodyText?.takeIf { it.isNotBlank() }
                 when {
-                    text != null || !message.hasHtml -> Text(
-                        text ?: stringResource(R.string.mail_share_no_text_body), fontSize = 15.sp, lineHeight = 23.sp,
-                        color = palette.textPrimary, modifier = Modifier.testTag("mail-body"),
-                    )
+                    text != null -> PlainMailBody(text, forwarded = QuotedText.isForwardSubject(message.subject),
+                        reducedMotion = com.grapsee.grapmail.ui.components.rememberMotionReduced())
                     formatted?.error != null -> {
                         Text(stringResource(R.string.mail_thread_display_failed), fontSize = 13.sp, color = palette.textSecondary)
                         TextButton(onClick = { renderAttempt++ }, enabled = !renderLoading) { Text(stringResource(R.string.mail_common_retry)) }
                     }
-                    else -> LinearProgressIndicator(Modifier.fillMaxWidth().testTag("mail-body-loading"))
+                    needsFormattedBody && formatted == null ->
+                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("mail-body-loading"))
+                    else -> Text(stringResource(R.string.mail_share_no_text_body),
+                        fontSize = 14.sp, color = palette.textSecondary)
                 }
             }
         }
@@ -946,7 +998,7 @@ private fun ThreadMessageCard(
             }
         }
 
-        listOfNotNull(unsubNote, shareNote, decisionNote, colourNote).forEach {
+        listOfNotNull(unsubNote, shareNote, decisionNote).forEach {
             Text(it, fontSize = 12.sp, color = palette.textSecondary, modifier = Modifier.padding(top = 8.dp))
         }
     }
@@ -1029,7 +1081,7 @@ private fun EncryptedNotice() {
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Lock, null, tint = palette.successInk, modifier = Modifier.size(18.dp))
+            Icon(GrapGlyph.Lock.vector, null, tint = palette.successInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.mail_e2e_notice_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary)
@@ -1071,7 +1123,7 @@ private fun AttachmentRow(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.AttachFile, null, tint = palette.textTertiary, modifier = Modifier.size(18.dp))
+            Icon(GrapGlyph.Attachment.vector, null, tint = palette.textTertiary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(a.name ?: stringResource(R.string.mail_attachment), fontSize = 14.sp, color = palette.textPrimary,
@@ -1087,7 +1139,7 @@ private fun AttachmentRow(
             if (busy) {
                 Text(stringResource(R.string.mail_common_saving), fontSize = 12.sp, color = palette.textTertiary)
             } else {
-                Icon(Icons.Rounded.Download, stringResource(R.string.mail_attachment_download), tint = palette.primarySolid,
+                Icon(GrapGlyph.Download.vector, stringResource(R.string.mail_attachment_download), tint = palette.primarySolid,
                     modifier = Modifier.size(20.dp).clip(CircleShape).clickable(onClick = onDownload).padding(2.dp))
             }
         }

@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,14 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Password
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -116,7 +109,7 @@ fun SecurityActivityScreen(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = palette.error, modifier = Modifier.size(17.dp))
+                Icon(GrapGlyph.Warning.vector, contentDescription = null, tint = palette.error, modifier = Modifier.size(17.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.acct_unrecognized_activity), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.error)
                     Spacer(Modifier.height(2.dp))
@@ -357,9 +350,9 @@ fun SecureMyAccountScreen(
             Spacer(Modifier.height(8.dp))
             // Location is the masked IP only — there is no GeoIP source, so no city
             // is invented. The caption says so plainly.
-            DetailRow(Icons.Rounded.Place, stringResource(R.string.acct_location), alertIp.ifBlank { stringResource(R.string.acct_not_recorded) }, stringResource(R.string.acct_approximate_location_based_on_ip))
-            DetailRow(Icons.Rounded.Devices, stringResource(R.string.acct_device), alertDevice.ifBlank { stringResource(R.string.acct_not_recorded) })
-            DetailRow(Icons.Rounded.Schedule, stringResource(R.string.acct_time), alertAt?.let { absoluteDateTime(it) } ?: stringResource(R.string.acct_not_available), stringResource(R.string.acct_your_local_time))
+            DetailRow(GrapGlyph.Pin.vector, stringResource(R.string.acct_location), alertIp.ifBlank { stringResource(R.string.acct_not_recorded) }, stringResource(R.string.acct_approximate_location_based_on_ip))
+            DetailRow(GrapGlyph.Devices.vector, stringResource(R.string.acct_device), alertDevice.ifBlank { stringResource(R.string.acct_not_recorded) })
+            DetailRow(GrapGlyph.Clock.vector, stringResource(R.string.acct_time), alertAt?.let { absoluteDateTime(it) } ?: stringResource(R.string.acct_not_available), stringResource(R.string.acct_your_local_time))
         }
         Spacer(Modifier.height(12.dp))
         CannotBeUndoneCard(

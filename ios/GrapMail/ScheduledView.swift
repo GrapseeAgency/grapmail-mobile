@@ -48,9 +48,8 @@ struct ScheduledView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Button { onBack() } label: {
-                Image(systemName: "chevron.left").gmFont(17, maxSize: 28)
+                GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
                     .foregroundColor(GM.textPrimary)
-                    .flipsForRightToLeftLayoutDirection(true)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }

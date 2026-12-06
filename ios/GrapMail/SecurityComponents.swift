@@ -40,8 +40,7 @@ struct SecurityRowView: View {
 
     var body: some View {
         let content = HStack(spacing: 12) {
-            Image(systemName: icon)
-                .gmFont(17, .medium, maxSize: 30)
+            GrapInterfaceIcon(icon, size: 17, maximumSize: 30)
                 .foregroundColor(GM.primarySolid)
                 .frame(width: tile, height: tile)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(GM.softFill))
@@ -64,8 +63,7 @@ struct SecurityRowView: View {
             if !textSize.isAccessibilitySize, let chip {
                 StatusChip(text: chip, tone: chipTone)
             } else if action != nil {
-                Image(systemName: "chevron.forward")
-                    .gmFont(13, .semibold, maxSize: 22)
+                GrapInterfaceIcon("chevron.forward", size: 13, maximumSize: 22)
                     .foregroundColor(GM.textTertiary)
             }
         }
@@ -102,8 +100,7 @@ struct SecurityToggleRowView: View {
         // title keeps the full row width instead of wrapping a word per line.
         GMAdaptiveStack(spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .gmFont(17, .medium, maxSize: 30)
+                GrapInterfaceIcon(icon, size: 17, maximumSize: 30)
                     .foregroundColor(GM.primarySolid)
                     .frame(width: tile, height: tile)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(GM.softFill))
@@ -193,7 +190,7 @@ struct CannotBeUndoneNote: View {
     var text: String = String(localized: "This action cannot be undone. The device will be signed out immediately and will need to sign in again to access your account.", comment: "Warning shown before signing a device out")
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            GrapInterfaceIcon("exclamationmark.triangle.fill")
                 .gmFont(14)
                 .foregroundColor(GM.error)
             Text(text)
@@ -233,7 +230,7 @@ struct SessionCardView: View {
                 }
             }
             HStack(spacing: 6) {
-                Image(systemName: "clock")
+                GrapInterfaceIcon("clock")
                     .gmFont(11)
                     .foregroundColor(GM.textTertiary)
                 // The reference row is "browser · city" over an absolute date and
@@ -286,8 +283,7 @@ struct ActivityRowView: View {
     var body: some View {
         let (name, tint) = icon
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: name)
-                .gmFont(15, .medium, maxSize: 26)
+            GrapInterfaceIcon(name, size: 15, maximumSize: 26)
                 .foregroundColor(tint)
                 .frame(width: tile, height: tile)
                 .background(Circle().fill(GM.softFill))

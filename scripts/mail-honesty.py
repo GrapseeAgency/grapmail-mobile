@@ -410,7 +410,7 @@ pin("Android's autosave carries the draft's own id",
 pin("iOS's autosave carries the draft's own id",
     "id: self.compose.draftId.nilIfBlank()" in code_only(ios("MailboxModel.swift")))
 pin("Android's autosave refuses an empty compose",
-    "s.to.isBlank() && s.cc.isBlank() && s.subject.isBlank() && s.body.isBlank()"
+    "s.to.isBlank() && s.cc.isBlank() && s.bcc.isBlank() && s.subject.isBlank() && s.body.isBlank()"
     in code_only(android("logic/MailboxViewModel.kt")))
 pin("iOS's autosave refuses an empty compose",
     "s.to.trimmingCharacters(in: .whitespaces).isEmpty"
@@ -421,7 +421,8 @@ pin("iOS's autosave refuses an empty compose",
 # only when the person's own change goes through the edit path, and both
 # the autosave and the close buttons refuse a fill-only composer.
 pin("Android's edits mark the compose as edited",
-    "transform(s).copy(userEdited = true)" in code_only(android("logic/MailboxViewModel.kt")))
+    "val changed = transform(s)" in code_only(android("logic/MailboxViewModel.kt"))
+    and "changed.copy(userEdited = true," in code_only(android("logic/MailboxViewModel.kt")))
 pin("iOS's edits mark the compose as edited",
     "compose.userEdited = true" in code_only(ios("MailboxModel.swift")))
 pin("Android's signature seed fills without arming the autosave",
@@ -606,9 +607,21 @@ pin("the islands take the images opt-in from the gate",
 kt_thread_reader = code_only(android("ui/screens/mail/ThreadScreen.kt"))
 pin("Android keeps readable text when HTML is unavailable",
     "message.bodyText?.takeIf" in kt_thread_reader
-    and "text != null || !message.hasHtml" in kt_thread_reader
+    and "formatted?.bodyText?.takeIf" in kt_thread_reader
+    and "message.e2eEnvelope == null && message.hasHtml" in kt_thread_reader
+    and "text != null -> PlainMailBody(" in kt_thread_reader
+    and "needsFormattedBody && formatted == null" in kt_thread_reader
+    and "if (formatted?.html != null)" in kt_thread_reader
     and kt_res("mail_thread_display_failed") == "Couldn’t display this message."
     and "R.string.mail_thread_display_failed" in kt_thread_reader)
+
+pin("formatted mail opens without a colour switch or a recolouring script",
+    "mail-colours-pill" not in kt_thread_reader
+    and "mail-colours-pill" not in code_only(ios("MailReaderViews.swift"))
+    and "settings.javaScriptEnabled = false" in code_only(android("ui/screens/mail/MailHtmlBody.kt"))
+    and "evaluateJavascript(" not in code_only(android("ui/screens/mail/MailHtmlBody.kt"))
+    and "allowsContentJavaScript = false" in code_only(ios("MailHtmlBody.swift"))
+    and "EmailDarkening" not in code_only(ios("MailHtmlBody.swift")))
 
 # ── 5. the drawer offers only boxes the server can read back ────────────────
 #
@@ -1333,9 +1346,9 @@ pin("iOS's Inbox pill mirrors the list's query and filter",
 pin("the inbox header shows the current folder without repeating drawer navigation",
     ("Text(vm.state.box.title)" in code_only(SW_BOX) or "boxTitle: vm.state.box.title" in code_only(SW_BOX))
     and "LabelStrip(labels:" not in code_only(SW_BOX)
-    and "BoxTabRow(state:" not in code_only(SW_BOX)
+    and "BoxTabRow(" not in code_only(SW_BOX)
     and "state.box.title" in code_only(KT_BOX)
-    and "BoxTabRow(state," not in code_only(KT_BOX))
+    and "BoxTabRow(" not in code_only(KT_BOX))
 pin("Android's Inbox pill mirrors the same two fields",
     # The label is a resource since round 8; the two conditions are unchanged.
     re.search(r'LabelChip\(stringResource\(R\.string\.mail_box_inbox\)[^\n]*s\.query\.isEmpty\(\) && s\.filter == MailFilter\.All',
@@ -1809,8 +1822,10 @@ pin("forward carries no In-Reply-To on either platform",
     re.search(r'"forward"[\s\S]{0,700}?inReplyTo = null', code_only(KT_VM)) is not None
     and re.search(r'case "forward"[\s\S]{0,700}?inReplyTo = nil', code_only(SW_VM)) is not None)
 pin("reply-all drops this account's own address, both sides",
-    "filterNot { it.lowercase() == me }" in code_only(KT_VM)
-    and "$0.lowercased() != me" in code_only(SW_VM))
+    "it.lowercase() !in me && seen.add(it.lowercase())" in code_only(KT_VM)
+    and "!me.contains($0.lowercased()) && seen.insert($0.lowercased()).inserted" in code_only(SW_VM)
+    and "cc = addresses(full.cc)" in code_only(KT_VM)
+    and "self.compose.cc = addresses(m.cc)" in code_only(SW_VM))
 
 # The signature is text the person sees and can edit -- appended when compose
 # opens, never stitched on at send time. If send() touched the signature the
@@ -1820,10 +1835,10 @@ pin("the signature arrives as editable body text, not a send-time patch",
     and 's.body = "\\n\\n-- \\n" + signature' in code_only(SW_RDR)
     and "signature" not in code_only(KT_VM)[code_only(KT_VM).find("fun send("):][:700]
     and "signature" not in code_only(SW_VM)[code_only(SW_VM).find("func send("):][:700])
-pin("an empty To is refused before anything is sent, both platforms",
-    "Add at least one recipient in To." in code_only(KT_VM)
-    and ">Add at least one recipient in To.<" in (ROOT / "android/app/src/main/res/values/strings_core.xml").read_text(encoding="utf-8")
-    and "Add at least one recipient in To." in code_only(SW_VM))
+pin("a message with no recipient is refused before sending, both platforms",
+    "Add at least one recipient." in code_only(KT_VM)
+    and 'name="core_api_no_recipient">Add at least one recipient.<' in (ROOT / "android/app/src/main/res/values/strings_core.xml").read_text(encoding="utf-8")
+    and "Add at least one recipient." in code_only(SW_VM))
 
 # Attachment removal is two steps and drops the cache on success, or the Files
 # screen keeps offering bytes the server threw away.
@@ -1998,23 +2013,23 @@ pin("a plain plan or a silent directory stops an encrypted send, both platforms"
 pin("Android sends from every send affordance through the same encryption decision",
     # Round 8 replaced the two inline buttons with one `tapSend` gate that both the
     # Send row and the schedule row call, so the seal decision cannot be bypassed.
-    "clickable(enabled = sendEnabled, onClick = tapSend)" in code_only(KT_COMPOSE)
+    re.search(r"Button\(\s*onClick = tapSend,\s*enabled = sendEnabled,", code_only(KT_COMPOSE)) is not None
     and "val sendMessage: () -> Unit = sendMessage@{" in code_only(KT_COMPOSE)
     and re.search(r"tapSend[^\n]*\{[\s\S]{0,400}?sendMessage\(\)", code_only(KT_COMPOSE)) is not None
     and kt_res("mail_send") == "Send")
-for side, model, send, wait, draft_id in (
-    ("Android", android("logic/MailboxViewModel.kt"), "fun send(e2eEnvelope", "pending?.join()", "val draftId ="),
-    ("iOS", ios("MailboxModel.swift"), "func send(e2eEnvelope", "await pending?.value", "let draft ="),
+for side, model, send, submit, wait, draft_id in (
+    ("Android", KT_VM, "private fun executeSend(", "Api.mailSend(", "pending?.join()", "val draftId ="),
+    ("iOS", SW_VM, "func send(e2eEnvelope", "ApiClient.mailSend(", "await pending?.value", "let draft ="),
 ):
     send_body = body_of(model, send)
-    pin(f"{side} waits for in-flight autosave before capturing the sent draft id",
+    pin(f"{side} submits immediately and waits for autosave before capturing the sent draft id",
         "stopAutosaveDebounce()" in send_body
-        and 0 <= send_body.find(wait) < send_body.find(draft_id))
+        and 0 <= send_body.find(submit) < send_body.find(wait) < send_body.find(draft_id))
 pin("both native send requests include successfully uploaded attachment IDs",
     "attachmentIds = attachmentIds" in body_of(KT_VM, "fun send(e2eEnvelope")
     and "attachmentIds: attachmentIds" in body_of(SW_VM, "func send(e2eEnvelope"))
 pin("a sealed send carries the envelope and an empty bodyText, both platforms",
-    'bodyText = if (envelope != null) "" else s.body' in code_only(KT_VM)
+    'bodyText = if (envelope != null) "" else send.body' in code_only(KT_VM)
     and 'bodyText: envelopeJson == nil ? compose.body : ""' in code_only(SW_VM))
 pin("the thread decrypts against the envelope and names the no-envelope case",
     "gm-e2e-decrypt-open" in code_only(KT_THREAD) and "gm-e2e-decrypt-open" in code_only(SW_RDR)
@@ -2485,10 +2500,10 @@ pin("the iOS add circle declares a 44pt hit frame",
 # silently unlabeled — it would trip the count and force a label or a
 # deliberate, reviewed change to this pin.
 pin("the icon-only actions carry words on both platforms",
-    "Icon(Icons.Rounded.Add, stringResource(R.string.mail_common_add)" in code_only(KT_ACCT)
+    "Icon(GrapGlyph.Add.vector, stringResource(R.string.mail_common_add)" in code_only(KT_ACCT)
     and res_en("mail_common_add") == "Add"
     and '.accessibilityLabel("Add")' in code_only(SW_ACCT)
-    and "Icon(Icons.Rounded.Delete, stringResource(R.string.mail_common_remove" in code_only(KT_ACCT)
+    and "Icon(GrapGlyph.Trash.vector, stringResource(R.string.mail_common_remove" in code_only(KT_ACCT)
     and res_en("mail_common_remove") == "Remove"
     and '.accessibilityLabel("Remove")' in code_only(SW_ACCT)
     and 'accessibilityLabel("Remove \\(a.address)")' in code_only(SW_ACCT))
@@ -2585,15 +2600,15 @@ pin("the mailto strip is case-proof and its failure is spoken",
     'while (t.startsWith("mailto:", ignoreCase = true))' in code_only(KT_MAIL_C)
     and "could not be opened, so nothing was drafted" in code_only(SW_SUBS))
 
-# The first public production release uses one version and first-build numbers
-# on both platforms. Internal/sideload lineage does not define the store line.
+# The first public production release uses one marketing version on both platforms.
+# Play has already assigned build 1 to the first uploaded Android bundle.
 GRADLE = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
 PYML = (ROOT / "ios/project.yml").read_text(encoding="utf-8")
 pin("the first public store release is 0.0.1 on both platforms",
     'versionName = "0.0.1"' in GRADLE
-    and re.search(r'^\s*versionCode = 1\s*$', GRADLE, re.MULTILINE) is not None
+    and re.search(r'^\s*versionCode = 2\s*$', GRADLE, re.MULTILINE) is not None
     and 'WANT=0.0.1' in WF_TEXT
-    and "versionCode='1'" in WF_TEXT
+    and "versionCode='2'" in WF_TEXT
     and 'MARKETING_VERSION: "0.0.1"' in PYML
     and 'CURRENT_PROJECT_VERSION: "1"' in PYML)
 
@@ -2733,8 +2748,8 @@ pin("the new signature fields speak to TalkBack and VoiceOver",
 KT_MAIL_C2 = android("ui/components/Mail.kt")
 SW_BOXV = ios("MailboxView.swift")
 pin("the selection toolbar offers Mark read and Mark unread on both platforms",
-    'ToolAction(Icons.Rounded.DoneAll, stringResource(R.string.mail_action_mark_read), onMarkRead)' in code_only(KT_MAIL_C)
-    and 'ToolAction(Icons.Rounded.MarkunreadMailbox, stringResource(R.string.mail_action_mark_unread), onMarkUnread)' in code_only(KT_MAIL_C)
+    'ToolAction(GrapGlyph.DoubleCheck.vector, stringResource(R.string.mail_action_mark_read), onMarkRead)' in code_only(KT_MAIL_C)
+    and 'ToolAction(GrapGlyph.Unread.vector, stringResource(R.string.mail_action_mark_unread), onMarkUnread)' in code_only(KT_MAIL_C)
     and res_en("mail_action_mark_read") == "Mark read"
     and res_en("mail_action_mark_unread") == "Mark unread"
     and 'label: "Mark read", onClick: onMarkRead' in code_only(SW_MAIL_C)
@@ -2752,18 +2767,11 @@ pin("selection read/unread stays selection-scoped — no whole-box claim",
 
 # The compose parity the frame showed: Android's Subject row read
 # "Subject / Subject" (label and placeholder the same word) while iOS
-# already said "Add a subject"; the body floors were 160 and 180 on a
-# screen whose whole point is the message. One language, one floor.
+# already said "Add a subject".
 pin("compose states its subject and body the same way on both platforms",
     'placeholder = stringResource(R.string.mail_compose_subject_placeholder)' in code_only(android("ui/screens/mail/ComposeScreen.kt"))
     and kt_res("mail_compose_subject_placeholder") == "Add a subject"
     and 'placeholder: "Add a subject"' in code_only(SW_RDR)
-    # Android's body is the formatting editor filling the remaining height, with
-    # a 176dp floor when the keyboard leaves a short window; iOS keeps a 240pt
-    # minimum. Both floors exist, neither is a single-line strip.
-    and "Modifier.weight(1f)" in code_only(android("ui/screens/mail/ComposeScreen.kt"))
-    and "if (shortEditor) Modifier.height(176.dp) else Modifier.weight(1f)" in code_only(android("ui/screens/mail/ComposeScreen.kt"))
-    and "minHeight: 240" in code_only(SW_RDR)
     and 'placeholder = "Subject",' not in code_only(android("ui/screens/mail/ComposeScreen.kt"))
     and kt_res("mail_compose_subject_placeholder") != "Subject")
 
@@ -2776,15 +2784,37 @@ pin("compose states its subject and body the same way on both platforms",
 # leftover to every sibling and the Send button grew to a 700pt block,
 # so the growth is pinned at the exact-height GeometryReader and the
 # infinity proposal is pinned OUT of the editor.
-pin("the compose body grows to the action bar — no bottom dead zone",
-    # Round 8: the editor fills the remaining height, and only a short window
-    # (a keyboard leaving < 440dp) drops to the 176dp scrolling form.
-    "Box(if (shortEditor) Modifier.height(176.dp) else Modifier.weight(1f))" in code_only(android("ui/screens/mail/ComposeScreen.kt"))
-    # iOS keeps the 240pt floor on BOTH editor branches (formatting and plain),
-    # and the GeometryReader above hands the editor its grown height, so the
-    # floor never becomes a greedy infinity proposal.
-    and code_only(SW_RDR).count(".frame(minHeight: 240)") >= 2
-    and "maxHeight: .infinity" not in body_of(code_only(SW_RDR), "private var bodyEditor"))
+pin("the compose form always scrolls and the editor fits the resized window",
+    ".verticalScroll(rememberScrollState()).testTag(\"mail-compose-scroll\")" in body_of(code_only(KT_COMPOSE), "private fun ComposeForm(")
+    and "val editorHeight = viewportHeight.coerceAtLeast(editorChrome + bodyLine * 3)" in code_only(KT_COMPOSE)
+    and ".frame(height: max(minimumEditorHeight, viewport.size.height))" in code_only(SW_RDR)
+    and 'accessibilityIdentifier("mail-compose-scroll")' in code_only(SW_RDR))
+pin("focused compose editor follows the keyboard viewport",
+    "val viewportHeight = maxHeight" in body_of(code_only(KT_COMPOSE), "private fun ComposeForm(")
+    and 'if (inlineReply) Modifier.testTag("mail-inline-reply") else Modifier.statusBarsPadding().imePadding()' in code_only(KT_COMPOSE)
+    and ".statusBarsPadding().imePadding())" in kt_thread_reader
+    and "if (!replyNeedsFullHeight) LazyColumn(" in kt_thread_reader
+    and "editorRequester.bringIntoView(androidx.compose.ui.geometry.Rect(" in code_only(KT_COMPOSE)
+    and 'scroll.scrollTo("compose-body", anchor: .top)' in code_only(SW_RDR)
+    and ".focused($plainBodyFocused)" in body_of(code_only(SW_RDR), "private var bodyEditor")
+    and "onEditingFocus: { richBodyFocused = $0 }" in code_only(SW_RDR))
+
+pin("reply opens in the reader from the conversation and notification",
+    "ComposeScreen(vm, profile, e2e, replyId = replying.first" in kt_thread_reader
+    and "ComposeView(vm: vm, account: account, e2e: e2e, replyId: replyTarget.id" in code_only(SW_RDR)
+    and 'reply = target.action == "reply"' in code_only(KT_MAIN)
+    and "openReply: target.reply" in code_only(SW_ROOT)
+    and 'mailCompose(target.messageId, "reply")' not in code_only(KT_MAIN)
+    and 'mailCompose(reply: target.messageId, mode: "reply")' not in code_only(SW_ROOT))
+
+pin("mobile compose exposes one Send button and moves extra actions into the header menu",
+    code_only(KT_COMPOSE).count('testTag("mail-send")') == 1
+    and code_only(SW_RDR).count('accessibilityIdentifier("mail-send")') == 1
+    and all(tag in code_only(KT_COMPOSE) and tag in code_only(SW_RDR)
+            for tag in ("mail-compose-options", "mail-compose-attach", "mail-send-later"))
+    and "MailComposeTools(" not in code_only(KT_COMPOSE)
+    and "MailComposeTools(" not in code_only(SW_RDR)
+    and "mail_compose_insert_emoji" not in code_only(KT_COMPOSE))
 
 # The Send block was the third shape of the same fault: a bare
 # `minHeight: 54` is a GREEDY floor -- measure nil at the top, grow into
@@ -2841,8 +2871,8 @@ def _before_(src, first, second):
     a, b = src.find(first), src.find(second)
     return a >= 0 and b >= 0 and a < b
 pin("the drawer offers Subscriptions above the fold the old order buried",
-    _before_(code_only(KT_CHROME), 'DrawerSection("Mail")', 'DrawerSection("Queue")')
-    and _before_(code_only(ios("MailChrome.swift")), 'section("Mail")', 'section("Queue")')
+    _before_(code_only(KT_CHROME), 'DrawerSection("Mail")', 'DrawerSection(stringResource(R.string.mail_drawer_section_sender_review))')
+    and _before_(code_only(ios("MailChrome.swift")), 'section("Mail")', 'section("Sender review")')
     and code_only(KT_CHROME).count('DrawerSection("Mail")') == 1
     and code_only(ios("MailChrome.swift")).count('section("Mail")') == 1)
 
@@ -3002,11 +3032,13 @@ pin("the draft loads as the person's own text, not as a reply",
 # The order is the safety property: delete AFTER a confirmed send. A client
 # that deleted first would answer a failed send by destroying the only copy
 # of the person's unfinished message.
-pin("the sent draft is deleted only after the server accepted the send",
-    'val sent = r.status == "sent" || r.status == "queued"' in code_only(KT_VM)
-    and 'if (draftId.isNotEmpty() && sent)' in code_only(KT_VM)
-    and "let sent = r.status == \"sent\" || r.status == \"queued\"" in code_only(SW_VM)
-    and "if !draft.isEmpty && sent" in code_only(SW_VM))
+for side, model, send, accepted, cleanup, deletion in (
+    ("Android", KT_VM, "private fun executeSend(", "val accepted = r.status", "if (draftId.isNotEmpty() && accepted)", "Api.mailDeleteMessage("),
+    ("iOS", SW_VM, "func send(e2eEnvelope", "let accepted =", "if !draft.isEmpty && accepted", "ApiClient.mailDeleteMessage("),
+):
+    send_body = body_of(model, send)
+    pin(f"{side} deletes the sent draft only after the server accepted the send",
+        0 <= send_body.find(accepted) < send_body.find(cleanup) < send_body.find(deletion))
 
 pin("the draft cleanup is its own named call, not the Trash destroyer",
     "suspend fun mailDeleteMessage" in code_only(android("data/Api.kt"))
@@ -3193,28 +3225,28 @@ pin("Both readers load bodies only for open conversation cards",
     and ".task(id: needsFormattedBody ? RenderRequest(allowImages: shownImages, attempt: renderAttempt) : nil)"
         in code_only(SW_READ))
 
-# The opt-in starts closed and belongs to one message. A shared flag would carry
+# The manual image choice belongs to one message. A shared flag would carry
 # a consent given for one sender's mail to the next one's, and Android's card is
 # reused across a step — an unkeyed `remember` would have kept it open.
 #
-# The one standing consent is the person's own setting (Android: Tracker shield
-# off; iOS: Load remote images on). Both default to holding images, so a fresh
-# install still starts closed; the setting only seeds each message's own state,
-# which stays keyed to that message.
-pin("the opt-in starts closed unless the person's setting says load, and is keyed to its own message",
+# Tracker shield defaults off on both platforms. iOS also honours a saved
+# remote image preference. These settings seed state for each message.
+pin("Remote images follow the saved preferences and manual overrides are per message",
     "remember(message.id) { mutableStateOf(imagesByDefault) }" in code_only(KT_THREAD)
     and "val imagesByDefault = !com.grapsee.grapmail.logic.MailFeaturePrefs(" in code_only(KT_THREAD)
     and ").trackerShieldEnabled" in code_only(KT_THREAD)
-    and "@State private var shownImages = MailFeaturePrefs.shared.allowRemoteImages" in code_only(SW_READ))
+    and "@State private var shownImages = MailFeaturePrefs.shared.allowRemoteImages" in code_only(SW_READ)
+    and "prefs.getBoolean(K_SHIELD, false)" in code_only(android("logic/MailFeaturePrefs.kt"))
+    and "as? Bool ?? !trackerShieldEnabled" in code_only(ios("MailFeaturePrefs.swift")))
 
-# Nothing reaches the sender's server until the person asks — and the engine
+# With remote images disabled, nothing reaches the sender's server until the person asks — and the engine
 # agrees with the reader now: the sanctioned HTML carries no remote `src` until
 # the opt-in re-fetches the body with `remoteImages=true`, and the island's own
 # settings refuse remote image loads while the gate is closed. The images-gate
 # fetch is keyed on the opt-in itself, so a closed gate cannot produce a body
 # variant with live images in it. The standalone loader the print/share handoff
 # uses keeps its own no-cookie client (pinned below).
-pin("no image is fetched before the person asks",
+pin("remote images are blocked when the images gate is closed",
     "blockNetworkImage = !allowImages" in code_only(android("ui/screens/mail/MailHtmlBody.kt"))
     and "vm.loadBody(message.id, shownImages)" in code_only(KT_THREAD)
     and ".task(id: needsFormattedBody ? RenderRequest(allowImages: shownImages, attempt: renderAttempt) : nil)"
@@ -3322,10 +3354,12 @@ for ident in ("mail-thread-prev", "mail-thread-next", "mail-mark-unread",
 # A fill-width action used to crowd the other controls completely off screen.
 kt_reader_code = code_only(KT_THREAD)
 pin("the reader reserves space for all three reply actions",
-    all(re.search(rf'ReaderReplyButton\(stringResource\(R\.string\.{key}\),[^\n]*Modifier.weight\(1f\)', kt_reader_code)
-        and kt_res(key) == label
-        for key, label in (("mail_reply", "Reply"), ("mail_forward", "Forward")))
-    and "ReplyAll, stringResource(R.string.mail_reply_all)" in kt_reader_code
+    all(f'ReaderReplyButton({name}, {glyph}, Modifier.weight(1f), showLabels)' in kt_reader_code
+        and kt_res(f"mail_{name}") == name.capitalize()
+        for name, glyph in (("reply", "GrapGlyph.Reply.vector"), ("forward", "GrapGlyph.Forward.vector")))
+    and "val showLabels = maxWidth >=" in kt_reader_code
+    and "actions(showLabels: false)" in code_only(ios("QuickReplyBar.swift"))
+    and "GrapGlyph.ReplyAll.vector, stringResource(R.string.mail_reply_all)" in kt_reader_code
     and kt_res("mail_reply_all") == "Reply all"
     # iOS draws the third action as a labelled Button on the conversation cards.
     and 'Button("Reply all")' in code_only(SW_READ)
@@ -3369,6 +3403,15 @@ KT_HAPTIC = android("logic/GMHaptics.kt")
 KT_BOX_UI = android("ui/screens/mail/MailboxScreen.kt")
 KT_SEC_UI = android("ui/screens/mail/MailSecondaryScreens.kt")
 SW_INT = ios("AppIntegration.swift")
+_android_mail_alert = body_of(code_only(KT_NOTIF), "suspend fun newMail(")
+pin("new mail alerts prioritize the conversation reply or code copy in three actions",
+    _android_mail_alert.count("addAction(") == 4
+    and 0 <= _android_mail_alert.find('pendingOpen(context, target.copy(action = "reply"))')
+        < _android_mail_alert.find('target.copy(action = "archive")')
+    and "pendingReply(" not in _android_mail_alert
+    and 'UNNotificationAction(identifier: "reply", title: String(localized: "Reply"' in code_only(SW_INT)
+    and "UNTextInputNotificationAction(" not in code_only(SW_INT)
+    and code_only(SW_INT).count("] + Self.filingActions") == 2)
 SW_APP = ios("GrapMailApp.swift")
 SW_ROOT = ios("RootView.swift")
 SW_BOX = ios("MailboxView.swift")
@@ -3530,10 +3573,10 @@ pin("a poll that cannot name a difference says nothing",
 
 # Both say what the notification is evidence of, in the same two numbers, and
 # neither claims delivery — the relay's queue is not the recipient's inbox. The
-# forbidden word is scanned over LITERALS (strings_of), not code: the sign-out
-# cleanup's removeAllDeliveredNotifications() carries it inside an API name, and
-# an identifier is not a sentence any person reads.
-for side, src in (("Android", KT_NOTIF), ("iOS", SW_INT)):
+# Check literals where the announcement is built. Action handlers also use
+# delivery statuses to interpret responses to pre-update notification replies.
+for side, src in (("Android", _android_mail_alert),
+                  ("iOS", body_of(code_only(SW_INT), "private static func announce("))):
     pin(f"{side} announces arrivals as a comparison, never as delivery",
         "unread in the inbox" in code_only(src)
         and (side != "Android" or "unread in the inbox</item>" in

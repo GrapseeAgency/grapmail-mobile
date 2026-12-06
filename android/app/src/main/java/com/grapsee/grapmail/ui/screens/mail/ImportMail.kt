@@ -113,14 +113,25 @@ private fun ImportMailScreen(onBack: () -> Unit) {
     var months by remember { mutableStateOf(12) }
     var job by remember { mutableStateOf<ImportJobDto?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var statusError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val active = job != null && job?.finishedAt == null
 
     // The current job, and every two seconds while one runs.
-    LaunchedEffect(active) {
+    LaunchedEffect(active, busy) {
+        if (busy) return@LaunchedEffect
         do {
-            val token = SessionStore.token(context) ?: break
-            runCatching { Api.importStatus(token) }.getOrNull()?.takeIf { it.success }?.let { job = it.job }
+            val session = SessionStore.snapshot(context) ?: break
+            val result = runCatching { Api.importStatus(session.token) }
+            result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+            if (busy || !SessionStore.isCurrent(context, session.id)) return@LaunchedEffect
+            val status = result.getOrNull()
+            if (status?.success == true) {
+                job = status.job
+                statusError = null
+            } else {
+                statusError = status?.error ?: context.getString(R.string.mail_import_could_not_refresh)
+            }
             if (job?.finishedAt != null || job == null) break
             delay(2_000)
         } while (true)
@@ -130,11 +141,33 @@ private fun ImportMailScreen(onBack: () -> Unit) {
         com.grapsee.grapmail.ui.components.OfflineBanner()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
             val j = job
-            if (j != null) ImportProgress(j, onCancel = {
+            if (j != null) ImportProgress(j, cancelEnabled = !busy, onCancel = cancel@{
+                if (busy) return@cancel
+                busy = true
+                error = null
                 scope.launch {
-                    SessionStore.token(context)?.let { t -> runCatching { Api.importCancel(t) }.getOrNull()?.job?.let { job = it } }
+                    try {
+                        val session = SessionStore.snapshot(context) ?: run {
+                            error = context.getString(R.string.mail_notify_sign_in_again)
+                            return@launch
+                        }
+                        val response = Api.importCancel(session.token)
+                        if (!SessionStore.isCurrent(context, session.id)) return@launch
+                        if (response.success) job = response.job
+                        else error = response.error ?: context.getString(R.string.mail_import_could_not_stop)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        error = e.message ?: context.getString(R.string.mail_import_could_not_stop)
+                    } finally {
+                        busy = false
+                    }
                 }
             })
+            (error ?: statusError)?.let {
+                Text(it, fontSize = 13.sp, color = palette.error,
+                    modifier = Modifier.padding(vertical = 10.dp).testTag("import-error"))
+            }
             if (j != null && j.finishedAt == null) return@Column
 
             Text(stringResource(R.string.mail_import_intro),
@@ -204,10 +237,6 @@ private fun ImportMailScreen(onBack: () -> Unit) {
                             .padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
-            error?.let {
-                Spacer(Modifier.height(10.dp))
-                Text(it, fontSize = 13.sp, color = palette.error, modifier = Modifier.testTag("import-error"))
-            }
             Spacer(Modifier.height(16.dp))
             val errHost = stringResource(R.string.mail_import_err_host)
             val errUser = stringResource(R.string.mail_import_err_user)
@@ -225,12 +254,24 @@ private fun ImportMailScreen(onBack: () -> Unit) {
                 if (error != null) return@GradientButton
                 busy = true
                 scope.launch {
-                    val token = SessionStore.token(context)
-                    if (token == null) { busy = false; error = context.getString(R.string.mail_notify_sign_in_again); return@launch }
-                    runCatching { Api.importStart(token, host, username, password, inbox, sent, archive, months) }
-                        .onSuccess { r -> if (r.success) { job = r.job; password = "" } else error = r.error ?: context.getString(R.string.mail_import_could_not_start) }
-                        .onFailure { e -> error = e.message ?: context.getString(R.string.mail_import_could_not_start) }
-                    busy = false
+                    try {
+                        val session = SessionStore.snapshot(context) ?: run {
+                            error = context.getString(R.string.mail_notify_sign_in_again)
+                            return@launch
+                        }
+                        val response = Api.importStart(session.token, host, username, password, inbox, sent, archive, months)
+                        if (!SessionStore.isCurrent(context, session.id)) return@launch
+                        if (response.success && response.job != null) {
+                            job = response.job
+                            password = ""
+                        } else error = response.error ?: context.getString(R.string.mail_import_could_not_start)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        error = e.message ?: context.getString(R.string.mail_import_could_not_start)
+                    } finally {
+                        busy = false
+                    }
                 }
             })
             Spacer(Modifier.height(16.dp))
@@ -242,7 +283,7 @@ private fun ImportMailScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ImportProgress(job: ImportJobDto, onCancel: () -> Unit) {
+private fun ImportProgress(job: ImportJobDto, cancelEnabled: Boolean, onCancel: () -> Unit) {
     val palette = LocalPalette.current
     val total = job.folders.sumOf { it.total }
     val done = job.folders.sumOf { it.done }
@@ -268,7 +309,9 @@ private fun ImportProgress(job: ImportJobDto, onCancel: () -> Unit) {
         job.folders.forEach { f -> Text(stringResource(R.string.mail_import_folder_progress, f.name, f.done, f.total), fontSize = 12.sp, color = palette.textTertiary) }
         job.error?.let { Text(it, fontSize = 13.sp, color = palette.error) }
         if (job.finishedAt == null) {
-            TextButton(onClick = onCancel, modifier = Modifier.testTag("import-cancel")) { Text(stringResource(R.string.mail_import_stop)) }
+            TextButton(onClick = onCancel, enabled = cancelEnabled, modifier = Modifier.testTag("import-cancel")) {
+                Text(stringResource(R.string.mail_import_stop))
+            }
         } else if (job.state == "done") {
             Text(stringResource(R.string.mail_import_done_note),
                 fontSize = 12.sp, color = palette.textSecondary)

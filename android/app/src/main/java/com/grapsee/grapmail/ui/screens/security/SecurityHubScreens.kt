@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,26 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AlternateEmail
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.DevicesOther
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.HeadsetMic
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Password
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.PhoneIphone
-import androidx.compose.material.icons.rounded.PhonelinkLock
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Textsms
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -326,7 +307,7 @@ fun AccountSecurityScreen(
         // then code) rather than flipping a flag blind — the switch is the entry
         // point, not the write.
         ToggleRow(
-            icon = Icons.Rounded.Security,
+            icon = GrapGlyph.Shield.vector,
             title = stringResource(R.string.acct_two_step_verification_title),
             subtitle = stringResource(R.string.acct_add_an_extra_layer_of_security_to),
             checked = twoFactorOn && !loading && !failed,
@@ -340,7 +321,7 @@ fun AccountSecurityScreen(
         if (hasPhone) {
             RowDivider()
             SecurityRow(
-                icon = Icons.Rounded.PhoneAndroid,
+                icon = GrapGlyph.Phone.vector,
                 title = stringResource(R.string.acct_phone_number_title),
                 subtitle = profile?.phone ?: "",
                 chip = when {
@@ -355,7 +336,7 @@ fun AccountSecurityScreen(
         }
         RowDivider()
         SecurityRow(
-            icon = Icons.Rounded.Email,
+            icon = GrapGlyph.Mail.vector,
             title = stringResource(R.string.acct_recovery_email_title),
             subtitle = profile?.recoveryEmail?.takeIf { it.isNotBlank() }
                 ?: if (loading) null else stringResource(R.string.acct_where_we_send_a_link_if_you_forget),
@@ -370,14 +351,14 @@ fun AccountSecurityScreen(
         )
         SectionLabel(stringResource(R.string.acct_account_management))
         SecurityRow(
-            icon = Icons.Rounded.Password,
+            icon = GrapGlyph.Key.vector,
             title = stringResource(R.string.acct_change_password),
             subtitle = stringResource(R.string.acct_update_your_account_password_for),
             onClick = onPassword,
         )
         RowDivider()
         SecurityRow(
-            icon = Icons.Rounded.AlternateEmail,
+            icon = GrapGlyph.Address.vector,
             title = stringResource(R.string.acct_backup_codes_title),
             subtitle = (profile?.backupCodesRemaining ?: 0).let { remaining ->
                 if (remaining > 0) pluralStringResource(R.plurals.acct_backup_codes_unused, remaining, remaining)
@@ -387,7 +368,7 @@ fun AccountSecurityScreen(
         )
         RowDivider()
         SecurityRow(
-            icon = Icons.AutoMirrored.Rounded.Logout,
+            icon = GrapGlyph.SignOut.vector,
             title = stringResource(R.string.acct_sign_out_all_devices_title),
             subtitle = stringResource(R.string.acct_log_out_from_all_devices_except_this),
             onClick = onSignOutAll,
@@ -397,7 +378,7 @@ fun AccountSecurityScreen(
         // is: the destructive ink of the sign-out rows, but it removes the
         // account itself rather than a session.
         SecurityRow(
-            icon = Icons.Rounded.DeleteForever,
+            icon = GrapGlyph.Trash.vector,
             title = stringResource(R.string.acct_delete_account),
             subtitle = stringResource(R.string.acct_permanently_delete_this_account_and),
             tint = LocalPalette.current.error,
@@ -418,16 +399,16 @@ fun AccountSecurityScreen(
                 center()
             }
         } ?: onActivity
-        SecurityRow(icon = Icons.Rounded.Devices, title = stringResource(R.string.acct_active_sessions), subtitle = stringResource(R.string.acct_devices_signed_in_to_this_account), onClick = openSessions)
+        SecurityRow(icon = GrapGlyph.Devices.vector, title = stringResource(R.string.acct_active_sessions), subtitle = stringResource(R.string.acct_devices_signed_in_to_this_account), onClick = openSessions)
         RowDivider()
-        SecurityRow(icon = Icons.Rounded.VerifiedUser, title = stringResource(R.string.acct_recent_security_activity), subtitle = stringResource(R.string.acct_sign_ins_and_changes_to_this_account), onClick = openActivity)
+        SecurityRow(icon = GrapGlyph.Shield.vector, title = stringResource(R.string.acct_recent_security_activity), subtitle = stringResource(R.string.acct_sign_ins_and_changes_to_this_account), onClick = openActivity)
         RowDivider()
         // The device-key sector's entries. Trusted devices are the rows the
         // server holds public keys for; recovery codes and notification
         // preferences hang off the same endpoints, and each gets its own
         // screen rather than being crammed into a hub row.
         SecurityRow(
-            icon = Icons.Rounded.PhonelinkLock,
+            icon = GrapGlyph.DeviceLock.vector,
             title = stringResource(R.string.acct_trusted_devices),
             subtitle = stringResource(R.string.acct_devices_whose_hardware_key_can_prove),
             onClick = onTrustedDevices,
@@ -437,28 +418,28 @@ fun AccountSecurityScreen(
         // ceremony runs under the bearer), used at sign-in on any screen —
         // this row is the only place a credential is offered or removed.
         SecurityRow(
-            icon = Icons.Rounded.Fingerprint,
+            icon = GrapGlyph.Fingerprint.vector,
             title = stringResource(R.string.acct_passkeys),
             subtitle = stringResource(R.string.acct_sign_in_with_a_biometric_credential_2),
             onClick = onPasskeys,
         )
         RowDivider()
         SecurityRow(
-            icon = Icons.Rounded.Password,
+            icon = GrapGlyph.Key.vector,
             title = stringResource(R.string.acct_recovery_codes),
             subtitle = stringResource(R.string.acct_one_time_codes_that_unlock_password_2),
             onClick = onRecoveryCodes,
         )
         RowDivider()
         SecurityRow(
-            icon = Icons.Rounded.Timer,
+            icon = GrapGlyph.Timer.vector,
             title = stringResource(R.string.acct_notification_preferences),
             subtitle = stringResource(R.string.acct_which_alerts_this_account_sends_and),
             onClick = onNotificationPrefs,
         )
         RowDivider()
         SecurityRow(
-            icon = Icons.Rounded.HeadsetMic,
+            icon = GrapGlyph.Headset.vector,
             title = stringResource(R.string.acct_help_support),
             subtitle = stringResource(R.string.acct_visit_our_support_center_for),
             onClick = onSupport,
@@ -491,7 +472,7 @@ fun TwoFactorEnableScreen(onBack: () -> Unit, onContinue: () -> Unit) {
             Column {
                 GradientButton(
                     stringResource(R.string.acct_continue),
-                    trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                    trailing = { Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                     onClick = onContinue,
                 )
                 Spacer(Modifier.height(4.dp))
@@ -502,11 +483,11 @@ fun TwoFactorEnableScreen(onBack: () -> Unit, onContinue: () -> Unit) {
         },
     ) {
         InfoCard {
-            NeedRow(Icons.Rounded.Security, stringResource(R.string.acct_more_protection), stringResource(R.string.acct_prevents_unauthorized_access_even_if))
+            NeedRow(GrapGlyph.Shield.vector, stringResource(R.string.acct_more_protection), stringResource(R.string.acct_prevents_unauthorized_access_even_if))
             RowDivider()
-            NeedRow(Icons.Rounded.Email, stringResource(R.string.acct_codes_by_email), stringResource(R.string.acct_well_email_a_6_digit_code_to_your))
+            NeedRow(GrapGlyph.Mail.vector, stringResource(R.string.acct_codes_by_email), stringResource(R.string.acct_well_email_a_6_digit_code_to_your))
             RowDivider()
-            NeedRow(Icons.Rounded.Lock, stringResource(R.string.acct_easy_to_manage), stringResource(R.string.acct_you_can_turn_it_off_anytime_from))
+            NeedRow(GrapGlyph.Lock.vector, stringResource(R.string.acct_easy_to_manage), stringResource(R.string.acct_you_can_turn_it_off_anytime_from))
         }
         Spacer(Modifier.height(14.dp))
         InfoNoteCard(body = stringResource(R.string.acct_youll_need_a_verified_recovery_email))
@@ -657,7 +638,7 @@ fun VerifyPhoneScreen(
             Column {
                 GradientButton(
                     stringResource(R.string.acct_continue),
-                    trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                    trailing = { Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                     onClick = {
                         val id = challengeId ?: return@GradientButton
                         if (code.length < 6) { error = context.getString(R.string.acct_enter_the_6_digit_code_period); return@GradientButton }
@@ -718,7 +699,7 @@ fun VerifyPhoneScreen(
     ) {
         InfoCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Phone.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                 Text(
                     stringResource(R.string.acct_phone_number_2),
                     fontSize = 13.sp,
@@ -834,13 +815,13 @@ fun TwoFactorEmailScreen(
                 if (needsEmail) {
                     GradientButton(
                         stringResource(R.string.acct_add_recovery_email),
-                        trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                        trailing = { Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                         onClick = onAddRecoveryEmail,
                     )
                 } else {
                     GradientButton(
                         stringResource(R.string.acct_turn_on),
-                        trailing = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                        trailing = { Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                         onClick = {
                             val vt = verificationToken ?: return@GradientButton
                             if (code.length < 6) { error = context.getString(R.string.acct_enter_the_6_digit_code_period); return@GradientButton }
@@ -890,7 +871,7 @@ fun TwoFactorEmailScreen(
         if (!needsEmail) {
             InfoCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Email, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                    Icon(GrapGlyph.Mail.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                     Text(
                         stringResource(R.string.acct_recovery_email_2),
                         fontSize = 13.sp,
@@ -950,8 +931,8 @@ fun TwoFactorEnabledScreen(onContinue: () -> Unit, onBackHome: () -> Unit) {
         InfoCard {
             Text(stringResource(R.string.acct_whats_next_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Spacer(Modifier.height(10.dp))
-            NeedRow(Icons.Rounded.VerifiedUser, stringResource(R.string.acct_keep_backup_codes_safe), stringResource(R.string.acct_use_them_if_you_ever_lose_access_to))
-            NeedRow(Icons.Rounded.PhoneAndroid, stringResource(R.string.acct_update_your_phone_number), stringResource(R.string.acct_keep_it_current_so_codes_always))
+            NeedRow(GrapGlyph.Shield.vector, stringResource(R.string.acct_keep_backup_codes_safe), stringResource(R.string.acct_use_them_if_you_ever_lose_access_to))
+            NeedRow(GrapGlyph.Phone.vector, stringResource(R.string.acct_update_your_phone_number), stringResource(R.string.acct_keep_it_current_so_codes_always))
         }
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.acct_youll_be_asked_for_a_code_each_time), fontSize = 12.sp, color = palette.textSecondary)
@@ -1048,8 +1029,8 @@ fun TwoFactorDisabledScreen(onDone: () -> Unit, onSecureNow: () -> Unit) {
         InfoCard {
             Text(stringResource(R.string.acct_what_happens_now), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Spacer(Modifier.height(8.dp))
-            NeedRow(Icons.Rounded.Password, stringResource(R.string.acct_password_only), stringResource(R.string.acct_signing_in_no_longer_asks_for_a_code))
-            NeedRow(Icons.Rounded.Textsms, stringResource(R.string.acct_backup_codes_retired), stringResource(R.string.acct_the_codes_you_saved_no_longer_apply))
+            NeedRow(GrapGlyph.Key.vector, stringResource(R.string.acct_password_only), stringResource(R.string.acct_signing_in_no_longer_asks_for_a_code))
+            NeedRow(GrapGlyph.Chat.vector, stringResource(R.string.acct_backup_codes_retired), stringResource(R.string.acct_the_codes_you_saved_no_longer_apply))
         }
         Spacer(Modifier.height(12.dp))
         FooterNote(
@@ -1335,9 +1316,9 @@ private fun TrustedDeviceCard(
 
 /** The row's platform icon; an unknown platform is drawn as a generic device. */
 private fun trustedDeviceIcon(platform: String): ImageVector = when (platform.lowercase()) {
-    "android" -> Icons.Rounded.PhoneAndroid
-    "ios" -> Icons.Rounded.PhoneIphone
-    else -> Icons.Rounded.DevicesOther
+    "android" -> GrapGlyph.Phone.vector
+    "ios" -> GrapGlyph.Phone.vector
+    else -> GrapGlyph.Devices.vector
 }
 
 @Composable

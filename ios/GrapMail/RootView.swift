@@ -82,7 +82,7 @@ struct RootView: View {
         // the reader: the iOS 18 zoom transition grows the reader out of that
         // row. nil -- links, notifications, stepping -- is the plain push.
         case mailThread(id: String, isThread: Bool, focus: String? = nil, more: Bool = false,
-                        zoomSource: String? = nil)
+                        openReply: Bool = false, zoomSource: String? = nil)
         // Compose carries an optional reply target and mode: empty reply opens
         // blank, "reply|all|forward" opens prepared from the full server row.
         case mailCompose(reply: String, mode: String, recipient: String = "")
@@ -379,7 +379,8 @@ struct RootView: View {
             // Round 8 — welcome back: the sign-out sheet ("Also remove from
             // this device") and the "Signed in as …" toast. One modifier so
             // this body stays within what the type-checker resolves.
-            .modifier(WelcomeBackHost(prompt: $signOutPrompt, toast: welcomeBackToast) { remove in
+            .modifier(WelcomeBackHost(prompt: $signOutPrompt, toast: welcomeBackToast) { prompt, remove in
+                guard prompt.generation == SessionStore.generation else { return }
                 performSignOut(removeFromDevice: remove)
             })
         }
@@ -477,12 +478,12 @@ struct RootView: View {
         guard SessionStore.token != nil else { return }
         if mailboxSizeClass == .regular {
             inlineMail = MailPaneSelection(id: target.threadId ?? target.messageId, isThread: target.threadId != nil,
-                                           focus: target.messageId, more: target.more)
+                                           focus: target.messageId, more: target.more, openReply: target.reply)
             path = [.home]
         } else {
-            path = [.home, .mailThread(id: target.threadId ?? target.messageId, isThread: target.threadId != nil, focus: target.messageId, more: target.more)]
+            path = [.home, .mailThread(id: target.threadId ?? target.messageId, isThread: target.threadId != nil,
+                                       focus: target.messageId, more: target.more, openReply: target.reply)]
         }
-        if target.reply { path.append(.mailCompose(reply: target.messageId, mode: "reply")) }
     }
 
     private func openComposeShortcut() {
@@ -1129,7 +1130,7 @@ struct RootView: View {
             performSignOut(removeFromDevice: false)
             return
         }
-        signOutPrompt = SignOutPrompt(address: address)
+        signOutPrompt = SignOutPrompt(address: address, generation: SessionStore.generation)
     }
 
     /// End the active session. The remembered record (never a password or
@@ -1254,13 +1255,14 @@ struct RootView: View {
         ZStack {
             if let selection = inlineMail {
                 ThreadView(
-                    vm: mail, e2e: e2e, id: selection.id, isThread: selection.isThread,
+                    vm: mail, account: account, e2e: e2e, id: selection.id, isThread: selection.isThread,
                     onBack: { inlineMail = nil },
-                    onReply: { id, mode in path.append(.mailCompose(reply: id, mode: mode)) },
+                    onForward: { id in path.append(.mailCompose(reply: id, mode: "forward")) },
                     onStepPrev: { inlineMail = MailPaneSelection(id: $0.id, isThread: $0.isThread) },
                     onStepNext: { inlineMail = MailPaneSelection(id: $0.id, isThread: $0.isThread) },
                     onContacts: { path.append(.mailContacts) },
                     initialMessageId: selection.focus, openMessageActions: selection.more,
+                    openReply: selection.openReply,
                     inColumn: wide
                 )
                 .id(selection.id)
@@ -1321,7 +1323,17 @@ struct RootView: View {
                                     },
                                     accountPhoto: account.state.avatar,
                                     openRowID: wide ? inlineMail?.id : nil,
-                                    onReply: { id in path.append(.mailCompose(reply: id, mode: "reply")) },
+                                    onReply: { message in
+                                        let id = message.threadId ?? message.id
+                                        let isThread = message.threadId != nil
+                                        if wide {
+                                            inlineMail = MailPaneSelection(id: id, isThread: isThread,
+                                                                           focus: message.id, openReply: true)
+                                        } else {
+                                            path.append(.mailThread(id: id, isThread: isThread,
+                                                                    focus: message.id, openReply: true))
+                                        }
+                                    },
                                     // Two-pane selects rather than pushes: no zoom source.
                                     zoomNamespace: wide ? nil : mailZoom
                                 )
@@ -1347,6 +1359,7 @@ struct RootView: View {
                         }
                     }
                     .task(id: SessionStore.generation) {
+                        MailDisplay.shared.selectAccount()
                         if let address = model.state.createdAddress,
                            address.caseInsensitiveCompare(SessionStore.address ?? "") == .orderedSame,
                            let photo = model.state.photo {
@@ -1376,11 +1389,11 @@ struct RootView: View {
                         if phase == .active { account.load() }
                     }
                     .id(SessionStore.generation)
-                case let .mailThread(id, isThread, focus, more, zoomSource):
+                case let .mailThread(id, isThread, focus, more, openReply, zoomSource):
                     ThreadView(
-                        vm: mail, e2e: e2e, id: id, isThread: isThread,
+                        vm: mail, account: account, e2e: e2e, id: id, isThread: isThread,
                         onBack: { path.removeLast() },
-                        onReply: { id, mode in path.append(.mailCompose(reply: id, mode: mode)) },
+                        onForward: { id in path.append(.mailCompose(reply: id, mode: "forward")) },
                         // Stepping replaces the reader rather than pushing
                         // another copy of it: five nexts must not bury the
                         // list under five identical screens the back gesture
@@ -1397,7 +1410,7 @@ struct RootView: View {
                             path.append(.mailThread(id: step.id, isThread: step.isThread))
                         },
                         onContacts: { path.append(.mailContacts) },
-                        initialMessageId: focus, openMessageActions: more
+                        initialMessageId: focus, openMessageActions: more, openReply: openReply
                     )
                     // iOS 18+: zooms out of the tapped row and back into it on
                     // swipe-back. No source (links, notifications) or iOS 16-17:
@@ -1607,7 +1620,8 @@ struct RootView: View {
 /// The account the sign-out sheet is asking about.
 private struct SignOutPrompt: Identifiable {
     let address: String
-    var id: String { address }
+    let generation: UUID
+    var id: UUID { generation }
 }
 
 /// RootView's welcome-back chrome, kept out of its body: the sign-out sheet
@@ -1616,7 +1630,7 @@ private struct SignOutPrompt: Identifiable {
 private struct WelcomeBackHost: ViewModifier {
     @Binding var prompt: SignOutPrompt?
     let toast: String?
-    let onSignOut: (_ removeFromDevice: Bool) -> Void
+    let onSignOut: (SignOutPrompt, _ removeFromDevice: Bool) -> Void
 
     func body(content: Content) -> some View {
         content
@@ -1625,7 +1639,7 @@ private struct WelcomeBackHost: ViewModifier {
                     address: item.address,
                     onConfirm: { remove in
                         prompt = nil
-                        onSignOut(remove)
+                        onSignOut(item, remove)
                     },
                     onCancel: { prompt = nil }
                 )

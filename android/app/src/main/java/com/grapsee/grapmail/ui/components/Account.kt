@@ -26,14 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -200,7 +192,7 @@ fun AccountHeader(onBack: (() -> Unit)?) {
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    GrapGlyph.Back.vector,
                     contentDescription = stringResource(R.string.mail_common_back),
                     tint = palette.textPrimary,
                 )
@@ -257,7 +249,7 @@ fun StatusChip(text: String, tone: ChipTone) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            if (tone == ChipTone.Success) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+            if (tone == ChipTone.Success) GrapGlyph.CheckCircle.vector else GrapGlyph.Warning.vector,
             contentDescription = null,
             tint = ink,
             modifier = Modifier.size(16.dp),
@@ -441,7 +433,7 @@ fun CodeExpiry(expiresAt: Long, onExpired: () -> Unit = {}) {
     val minutes = (remaining.coerceAtLeast(0) / 60000).toString().padStart(2, '0')
     val seconds = ((remaining.coerceAtLeast(0) / 1000) % 60).toString().padStart(2, '0')
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Icon(Icons.Rounded.Schedule, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(16.dp))
+        Icon(GrapGlyph.Clock.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(16.dp))
         Text(stringResource(R.string.mail_code_expires_in), fontSize = 13.sp, color = palette.textSecondary,
             modifier = Modifier.weight(1f, fill = false))
         Text(
@@ -503,7 +495,7 @@ fun FooterNote(
         }
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(
-                Icons.Rounded.VerifiedUser,
+                GrapGlyph.Shield.vector,
                 contentDescription = null,
                 tint = palette.primaryText,
                 modifier = Modifier.size(18.dp),
@@ -579,7 +571,7 @@ fun TwoStepRibbon(current: Int, labels: List<String>) {
     val palette = LocalPalette.current
     // At large text or in a very narrow window only the current step keeps
     // its label beside the circle, so the ribbon still fits one line.
-    val compactLabels = gmPrefersStackedRows() || gmIsNarrowWindow()
+    val compactLabels = gmPrefersStackedRows()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { index, label ->
             val n = index + 1
@@ -600,7 +592,7 @@ fun TwoStepRibbon(current: Int, labels: List<String>) {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (done) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(14.dp))
+                        Icon(GrapGlyph.Check.vector, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(14.dp))
                     } else {
                         Text(
                             "$n",
@@ -648,7 +640,7 @@ fun CopyButton(label: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            Icons.Rounded.ContentCopy,
+            GrapGlyph.Copy.vector,
             contentDescription = null,
             tint = palette.primaryText,
             modifier = Modifier.size(15.dp),
@@ -663,7 +655,7 @@ fun RuleLine(label: String, met: Boolean) {
     val palette = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
         Icon(
-            Icons.Rounded.CheckCircle,
+            GrapGlyph.CheckCircle.vector,
             contentDescription = null,
             tint = if (met) palette.primaryText else palette.textTertiary,
             modifier = Modifier.size(18.dp),

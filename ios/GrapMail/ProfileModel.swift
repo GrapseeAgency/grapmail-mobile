@@ -261,10 +261,11 @@ final class ProfileModel: ObservableObject {
                 guard !Task.isCancelled, generation == SessionStore.generation,
                       self.state.profile?.avatarUrl == url else { return }
                 if case let .http(_, code, _) = error, code == "NO_AVATAR" {
+                    let cached = self.state.avatar == nil ? await AccountPhotoCache.read(token: token) : nil
+                    guard !Task.isCancelled, generation == SessionStore.generation,
+                          self.state.profile?.avatarUrl == url else { return }
                     var updated = self.state
-                    if updated.avatar == nil, let cached = await AccountPhotoCache.read(token: token) {
-                        updated.avatar = cached
-                    }
+                    if updated.avatar == nil { updated.avatar = cached }
                     updated.avatarTried = true
                     self.state = updated
                 }

@@ -201,36 +201,10 @@ must_type "Last name" "Hossain"
 shot 02-step1-name-light
 must_tap "Next"
 
-echo "· step 2 — basic info (dropdowns + gender)"
-# All three picks take the panel's FIRST item by geometry (January 1, 2013 is
-# a valid 13-year-old date): the inline panel is clipped by the body viewport
-# when the row sits low on screen, so only item 1 is guaranteed visible.
-# Fallback taps sit one row-item below the measured row center — dp-aware.
-# Row/item lookups use wait_nodes so a below-the-fold panel scrolls into view.
-must_tap "Month"
-MROW=$(wait_nodes "n.get('text','').lower()=='month'" | head -1 | tr -d '\r') || MROW=""
-MY=${MROW#* }; MY=${MY:-0}
-P0=$(MINY=$((MY+20)) wait_nodes "n.get('text')=='January'" | head -1) || P0=""
-if [ -n "$P0" ]; then adb shell input tap $P0
-elif [ -n "$MROW" ]; then adb shell input tap ${MROW%% *} $((MY + $(dp 55)))
-else must "month row visible" false; fi
-sleep 1.4
-must_tap "Day"
-DROW=$(wait_nodes "n.get('text','').lower()=='day'" | head -1 | tr -d '\r') || DROW=""
-DY=${DROW#* }; DY=${DY:-0}
-P1=$(MINY=$((DY+20)) wait_nodes "n.get('text')=='1'" | head -1) || P1=""
-if [ -n "$P1" ]; then adb shell input tap $P1
-elif [ -n "$DROW" ]; then adb shell input tap ${DROW%% *} $((DY + $(dp 55)))
-else must "day row visible" false; fi
-sleep 1.4
-must_tap "Year"
-YROW=$(wait_nodes "n.get('text','').lower()=='year'" | head -1 | tr -d '\r') || YROW=""
-YY=${YROW#* }; YY=${YY:-0}
-P2=$(MINY=$((YY+20)) wait_nodes "n.get('text')=='2013'" | head -1) || P2=""
-if [ -n "$P2" ]; then adb shell input tap $P2
-elif [ -n "$YROW" ]; then adb shell input tap ${YROW%% *} $((YY + $(dp 55)))
-else must "year row visible" false; fi
-sleep 1.4
+echo "· step 2 — basic info (birthday + gender)"
+must_type "Month" "1"
+must_type "Day" "1"
+must_type "Year" "1996"
 must_tap "Female"
 shot 03-step2-basicinfo-light
 must_tap "Next"
@@ -294,6 +268,7 @@ done
 scroll_up  # reveal the agree card
 sleep 1
 must_tap "I agree to the"
+must "show agreement confirmation" wait_nodes "'Agreement confirmed.' in n.get('text','')"
 shot 06-step5-terms-light
 # The disabled Material button's child text node still reports enabled=true
 # in uiautomator, and the "CREATE ACCOUNT" eyebrow equals the button text
@@ -807,12 +782,10 @@ must "home before settings" wait_nodes "n.get('resource-id','').rsplit('/',1)[-1
 must "drawer for settings" tap_xy "$(wait_nodes "n.get('resource-id','').rsplit('/',1)[-1]=='mail-menu'" | head -1)"
 must "settings row" wait_overlay "n.get('resource-id','').rsplit('/',1)[-1]=='mail-drawer-Settings'" >/dev/null
 must "settings tap" tap_xy "$(wait_overlay "n.get('resource-id','').rsplit('/',1)[-1]=='mail-drawer-Settings'" | head -1)"
-# The drawer's Settings opens the settings hub (MailSettingsScreen), and the
-# notification row sits at the BOTTOM of its long scrolling column — below
-# Account security, Screener, Labels, Mail settings, Addresses, Connected
-# accounts. A uiautomator dump only holds composed nodes, so the walk scrolls
-# the way a person does until the row composes, bounded so a missing row still
-# fails with its own message.
+# Open the Notifications group before looking for the system permission row.
+NOTIFICATIONS_GROUP="n.get('resource-id','').rsplit('/',1)[-1]=='mail-settings-group-notifications'"
+must "notification group" wait_overlay "$NOTIFICATIONS_GROUP" >/dev/null
+must "notification group tap" tap_xy "$(wait_overlay "$NOTIFICATIONS_GROUP" | head -1)"
 NOTIFY_ROW="n.get('text','')=='New mail notifications'"
 SCR_W="$(adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | cut -dx -f1)"
 SCR_H="$(adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | cut -dx -f2)"

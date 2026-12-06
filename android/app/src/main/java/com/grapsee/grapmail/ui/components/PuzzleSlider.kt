@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -187,7 +184,7 @@ fun PuzzleSlider(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (verified) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.success, modifier = Modifier.size(20.dp))
+                    Icon(GrapGlyph.Check.vector, contentDescription = null, tint = palette.success, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(
                         stringResource(R.string.mail_puzzle_verified),
@@ -199,7 +196,7 @@ fun PuzzleSlider(
                     )
                 } else {
                     Icon(
-                        Icons.AutoMirrored.Rounded.ArrowForward,
+                        GrapGlyph.Next.vector,
                         contentDescription = null,
                         tint = palette.textTertiary,
                         modifier = Modifier.size(18.dp).alpha(0.7f),

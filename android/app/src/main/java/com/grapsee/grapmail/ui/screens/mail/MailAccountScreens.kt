@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,13 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.MailOutline
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -110,7 +104,7 @@ private fun ListRow(text: String, onRemove: () -> Unit, testTag: String) {
     ) {
         Text(text, fontSize = 15.sp, color = palette.textPrimary,
             modifier = Modifier.weight(1f))
-        Icon(Icons.Rounded.Delete, stringResource(R.string.mail_common_remove), tint = palette.textTertiary,
+        Icon(GrapGlyph.Trash.vector, stringResource(R.string.mail_common_remove), tint = palette.textTertiary,
             modifier = Modifier.size(20.dp).clickable(onClick = onRemove))
     }
 }
@@ -129,7 +123,7 @@ private fun RadioRow(title: String, selected: Boolean, onClick: () -> Unit) {
             .background(if (selected) palette.primarySolid else palette.card),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = palette.onPrimary,
+            if (selected) Icon(GrapGlyph.Check.vector, null, tint = palette.onPrimary,
                 modifier = Modifier.size(13.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -162,7 +156,7 @@ private fun AddRow(
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = palette.onPrimary,
                 strokeWidth = 2.dp)
-            else Icon(Icons.Rounded.Add, stringResource(R.string.mail_common_add), tint = palette.onPrimary)
+            else Icon(GrapGlyph.Add.vector, stringResource(R.string.mail_common_add), tint = palette.onPrimary)
         }
     }
 }
@@ -656,7 +650,7 @@ fun AddressesScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                             if (!a.isActive) Text(stringResource(R.string.mail_addr_paused_nothing_new_arrives),
                                 fontSize = 12.sp, color = palette.warnInk)
                         }
-                        Icon(Icons.Rounded.Delete, stringResource(R.string.mail_addr_remove, a.address),
+                        Icon(GrapGlyph.Trash.vector, stringResource(R.string.mail_addr_remove, a.address),
                             tint = palette.error,
                             modifier = Modifier.size(20.dp)
                                 .clickable { pendingDelete = a.address })
@@ -1174,13 +1168,13 @@ fun PrivacyScreen(
                     modifier = Modifier.padding(vertical = 4.dp))
             }
             SectionLabel(stringResource(R.string.mail_privacy_controls), palette)
-            SettingRow(Icons.Rounded.Person, stringResource(R.string.mail_privacy_edit_personal_info), stringResource(R.string.mail_privacy_name_birthday_photo),
+            SettingRow(GrapGlyph.Account.vector, stringResource(R.string.mail_privacy_edit_personal_info), stringResource(R.string.mail_privacy_name_birthday_photo),
                 palette, onClick = onProfile)
-            SettingRow(Icons.Rounded.Person, stringResource(R.string.mail_privacy_change_phone_number), stringResource(R.string.mail_privacy_proven_code),
+            SettingRow(GrapGlyph.Account.vector, stringResource(R.string.mail_privacy_change_phone_number), stringResource(R.string.mail_privacy_proven_code),
                 palette, onClick = onPhone)
-            SettingRow(Icons.Rounded.MailOutline, stringResource(R.string.mail_privacy_manage_addresses), stringResource(R.string.mail_privacy_primary_aliases),
+            SettingRow(GrapGlyph.Mail.vector, stringResource(R.string.mail_privacy_manage_addresses), stringResource(R.string.mail_privacy_primary_aliases),
                 palette, onClick = onAddresses)
-            SettingRow(Icons.Rounded.Settings, stringResource(R.string.mail_privacy_mail_settings), stringResource(R.string.mail_privacy_signature_density_locale),
+            SettingRow(GrapGlyph.Settings.vector, stringResource(R.string.mail_privacy_mail_settings), stringResource(R.string.mail_privacy_signature_density_locale),
                 palette, onClick = onPrefs)
             SectionLabel(stringResource(R.string.mail_privacy_account), palette)
             DetailLine(stringResource(R.string.mail_privacy_address), p?.address

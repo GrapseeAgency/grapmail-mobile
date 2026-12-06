@@ -1,8 +1,8 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,20 +14,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,11 +42,7 @@ import androidx.compose.ui.res.stringResource
 import com.grapsee.grapmail.R
 
 /**
- * Step 5 — "Terms & Privacy" — founder design verbatim: the scrollable
- * "GrapMail Terms of Service" card with sections 1. Your Account and
- * 2. Privacy Policy (brand-blue inline links), the "Read our … ↗" links, the
- * agree checkbox card with the must-scroll caption, and the disabled
- * "Create Account" action until both conditions hold.
+ * Step 5 shows the terms summary and asks for explicit agreement before signup.
  */
 @Composable
 fun TermsStepScreen(
@@ -61,6 +58,11 @@ fun TermsStepScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val scrolledToEnd = rememberScrolledToEnd(scroll)
+    val agreementStatus = when {
+        !scrolledToEnd -> R.string.acct_you_must_scroll_to_the_bottom_of
+        state.termsAgreed -> R.string.acct_terms_agreement_accepted
+        else -> R.string.acct_terms_agreement_ready
+    }
     // The terms card scrolls inside the step. In a short window (a phone in
     // landscape, a split-screen half, a cover screen) a 320dp card would be
     // the whole window, hiding the agree box and the action; it gets 200dp.
@@ -142,9 +144,14 @@ fun TermsStepScreen(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                .border(1.dp, if (state.termsAgreed) palette.primarySolid else palette.border, RoundedCornerShape(20.dp))
                 .background(palette.card)
-                .clickable(enabled = scrolledToEnd) { vm.update { copy(termsAgreed = !termsAgreed) } }
+                .toggleable(
+                    value = state.termsAgreed,
+                    enabled = scrolledToEnd && !state.creating,
+                    role = Role.Checkbox,
+                    onValueChange = { checked -> vm.update { copy(termsAgreed = checked) } },
+                )
                 .padding(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -157,7 +164,7 @@ fun TermsStepScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 if (state.termsAgreed) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(15.dp))
+                    Icon(GrapGlyph.Check.vector, contentDescription = null, tint = palette.onPrimary, modifier = Modifier.size(15.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -168,8 +175,10 @@ fun TermsStepScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(R.string.acct_you_must_scroll_to_the_bottom_of),
-                    fontSize = 11.sp, color = palette.textTertiary,
+                    stringResource(agreementStatus),
+                    fontSize = 12.sp,
+                    color = if (state.termsAgreed) palette.primarySolid else palette.textSecondary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }

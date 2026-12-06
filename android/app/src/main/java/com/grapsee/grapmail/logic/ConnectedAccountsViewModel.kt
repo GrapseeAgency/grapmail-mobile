@@ -62,6 +62,7 @@ class ConnectedAccountsViewModel @JvmOverloads constructor(app: Application) : A
     }
 
     private fun fail(e: Throwable) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         val (p, detail) = when (e) {
             is IOException -> Problem.OFFLINE to null
             is ProviderApiException -> (if (e.status == 401) Problem.SIGNED_OUT else Problem.SERVER) to e.serverMessage
@@ -87,13 +88,20 @@ class ConnectedAccountsViewModel @JvmOverloads constructor(app: Application) : A
     /** Server-side disconnect only (status → revoked). Mail already in the mailbox stays. */
     fun disconnect(id: String) = act(id) { t -> ProviderApi.disconnect(t, id) }
 
-    private fun act(id: String, block: suspend (String) -> Any) {
+    private fun act(id: String, block: suspend (String) -> com.grapsee.grapmail.data.ProviderActionResponse) {
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            if (_state.value.busyId != null) return@launch
+            val t = token() ?: run { _state.update { it.copy(problem = Problem.SIGNED_OUT) }; return@launch }
             _state.update { it.copy(busyId = id, problem = null) }
-            runCatching { block(t) }.onFailure(::fail)
-            _state.update { it.copy(busyId = null) }
-            load()
+            try {
+                val response = block(t)
+                if (!response.success) throw ProviderApiException(200, response.error)
+                load()
+            } catch (e: Exception) {
+                fail(e)
+            } finally {
+                _state.update { it.copy(busyId = null) }
+            }
         }
     }
 

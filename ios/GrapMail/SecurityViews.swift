@@ -347,7 +347,7 @@ struct TwoFactorEnableView: View {
                 NeedRow(icon: "lock", title: String(localized: "Easy to Manage", comment: "Feature row title (two factor enable screen)"), body: String(localized: "You can turn it off anytime from account security settings.", comment: "Feature row description (two factor enable screen)"))
             }
             HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primarySolid)
+                GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primarySolid)
                 Text("You'll need a verified phone number to enable two-step verification.")
                     .gmFont(12)
                     .foregroundColor(GM.textSecondary)
@@ -381,7 +381,7 @@ private struct NeedRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon)
+            GrapInterfaceIcon(icon)
                 .gmFont(14)
                 .foregroundColor(GM.primarySolid)
                 .padding(.top, 2)
@@ -506,7 +506,7 @@ struct VerifyPhoneView: View {
             InfoCard {
                 GMAdaptiveStack(spacing: 8) {
                     HStack(spacing: 8) {
-                        Image(systemName: "iphone").gmFont(14).foregroundColor(GM.primarySolid)
+                        GrapInterfaceIcon("iphone").gmFont(14).foregroundColor(GM.primarySolid)
                         Text("Phone Number").gmFont(13, .medium).foregroundColor(GM.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -529,7 +529,7 @@ struct VerifyPhoneView: View {
             CodeExpiry(expiresAt: expiresAt)
                 .padding(.top, 10)
             HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primarySolid)
+                GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primarySolid)
                 Text("Didn't receive the code? Check your spam folder or make sure your phone is on and has signal.")
                     .gmFont(12)
                     .foregroundColor(GM.textSecondary)
@@ -678,7 +678,7 @@ struct DisableTwoFactorView: View {
                 contentType: .password
             )
             HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "checkmark.shield").gmFont(14).foregroundColor(GM.primarySolid)
+                GrapInterfaceIcon("checkmark.shield").gmFont(14).foregroundColor(GM.primarySolid)
                 Text("Disabling two-step verification will make your account less secure. You can enable it again anytime from Account Security settings.")
                     .gmFont(12)
                     .foregroundColor(GM.textSecondary)
@@ -846,7 +846,7 @@ struct BackupCodesSavedView: View {
                         copied = true
                     }) {
                         HStack(spacing: 5) {
-                            Image(systemName: copied ? "checkmark.circle" : "doc.on.doc")
+                            GrapInterfaceIcon(copied ? "checkmark.circle" : "doc.on.doc")
                                 .gmFont(12, .semibold)
                             (copied ? Text("Copied") : Text("Copy all"))
                                 .gmFont(12, .semibold)
@@ -869,7 +869,7 @@ struct BackupCodesSavedView: View {
                                             .foregroundColor(GM.textPrimary)
                                             .lineLimit(1)
                                             .minimumScaleFactor(0.7)
-                                        Image(systemName: copiedCode == code ? "checkmark.circle" : "doc.on.doc")
+                                        GrapInterfaceIcon(copiedCode == code ? "checkmark.circle" : "doc.on.doc")
                                             .gmFont(11)
                                             .foregroundColor(GM.textTertiary)
                                         Spacer(minLength: 0)
@@ -903,7 +903,7 @@ struct BackupCodesSavedView: View {
                 confirmed.toggle()
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: confirmed ? "checkmark.square.fill" : "square")
+                    GrapInterfaceIcon(confirmed ? "checkmark.square.fill" : "square")
                         .gmFont(18)
                         .foregroundColor(confirmed ? GM.primarySolid : GM.textTertiary)
                     Text("I have saved these codes somewhere safe.")
@@ -923,7 +923,7 @@ struct BackupCodesSavedView: View {
                 // password manager.
                 ShareLink(item: codes.joined(separator: "\n")) {
                     HStack(spacing: 6) {
-                        Image(systemName: "square.and.arrow.down")
+                        GrapInterfaceIcon("square.and.arrow.down")
                         Text("Download Backup Codes")
                             .multilineTextAlignment(.center)
                     }
@@ -993,7 +993,7 @@ struct ChangePasswordView: View {
         ) {
             if afterSuspicious {
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "exclamationmark.triangle").gmFont(14).foregroundColor(GM.error)
+                    GrapInterfaceIcon("exclamationmark.triangle").gmFont(14).foregroundColor(GM.error)
                     Text("Unrecognized activity was found on your account.")
                         .gmFont(12)
                         .foregroundColor(GM.error)
@@ -1100,7 +1100,7 @@ struct PasswordChangedView: View {
                 )
             }
             HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primarySolid)
+                GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primarySolid)
                 Text("This helps keep your account secure and prevents unauthorized access.")
                     .gmFont(12)
                     .foregroundColor(GM.textSecondary)
@@ -1289,7 +1289,7 @@ struct ManageSessionsView: View {
                     }
                 }
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "info.circle").gmFont(14).foregroundColor(GM.primarySolid)
+                    GrapInterfaceIcon("info.circle").gmFont(14).foregroundColor(GM.primarySolid)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Keep Your Account Secure").gmFont(13, .semibold).foregroundColor(GM.textPrimary)
                         Text("If you see a device you don't recognize, revoke the session immediately. This will prevent unauthorized access.")
@@ -1364,7 +1364,7 @@ struct RevokeSessionView: View {
         ) {
             InfoCard {
                 HStack(spacing: 10) {
-                    Image(systemName: "laptopcomputer.and.iphone").gmFont(15).foregroundColor(GM.primarySolid)
+                    GrapInterfaceIcon("laptopcomputer.and.iphone").gmFont(15).foregroundColor(GM.primarySolid)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Device").gmFont(12).foregroundColor(GM.textSecondary)
                         Text(device.isEmpty ? String(localized: "That device", comment: "Session revocation: stands in for an unnamed device") : device)
@@ -1431,7 +1431,7 @@ struct ConfirmSessionRevocationView: View {
         ) {
             InfoCard {
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "exclamationmark.triangle").gmFont(14).foregroundColor(GM.error)
+                    GrapInterfaceIcon("exclamationmark.triangle").gmFont(14).foregroundColor(GM.error)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Unverified activity")
                             .gmFont(13, .semibold)
@@ -1526,7 +1526,7 @@ struct SessionRevokedSuspiciousView: View {
                     .gmFont(14, .semibold)
                     .foregroundColor(GM.textPrimary)
                 HStack(spacing: 8) {
-                    Image(systemName: "checkmark.shield").gmFont(14).foregroundColor(GM.success)
+                    GrapInterfaceIcon("checkmark.shield").gmFont(14).foregroundColor(GM.success)
                     Text("This device is signed out")
                         .gmFont(13)
                         .foregroundColor(GM.textSecondary)
@@ -1576,7 +1576,7 @@ struct SecurityActivityView: View {
         ) {
             if suspicious {
                 HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "exclamationmark.triangle").gmFont(14).foregroundColor(GM.error)
+                    GrapInterfaceIcon("exclamationmark.triangle").gmFont(14).foregroundColor(GM.error)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Unrecognized activity")
                             .gmFont(13, .semibold)

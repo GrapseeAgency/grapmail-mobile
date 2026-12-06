@@ -55,7 +55,7 @@ struct MailboxView: View {
     var openRowID: String? = nil
     /// The long-press menu's Reply (MailRowPreview.swift), handed the row's
     /// message id. nil hides the item.
-    var onReply: ((String) -> Void)? = nil
+    var onReply: ((MailMessage) -> Void)? = nil
     /// RootView's namespace for the iOS 18 "grows out of its row" push. nil on
     /// the two-pane layout, where a tap selects instead of pushing.
     var zoomNamespace: Namespace.ID? = nil
@@ -78,18 +78,9 @@ struct MailboxView: View {
     @FocusState private var searchFocused: Bool
     @State private var categoryFilter: String? = nil
 
-    // ── the Good morning card, code chips and Inbox Zero ──
-    /// The card's active filter (MailboxInsights.swift); shown as a chip.
-    @State private var insightFilter: InboxInsightKind? = nil
-    /// The time the insights are judged at. Ticks once a minute while the
-    /// list is on screen, so the greeting period and the 60-minute code
-    /// window move without a reload.
+    /// Refreshed once a minute so sign-in codes age out while the inbox is open.
     @State private var insightClock = Date()
-    /// The period the card was dismissed in ("2026-11-24.morning").
-    @AppStorage("gm.inboxBrief.dismissedPeriod") private var dismissedBriefPeriod = ""
-    /// Mail settings → On-device intelligence (MailFeaturePrefs). Off hides the
-    /// category chips and the card's package count; bound here so the list
-    /// redraws the moment the switch flips, not on the next reload.
+    /// Mail settings → On-device intelligence controls the category chips.
     @AppStorage(MailFeaturePrefs.smartFeaturesKey) private var smartFeatures = true
     @State private var codeCopied = false
     @State private var codeToastTask: Task<Void, Never>?
@@ -156,17 +147,14 @@ struct MailboxView: View {
         // sheet or the drawer is over the list.
         .featureTipsSession(ready: !vm.state.loading && !vm.state.rows.isEmpty && vm.state.fatal == nil,
                             overlayOpen: sheet != nil || drawerOpen)
-        .onChange(of: categoryFilter) { value in
+        .onChange(of: categoryFilter) { _ in
             FeatureTips.used(.categories)
-            // A category hides the Good morning card, so its filter goes too.
-            if value != nil { insightFilter = nil }
         }
         .onChange(of: smartFeatures) { on in
             // Switched off: the chips are gone, so no category may keep
             // filtering the list, and the packages filter has nothing to count.
             guard !on else { return }
             categoryFilter = nil
-            if insightFilter == .packages { insightFilter = nil }
         }
         .onAppear {
             if searchDraft != vm.state.query { searchDraft = vm.state.query }
@@ -184,9 +172,7 @@ struct MailboxView: View {
             if scenePhase == .active { vm.refreshOnResume(atTop: isAtTop || vm.state.rows.isEmpty) }
         }
         .task {
-            // The greeting's period and the code chips' 60-minute window are
-            // both time-bound; a minute tick keeps them true while the list
-            // sits on screen. Cancelled with the view.
+            // Keep the sign-in code window current while the inbox is open.
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 guard !Task.isCancelled else { return }
@@ -196,11 +182,9 @@ struct MailboxView: View {
         .onAppear { isVisible = true }
         .onChange(of: vm.state.box) { _ in
             controlsVisible = true
-            insightFilter = nil
         }
         .onChange(of: vm.state.query) { _ in
             controlsVisible = true
-            insightFilter = nil
         }
         .onChange(of: vm.state.filter) { _ in controlsVisible = true }
         .onChange(of: vm.state.busy) { busy in
@@ -246,11 +230,6 @@ struct MailboxView: View {
                         if smartFeatures {
                             MailCategoryChipsRow(selected: $categoryFilter)
                                 .featureTip(.categories)
-                        }
-                        // The Good morning card's filter, clearable in one tap.
-                        if let insightFilter {
-                            InboxInsightFilterChip(kind: insightFilter, onClear: clearInsightFilter)
-                                .transition(.opacity)
                         }
                     }
                 }
@@ -325,7 +304,7 @@ struct MailboxView: View {
 
     private var searchField: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
+            GrapInterfaceIcon("magnifyingglass")
                 .foregroundStyle(GM.textSecondary)
                 .accessibilityHidden(true)
             TextField("Search in mail", text: $searchDraft)
@@ -358,8 +337,7 @@ struct MailboxView: View {
                 Button {
                     searchDraft = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .gmFont(15, maxSize: 24)
+                    GrapInterfaceIcon("xmark.circle.fill", size: 15, maximumSize: 24)
                         .foregroundColor(GM.textTertiary)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
@@ -503,7 +481,7 @@ struct MailboxView: View {
             && !s.loadingMore && !s.canLoadMore
             && s.fatal == nil && !s.noMailbox && s.staleError == nil
             && network.online != false
-            && !listFiltered && categoryFilter == nil && insightFilter == nil
+            && !listFiltered && categoryFilter == nil
     }
 
     /// Recorded by the model when the server accepts (MailboxModel), read at
@@ -545,7 +523,8 @@ struct MailboxView: View {
         let left = canSwipe ? swipeAction(swipeLeft, for: row, box: box) : nil
         // One door for the tap and the long-press menu's Open.
         let openRow: () -> Void = {
-            if vm.state.box == .drafts { onDraft(row.id) }
+            if box == .trash || row.status == "scheduled" { onThread(row.id, false, row.id) }
+            else if box == .drafts || row.direction == "draft" { onDraft(row.id) }
             else { onThread(row.threadId ?? row.id, row.threadId != nil, row.id) }
         }
         // A fresh sign-in code (last 60 minutes, never sealed mail).
@@ -581,7 +560,7 @@ struct MailboxView: View {
                 // Any pick from the menu means the long press was found.
                 onOpen: { FeatureTips.used(.longPress); openRow() },
                 onReply: onReply.map { reply -> (String) -> Void in
-                    return { id in FeatureTips.used(.longPress); reply(id) }
+                    return { _ in FeatureTips.used(.longPress); reply(row) }
                 },
                 onSelect: { FeatureTips.used(.longPress); vm.toggleSelect(row.id) },
                 onAction: { FeatureTips.used(.longPress); fileRow(row.id, $0) }
@@ -766,51 +745,6 @@ struct MailboxView: View {
         }
     }
 
-    // ── the Good morning card ────────────────────────────────────────────────
-
-    /// The primary Inbox only: no other folder, no search or filter, no
-    /// category chip, nothing picked, not dismissed in this period.
-    private var briefEligible: Bool {
-        vm.state.box == .inbox && vm.state.selection.isEmpty && !listFiltered && !advActive
-            && categoryFilter == nil && !vm.state.rows.isEmpty
-            && dismissedBriefPeriod != InboxDayPart.periodID(insightClock)
-    }
-
-    private func briefCard(_ ctx: MailboxInsights.Context) -> some View {
-        InboxBriefCard(
-            greeting: InboxDayPart.at(insightClock).greeting(MailboxInsights.firstName(vm.state.accountName)),
-            parts: MailboxInsights.parts(vm.state.rows, ctx),
-            active: insightFilter,
-            account: vm.state.accountAddress,
-            onPick: pickInsight,
-            onDismiss: dismissBrief
-        )
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-
-    private func pickInsight(_ kind: InboxInsightKind) {
-        Haptics.selection()
-        withAnimation(GMMotion.gated(GMMotion.standard(), reduced: reduceMotion)) {
-            insightFilter = insightFilter == kind ? nil : kind
-        }
-    }
-
-    private func clearInsightFilter() {
-        withAnimation(GMMotion.gated(GMMotion.standard(), reduced: reduceMotion)) {
-            insightFilter = nil
-        }
-    }
-
-    private func dismissBrief() {
-        let now = Date()
-        insightClock = now
-        withAnimation(GMMotion.gated(GMMotion.standard(), reduced: reduceMotion)) {
-            dismissedBriefPeriod = InboxDayPart.periodID(now)
-        }
-    }
-
     @ViewBuilder
     private var listFooter: some View {
         if vm.state.loadingMore {
@@ -838,7 +772,7 @@ struct MailboxView: View {
     /// and that card is drawn by `listArea`, once, around this whole list.
     /// The list itself keeps a clear background and hides its separators, so
     /// the only corners on screen are the container's.
-    private func shownRows(_ ctx: MailboxInsights.Context) -> [MailMessage] {
+    private func shownRows() -> [MailMessage] {
         guard vm.state.box == .inbox else { return vm.state.rows }
         var rows = vm.state.rows
         if let categoryFilter {
@@ -853,37 +787,22 @@ struct MailboxView: View {
                 return decision.category.rawValue == categoryFilter
             }
         }
-        // The Good morning card's filter: the same rules that counted them.
-        if let insightFilter {
-            rows = rows.filter { MailboxInsights.matches(insightFilter, $0, ctx) }
-        }
         return rows
     }
 
     @ViewBuilder private var messageList: some View {
-        // shownRows classifies every row (lowercased subject/body scans); the
-        // old body evaluated it four times per render — once per call site.
-        // One local, four consumers.
-        let ctx = MailboxInsights.Context.current(now: insightClock, me: vm.state.accountAddress,
-                                                  smartFeatures: smartFeatures)
-        let rows = shownRows(ctx)
+        let rows = shownRows()
         let prefetchIDs = Set(rows.suffix(4).map(\.id))
         let lastID = rows.last?.id
         let firstID = rows.first?.id
-        let showBrief = briefEligible
         let list = List {
-            // Scrolls away with the rows rather than pinning above them.
-            if showBrief {
-                briefCard(ctx)
-            }
             // Round 8 — security center (SafetyNudgeCard.swift): the §3.6
             // "Finish securing your account" banner, or the §4.3 safety nudge.
             SafetyMailboxSlot(isInbox: vm.state.box == .inbox, selecting: !vm.state.selection.isEmpty,
                               searching: listFiltered || advActive || categoryFilter != nil,
                               offline: network.online == false)
-            // Either filter (the card's, or a category chip) can leave nothing:
-            // say so instead of drawing an empty card.
-            if (insightFilter != nil || categoryFilter != nil) && rows.isEmpty {
+            // Explain an empty category.
+            if categoryFilter != nil && rows.isEmpty {
                 Text("Nothing matches this filter right now.")
                     .gmFont(13).foregroundColor(GM.textTertiary)
                     .multilineTextAlignment(.center)

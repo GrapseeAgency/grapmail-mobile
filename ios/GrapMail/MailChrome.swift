@@ -32,110 +32,66 @@ struct MailDrawer: View {
     let onHelp: () -> Void
     let onSignOut: () -> Void
 
-    /// 300 pt at the default text size. Larger text widens the column (never
-    /// past 420 pt, and always leaving a strip of scrim to tap) so folder names
-    /// are not cut short; it never shrinks below the design's 300.
-    @ScaledMetric(relativeTo: .body) private var drawerWidth: CGFloat = 300
+    @ScaledMetric(relativeTo: .body) private var drawerWidth: CGFloat = 312
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { window in
-            drawerBody(width: min(drawerWidth, 420, max(300, window.size.width - 56)))
+            drawerBody(width: min(drawerWidth, 420, max(0, window.size.width - 40)),
+                       scrollsFooter: window.size.height < 490 || textSize >= .xxLarge)
         }
     }
 
-    private func drawerBody(width: CGFloat) -> some View {
+    private func drawerBody(width: CGFloat, scrollsFooter: Bool) -> some View {
         HStack(spacing: 0) {
-            // The folders scroll; the account actions do not. Putting the lower
-            // group in the same scroller as the boxes is what made Security and
-            // Sign out unreachable — they laid out below the scroll view's own
-            // interactive bounds, where a thumb could not hit them and the
-            // tester could not either. A pinned footer is the drawer's standard
-            // shape and it is inside the column's bounds on every screen size.
-            VStack(alignment: .leading, spacing: 0) {
-                ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 6) {
+                ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Wordmark()
-                            .padding(.horizontal, 20)
-                            .padding(.top, 34)
-                            .padding(.bottom, 20)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(15)
+                            .background(GM.softFill, in: RoundedRectangle(cornerRadius: 22))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
 
-                        ForEach(boxes) { b in
-                            DrawerRow(label: b.titleResource, icon: drawerIcon(b),
-                                      count: counts[b] ?? nil, selected: b == box) {
-                                onSelect(b)
+                        section("Folders")
+                        ForEach(boxes) { box in
+                            DrawerRow(label: box.titleResource, icon: drawerIcon(box),
+                                      count: counts[box] ?? nil, selected: box == self.box) {
+                                onSelect(box)
                             }
                         }
-
-                        // The web account shell's Subscriptions page, on the
-                        // phone. The section sits directly under the boxes on
-                        // both platforms on purpose: frame 62's Android photo
-                        // caught Subscriptions below an unmarked fold, and a
-                        // feature whose only phone door is invisible is a
-                        // feature that does not exist.
                         section("Mail")
-                        DrawerRow(label: "Subscriptions", icon: "envelope",
-                                  count: nil, selected: false, onClick: onSubscriptions)
-                        DrawerRow(label: "Files", icon: "folder",
-                                  count: nil, selected: false, onClick: onFiles)
+                        DrawerRow(label: "Subscriptions", icon: .subscription, onClick: onSubscriptions)
+                        DrawerRow(label: "Files", icon: .folder, onClick: onFiles)
 
-                        // The two tools the search pill used to carry, where
-                        // every other tool lives. The pill stays the reference's
-                        // clean "Search in mail": one field, nothing else.
                         section("Search")
-                        DrawerRow(label: "Sort & filter", icon: "tag",
-                                  count: nil, selected: false, onClick: onSortFilter)
-                        DrawerRow(label: "Advanced search", icon: "slider.horizontal.3",
-                                  count: nil, selected: false, onClick: onAdvanced)
+                        DrawerRow(label: "Sort & filter", icon: .filter, onClick: onSortFilter)
+                        DrawerRow(label: "Advanced search", icon: .search, onClick: onAdvanced)
 
-                        // Queue and Labels follow the Mail section on both
-                        // platforms; both keep a second door (Settings rows,
-                        // the home's label strip) that Subscriptions lacks.
-                        section("Queue")
-                        DrawerRow(label: "Pending approval", icon: "lock", count: nil,
-                                  selected: false, onClick: onScreener)
+                        section("Sender review")
+                        DrawerRow(label: "Pending approval", icon: .lock, onClick: onScreener)
 
                         section("Labels")
-                        DrawerRow(label: "Manage labels", icon: "tag", count: nil,
-                                  selected: false, onClick: onLabels)
+                        DrawerRow(label: "Manage labels", icon: .label, onClick: onLabels)
+                        if scrollsFooter { accountActions.padding(.top, 8) }
                     }
                 }
-
-                Rectangle().fill(GM.border).frame(height: 1)
-                    .padding(.horizontal, 16).padding(.top, 6)
-
-                DrawerRow(label: "Settings", icon: "gearshape", count: nil,
-                          selected: false, onClick: onSettings)
-                DrawerRow(label: "Security", icon: "checkmark.shield", count: nil,
-                          selected: false, onClick: onSecurity)
-                DrawerRow(label: "Help & Support", icon: "questionmark.circle", count: nil,
-                          selected: false, onClick: onHelp)
-                Button(action: onSignOut) {
-                    Text("Sign out")
-                        .gmFont(14, .medium)
-                        .foregroundColor(GM.error)
-                        .padding(.horizontal, 32)
-                        .padding(.vertical, 12)
-                }
-                .accessibilityIdentifier("sign-out")
-                Spacer(minLength: 0)
+                if !scrollsFooter { accountActions }
             }
+            .padding(.bottom, 8)
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .background(GM.card)
-            // The folder panel is a modal: VoiceOver stays inside it until it
-            // closes, and the two-finger "scrub" (escape) closes it.
+            .background(GM.bgTinted)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { onDismiss() }
 
-            // The theme's scrim (round8-spec §1.4: #0F172A @ 40 % light,
-            // black @ 60 % dark), not a hard-coded black.
             GM.scrim
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onDismiss)
                 .accessibilityLabel("Close folders")
                 .accessibilityAddTraits(.isButton)
         }
-        // A hardware keyboard's Escape closes the drawer too (iPad).
         .background {
             Button("Close folders", action: onDismiss)
                 .keyboardShortcut(.cancelAction)
@@ -143,85 +99,88 @@ struct MailDrawer: View {
         }
     }
 
-    /// `LocalizedStringResource` so the literal at each call site is extracted
-    /// into the String Catalog; uppercased in the device locale after lookup.
-    @ViewBuilder private func section(_ title: LocalizedStringResource) -> some View {
-        Text(String(localized: title).uppercased())
-            .kerning(1)
-            .gmFont(11, .bold)
-            .foregroundColor(GM.textTertiary)
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
+    private var accountActions: some View {
+        VStack(spacing: 0) {
+            DrawerRow(label: "Settings", icon: .settings, onClick: onSettings)
+            DrawerRow(label: "Security", icon: .shield, onClick: onSecurity)
+            DrawerRow(label: "Help & Support", icon: .help, onClick: onHelp)
+            DrawerRow(label: "Sign out", icon: .signOut, destructive: true, onClick: onSignOut)
+        }
+        .padding(.vertical, 5)
+        .background(GM.cardAlt, in: RoundedRectangle(cornerRadius: 20))
+        .padding(.horizontal, 10)
+    }
+
+    private func section(_ title: LocalizedStringResource) -> some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundColor(GM.textSecondary)
+            .padding(.leading, 22)
+            .padding(.top, 12)
             .padding(.bottom, 4)
     }
 }
 
 private struct DrawerRow: View {
-    /// A resource, not a String: the row draws the translation, while the
-    /// accessibility identifier keeps the stable English key
-    /// (`mail-drawer-Inbox`, which the UI walk taps).
     let label: LocalizedStringResource
-    let icon: String
-    let count: Int?
-    let selected: Bool
+    let icon: GrapGlyph
+    var count: Int? = nil
+    var selected = false
+    var destructive = false
     let onClick: () -> Void
 
-    /// The icon column, so labels stay aligned as the glyphs grow with text.
-    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
+    private var tone: GrapIconTone {
+        if selected { return .blue }
+        switch icon {
+        case .star, .clock, .spam: return .amber
+        case .send, .archive, .shield: return .mint
+        default: return .neutral
+        }
+    }
 
     var body: some View {
         Button(action: onClick) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .gmFont(16, maxSize: 30)
-                    .foregroundColor(selected ? GM.primaryText : GM.textSecondary)
-                    .frame(width: min(iconWidth, 36))
-                    .accessibilityHidden(true)
-                // Wraps rather than truncating at the larger text sizes; at the
-                // default size every folder name fits on one line as before.
+            HStack(spacing: 10) {
+                GrapIconBadge(glyph: icon, tone: tone, compact: true)
                 Text(label)
-                    .gmFont(15, selected ? .semibold : .regular)
-                    .foregroundColor(selected ? GM.primaryText : GM.textPrimary)
-                    .lineLimit(3)
+                    .font(.subheadline.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(destructive ? GM.error : selected ? GM.primaryText : GM.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer()
+                Spacer(minLength: 0)
                 CountBadge(count: count)
+                if selected {
+                    GrapSymbol(.check, size: 15)
+                        .foregroundStyle(GM.primaryText)
+                        .accessibilityHidden(true)
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(minHeight: 44)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(selected ? GM.softFill : Color.clear)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .frame(minHeight: 46)
+            .background(selected ? GM.infoFill : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: 14))
             .hoverEffect(.highlight)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 2)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 1)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("mail-drawer-\(label.key)")
+        .accessibilityIdentifier(destructive ? "sign-out" : "mail-drawer-\(label.key)")
     }
 }
 
-/// SF Symbols, mapped to the same meanings the Android drawer uses. There is no
-/// `AllInbox` glyph on iOS, so All Mail takes the stacked-trays symbol — the row
-/// is labelled, so the glyph carries no unique information anyway.
-private func drawerIcon(_ b: MailBox) -> String {
-    switch b {
-    case .inbox:    return "tray"
-    case .starred:  return "star"
-    case .sent:     return "paperplane"
-    case .drafts:   return "doc"
-    case .archive:  return "archivebox"
-    case .spam:     return "exclamationmark.triangle"
-    case .trash:    return "trash"
-    case .screener: return "lock"
-    // "tray.2" (SF Symbols 1, so present on every iOS this app supports): an
-    // unknown symbol name draws an empty image and leaves a blank icon slot.
-    case .others:   return "tray.2"
-    case .snoozed:  return "clock"
+private func drawerIcon(_ box: MailBox) -> GrapGlyph {
+    switch box {
+    case .inbox: return .inbox
+    case .starred: return .star
+    case .sent: return .send
+    case .drafts: return .draft
+    case .archive: return .archive
+    case .spam: return .spam
+    case .trash: return .trash
+    case .screener: return .lock
+    case .others: return .allMail
+    case .snoozed: return .clock
     }
 }
 
@@ -293,14 +252,14 @@ struct MailHomeTopBar<Search: View>: View {
     var onSwitchAccount: (String) -> Void = { _ in }
     var accountPhoto: Data? = nil
     @State private var accountOpen = false
+    @Environment(\.dynamicTypeSize) private var dts
     @ViewBuilder let search: () -> Search
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            MailSearchHeaderLayout(minimumFieldWidth: max(155, GMType.scaledSize(14, for: dts) * 11)) {
                 Button(action: onMenu) {
-                    Image(systemName: "line.3.horizontal")
-                        .gmFont(19, maxSize: 28)
+                    GrapInterfaceIcon("line.3.horizontal", size: 19, maximumSize: 28)
                         .foregroundColor(GM.textPrimary)
                         .frame(width: 44, height: 44)
                         // First-time tip (FeatureTips.swift): the Screener queue
@@ -318,8 +277,7 @@ struct MailHomeTopBar<Search: View>: View {
                             AccountAvatar(photo: accountPhoto, name: accountName ?? "",
                                           address: accountAddress ?? "", size: 36)
                         } else {
-                            Image(systemName: "person.crop.circle")
-                                .gmFont(30, maxSize: 36)
+                            GrapInterfaceIcon("person.crop.circle", size: 30, maximumSize: 36)
                                 .foregroundColor(GM.textSecondary)
                         }
                     }
@@ -340,7 +298,7 @@ struct MailHomeTopBar<Search: View>: View {
                         onSettings: { accountOpen = false; onSettings() },
                         onSignOut: { accountOpen = false; onSignOut() }
                     )
-                    .keepAccountPopover()
+                    .accountSwitcherPresentation()
                 }
             }
             .padding(.horizontal, 12)
@@ -353,6 +311,43 @@ struct MailHomeTopBar<Search: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
         }
+    }
+}
+
+/// Keeps the search field mounted while the toolbar reflows around it.
+private struct MailSearchHeaderLayout: Layout {
+    let minimumFieldWidth: CGFloat
+
+    private func measure(_ proposal: ProposedViewSize, _ subviews: Subviews)
+        -> (width: CGFloat, height: CGFloat, menu: CGSize, field: CGSize, account: CGSize, stacked: Bool) {
+        let menu = subviews[0].sizeThatFits(.unspecified)
+        let account = subviews[2].sizeThatFits(.unspecified)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? menu.width + account.width + minimumFieldWidth + 12
+        let inlineWidth = max(0, width - menu.width - account.width - 12)
+        let stacked = inlineWidth < minimumFieldWidth
+        let field = subviews[1].sizeThatFits(ProposedViewSize(width: stacked ? width : inlineWidth, height: nil))
+        let controlsHeight = max(menu.height, account.height)
+        return (width, stacked ? controlsHeight + 4 + field.height : max(controlsHeight, field.height),
+                menu, field, account, stacked)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let row = measure(proposal, subviews)
+        return CGSize(width: row.width, height: row.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let row = measure(ProposedViewSize(width: bounds.width, height: proposal.height), subviews)
+        let controlsHeight = row.stacked ? max(row.menu.height, row.account.height) : row.height
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + (controlsHeight - row.menu.height) / 2),
+                          anchor: .topLeading, proposal: ProposedViewSize(row.menu))
+        subviews[2].place(at: CGPoint(x: bounds.maxX - row.account.width, y: bounds.minY + (controlsHeight - row.account.height) / 2),
+                          anchor: .topLeading, proposal: ProposedViewSize(row.account))
+        let fieldWidth = row.stacked ? row.width : max(0, row.width - row.menu.width - row.account.width - 12)
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + (row.stacked ? 0 : row.menu.width + 6),
+                        y: bounds.minY + (row.stacked ? controlsHeight + 4 : (row.height - row.field.height) / 2)),
+            anchor: .topLeading, proposal: ProposedViewSize(width: fieldWidth, height: nil))
     }
 }
 
@@ -462,8 +457,7 @@ struct MailBottomBar: View {
         // The glyph is capped like the system tab bar's: the bar's height is
         // the list's bottom clearance. At the accessibility sizes a long
         // press shows the large-content viewer instead (below).
-        let visual = Image(systemName: icon)
-            .gmFont(22, maxSize: 28)
+        let visual = GrapInterfaceIcon(icon, size: 22, maximumSize: 28)
             .foregroundColor(active ? GM.textPrimary : GM.textSecondary)
             .frame(width: 84, height: 46)
             .overlay(alignment: .top) {
@@ -494,7 +488,7 @@ struct MailBottomBar: View {
         // Capped glyph, no visible word: the large-content viewer shows the
         // tab's icon and name big on a long press at the accessibility sizes.
         .accessibilityShowsLargeContentViewer {
-            Label(name, systemImage: icon)
+            Label { Text(name) } icon: { GrapInterfaceIcon(icon) }
         }
         // The English key, so the identifier does not change with the language.
         .accessibilityIdentifier("mail-tab-\(label.key)")

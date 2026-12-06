@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
-import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.grapsee.grapmail.MainActivity
@@ -271,8 +270,11 @@ object Notifications {
         ensureChannel(context)
         val encrypted = message?.isE2eEncrypted == true || isSealed(context, message?.id)
         val privateContent = encrypted || hidePreview
-        val sender = message?.takeUnless { privateContent }?.let { it.from?.display?.trim()?.takeIf(String::isNotEmpty) ?: CoreStrings.get(R.string.core_notif_new_sender) { "New sender" } }
         val senderAddress = message?.from?.address?.trim()?.takeIf { it.isNotEmpty() }
+        val sender = message?.takeUnless { privateContent }?.let {
+            it.from?.display?.trim()?.takeIf(String::isNotEmpty) ?: senderAddress
+                ?: CoreStrings.get(R.string.core_notif_new_sender) { "New sender" }
+        }
         val summary = if (total > 0) CoreStrings.plural(R.plurals.core_notif_unread_in_inbox, total, total) { "$total unread in the inbox" } else CoreStrings.get(R.string.core_notif_open_to_read) { "Open GrapMail to read it" }
         val subject = message?.subject?.takeIf { it.isNotBlank() } ?: CoreStrings.get(R.string.core_notif_no_subject) { "(no subject)" }
         val target = if (message != null && sessionId != null) MailTarget(message.id, message.threadId, sessionId, "open") else null
@@ -316,6 +318,7 @@ object Notifications {
             })
             .setCategory(NotificationCompat.CATEGORY_EMAIL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAllowSystemGeneratedContextualActions(false)
             .setGroup(group)
             .addExtras(android.os.Bundle().apply {
                 putString("grapmail.session", sessionId)
@@ -332,30 +335,19 @@ object Notifications {
                         .build())
                 }
                 if (code != null && message != null) {
-                    // First, so it is one of the three buttons the shade shows.
-                    addAction(0, CoreStrings.get(R.string.notif_rich_action_copy_code) { "Copy code" },
-                        pendingCopy(context, message.id, code))
+                    addAction(NotificationCompat.Action.Builder(
+                        0, CoreStrings.get(R.string.notif_rich_action_copy_code) { "Copy code" },
+                        pendingCopy(context, message.id, code),
+                    ).setAuthenticationRequired(true).build())
+                } else if (target != null) {
+                    addAction(NotificationCompat.Action.Builder(
+                        0, CoreStrings.get(R.string.core_notif_action_reply) { "Reply" },
+                        pendingOpen(context, target.copy(action = "reply")),
+                    ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).build())
                 }
                 if (target != null) {
                     addAction(0, CoreStrings.get(R.string.core_notif_action_archive) { "Archive" }, pendingUpdate(context, target.copy(action = "archive")))
                     addAction(0, CoreStrings.get(R.string.core_notif_action_mark_read) { "Mark as read" }, pendingUpdate(context, target.copy(action = "read")))
-                    val replyAddress = message?.from?.address?.trim()?.takeIf { it.isNotEmpty() }
-                    if (replyAddress != null && !privateContent) {
-                        addAction(NotificationCompat.Action.Builder(
-                            0, CoreStrings.get(R.string.core_notif_action_reply) { "Reply" },
-                            pendingReply(context, target, replyAddress, subject),
-                        ).addRemoteInput(
-                            // androidx.core.app.RemoteInput, not android.app:
-                            // addRemoteInput takes the compat type, and the
-                            // framework one is a different class that does not
-                            // convert — it compiled as a type mismatch, not a
-                            // behaviour difference.
-                            RemoteInput.Builder(REPLY_INPUT).setLabel(CoreStrings.get(R.string.core_notif_action_reply) { "Reply" }).build(),
-                        ).build())
-                    } else {
-                        addAction(0, CoreStrings.get(R.string.core_notif_action_reply) { "Reply" }, pendingOpen(context, target.copy(action = "reply")))
-                    }
-                    addAction(0, CoreStrings.get(R.string.core_notif_action_more) { "More" }, pendingOpen(context, target.copy(action = "more")))
                 }
             }
             .setContentIntent(pendingOpen(context, target))
@@ -603,6 +595,7 @@ object Notifications {
     internal fun copyCode(context: Context, intent: Intent) {
         val code = intent.getStringExtra(EXTRA_CODE)?.takeIf { CodeFinder.isPlausible(it) } ?: return
         val app = context.applicationContext
+        if (app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == true) return
         val clipboard = app.getSystemService(ClipboardManager::class.java) ?: return
         val clip = ClipData.newPlainText(CoreStrings.get(R.string.notif_rich_code_clip_label) { "Sign-in code" }, code)
         clip.description.extras = android.os.PersistableBundle().apply {
@@ -769,33 +762,6 @@ object Notifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    /**
-     * The inline reply rides a broadcast so the text field can answer without
-     * the app opening: RemoteInput carries the typed text back into
-     * [MailNotificationActionReceiver], which sends it through the same
-     * endpoint a composer reply uses.
-     *
-     * Mutable by design — RemoteInput requires a mutable pending intent on
-     * Android 12+, and the flag is only set where the platform knows it.
-     */
-    private fun pendingReply(
-        context: Context, target: MailTarget, replyAddress: String, subject: String,
-    ) = PendingIntent.getBroadcast(
-        context, target.hashCode() + 17,
-        Intent(context, MailNotificationActionReceiver::class.java).apply {
-            action = OPEN_MAIL
-            data = android.net.Uri.Builder().scheme("grapmail").authority("notification")
-                .appendPath(target.messageId).appendPath("reply").build()
-            putExtra("messageId", target.messageId)
-            putExtra("threadId", target.threadId)
-            putExtra("sessionId", target.sessionId)
-            putExtra("mailAction", "reply.text")
-            putExtra("replyAddress", replyAddress)
-            putExtra("replySubject", subject)
-        },
-        PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0),
-    )
 }
 
 class MailNotificationActionReceiver : BroadcastReceiver() {
@@ -833,7 +799,6 @@ class MailNotificationActionReceiver : BroadcastReceiver() {
                         MailStore.invalidate(MailBox.Archive, app, session.id)
                     }
                     MailStore.invalidate(MailBox.Inbox, app, session.id)
-                    Notifications.dismiss(app, target.messageId)
                 }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
@@ -845,11 +810,8 @@ class MailNotificationActionReceiver : BroadcastReceiver() {
     }
 
     /**
-     * The typed reply, sent through the same authenticated endpoint the
-     * composer uses — threading by the message id that produced the
-     * notification, subject prefixed the way every mail client prefixes it.
-     * The notification is dismissed only after the server accepted it: a
-     * refusal keeps the shade entry so the text is not lost with it.
+     * Handles text submitted through an alert posted before replies moved
+     * into the conversation editor.
      */
     private suspend fun replyFromNotification(
         app: Context, intent: Intent, target: Notifications.MailTarget, token: String,
@@ -865,13 +827,8 @@ class MailNotificationActionReceiver : BroadcastReceiver() {
             to = listOf(address), subject = replySubject,
             bodyText = text, inReplyTo = target.messageId,
         ))
-        // The send endpoint answers with the outgoing queue's vocabulary —
-        // "queued" (always: the worker is the delivery path) and "scheduled"
-        // (never here, an inline reply carries no scheduledFor). "sent" stays
-        // because an older server build answered with it. "delivered" is an
-        // inbound row's status and can never arrive from this call; naming it
-        // here would read like the app claiming a delivery it did not see.
-        if (r.status in listOf("sent", "queued", "scheduled")) {
+        // A reply can be accepted while its SMTP attempt is in progress.
+        if (r.status in listOf("sent", "delivered", "queued", "sending")) {
             Notifications.dismiss(app, target.messageId)
         }
     }

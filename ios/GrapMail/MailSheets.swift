@@ -112,8 +112,7 @@ struct AdvancedSearchSheet: View {
                     files.toggle()
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "paperclip")
-                            .gmFont(15, maxSize: 28)
+                        GrapInterfaceIcon("paperclip", size: 15, maximumSize: 28)
                             .foregroundColor(files ? GM.primarySolid : GM.textTertiary)
                         Text("Has attachments")
                             .gmFont(14)
@@ -516,8 +515,7 @@ struct SheetOption: View {
                     }
                     .accessibilityHidden(true)
                 } else if active {
-                    Image(systemName: "checkmark.circle.fill")
-                        .gmFont(18, maxSize: 30)
+                    GrapInterfaceIcon("checkmark.circle.fill", size: 18, maximumSize: 30)
                         .foregroundColor(GM.primarySolid)
                 }
             }

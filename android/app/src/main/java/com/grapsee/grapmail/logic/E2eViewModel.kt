@@ -87,8 +87,8 @@ class E2eViewModel @JvmOverloads constructor(
     /** The in-memory unlocked halves. Cleared by lock, sign-out, and process
      *  death — the same lifetime the browser gives its tab session. */
     private var session: MailE2e.Unlocked? = null
-
-    private suspend fun token(): String? = SessionStore.token(getApplication())
+    private var unlockGeneration = 0L
+    private var unlocking = false
 
     /**
      * The identity file's stable name: the account's ADDRESS, not the bearer
@@ -99,7 +99,7 @@ class E2eViewModel @JvmOverloads constructor(
      * on disk. iOS's `identityKey` names the same rule.
      */
     private suspend fun identityKey(): String? =
-        SessionStore.address(getApplication()) ?: token()
+        SessionStore.snapshot(getApplication())?.let { it.address.ifBlank { it.token } }
 
     /**
      * Read the identity file, migrating the old token-keyed name if needed:
@@ -107,11 +107,10 @@ class E2eViewModel @JvmOverloads constructor(
      * only? Copy it to the stable name and drop the old file, so "Remove the
      * key" can never leave a resurrectable copy behind.
      */
-    private suspend fun loadIdentityFile(): MailE2e.Identity? {
-        val k = identityKey() ?: return null
-        cachedIdentityKey = k
+    private suspend fun loadIdentityFile(owner: com.grapsee.grapmail.data.SessionSnapshot): MailE2e.Identity? {
+        val k = owner.address.ifBlank { owner.token }
         withContext(Dispatchers.IO) { MailE2e.loadIdentity(getApplication(), k) }?.let { return it }
-        val legacy = token() ?: return null
+        val legacy = owner.token
         if (legacy == k) return null
         val old = withContext(Dispatchers.IO) { MailE2e.loadIdentity(getApplication(), legacy) }
             ?: return null
@@ -157,10 +156,13 @@ class E2eViewModel @JvmOverloads constructor(
     fun loadRecoveryStatus() {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = token() ?: return@launch
-            runCatching { Api.e2eRecoveryStatus(t) }
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            runCatching { Api.e2eRecoveryStatus(owner.token) }
                 .onSuccess { r ->
-                    if (r.success) _state.update { it.copy(recoveryKitExists = r.exists, recoveryKitCreatedAt = r.createdAt) }
+                    if (r.success && SessionStore.isCurrent(app, owner.id)) {
+                        _state.update { it.copy(recoveryKitExists = r.exists, recoveryKitCreatedAt = r.createdAt) }
+                    }
                 }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         }
@@ -172,25 +174,29 @@ class E2eViewModel @JvmOverloads constructor(
      * The recovery key itself is shown once and kept nowhere.
      */
     fun createRecoveryKey() {
-        if (snapshotMode) return
+        if (snapshotMode || _state.value.busy) return
         val unlocked = session ?: run {
             note(CoreStrings.get(R.string.core_e2e_unlock_first_for_kit) { "Unlock your key first: the recovery kit is made from it." }, true)
             return
         }
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            if (cachedIdentityKey != owner.address.ifBlank { owner.token } || session !== unlocked) return@launch
             _state.update { it.copy(busy = true) }
             val recoveryKey = MailE2e.generateRecoveryKey()
             val kit = runCatching {
                 withContext(Dispatchers.Default) { MailE2e.buildRecoveryKit(unlocked, recoveryKey) }
             }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
             if (kit.isFailure) {
                 _state.update { it.copy(busy = false) }
                 note(kit.exceptionOrNull()?.message ?: CoreStrings.get(R.string.core_e2e_kit_not_made) { "The recovery kit could not be made." }, true)
                 return@launch
             }
-            runCatching { Api.e2eRecoverySave(t, kit.getOrNull()!!) }
+            runCatching { Api.e2eRecoverySave(owner.token, kit.getOrThrow()) }
                 .onSuccess { r ->
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     if (r.success) {
                         _state.update {
                             it.copy(busy = false, recoveryKitExists = true, recoveryKitCreatedAt = r.createdAt,
@@ -202,6 +208,8 @@ class E2eViewModel @JvmOverloads constructor(
                     }
                 }
                 .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update { it.copy(busy = false) }
                     note(reason(e), true)
                 }
@@ -215,15 +223,19 @@ class E2eViewModel @JvmOverloads constructor(
     fun removeRecoveryKit() {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
             _state.update { it.copy(busy = true) }
-            runCatching { Api.e2eRecoveryRemove(t) }
+            runCatching { Api.e2eRecoveryRemove(owner.token) }
                 .onSuccess { r ->
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update { it.copy(busy = false, recoveryKitExists = if (r.success) false else it.recoveryKitExists) }
                     note(if (r.success) CoreStrings.get(R.string.core_e2e_kit_removed) { "The recovery key was removed. Keep this device safe: it now holds the only copy of your key." }
                         else r.error ?: CoreStrings.get(R.string.core_e2e_kit_not_removed) { "The recovery kit was not removed." }, !r.success)
                 }
                 .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update { it.copy(busy = false) }
                     note(reason(e), true)
                 }
@@ -238,8 +250,9 @@ class E2eViewModel @JvmOverloads constructor(
     fun restoreWithRecoveryKey(recoveryKey: String, newPassphrase: String, confirm: String) {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = token() ?: return@launch
-            val k = identityKey() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            val k = owner.address.ifBlank { owner.token }
             if (newPassphrase.length < MailE2e.MIN_PASSPHRASE_LENGTH) {
                 note(CoreStrings.get(R.string.core_e2e_passphrase_too_short, MailE2e.MIN_PASSPHRASE_LENGTH) { "Use at least ${MailE2e.MIN_PASSPHRASE_LENGTH} characters for the passphrase." }, true)
                 return@launch
@@ -253,12 +266,14 @@ class E2eViewModel @JvmOverloads constructor(
                 return@launch
             }
             _state.update { it.copy(busy = true) }
-            val kit = runCatching { Api.e2eRecoveryStatus(t, includeKit = true) }.getOrElse { e ->
+            val kit = runCatching { Api.e2eRecoveryStatus(owner.token, includeKit = true) }.getOrElse { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!SessionStore.isCurrent(app, owner.id)) return@launch
                 _state.update { it.copy(busy = false) }
                 note(reason(e), true)
                 return@launch
             }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
             val stored = kit.kit
             if (!kit.success || stored == null) {
                 _state.update { it.copy(busy = false, recoveryKitExists = if (kit.success) false else it.recoveryKitExists) }
@@ -271,15 +286,17 @@ class E2eViewModel @JvmOverloads constructor(
                     identity to MailE2e.unlock(identity, newPassphrase)
                 }
             }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
             if (restored.isFailure) {
                 _state.update { it.copy(busy = false) }
                 note(restored.exceptionOrNull()?.message ?: CoreStrings.get(R.string.core_e2e_restore_failed) { "The key could not be restored." }, true)
                 return@launch
             }
             val (identity, unlocked) = restored.getOrNull()!!
-            if (identityKey() != k) return@launch
-            session = unlocked
             val fp = runCatching { withContext(Dispatchers.Default) { MailE2e.fingerprint(identity.encryption.publicKey) } }.getOrNull()
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
+            cachedIdentityKey = k
+            session = unlocked
             _state.update { it.copy(busy = false, record = identity, fingerprint = fp, unlocked = true) }
             note(CoreStrings.get(R.string.core_e2e_restored) { "Your key is back on this device and unlocked. Encrypted mail opens here again." }, false)
         }
@@ -288,12 +305,16 @@ class E2eViewModel @JvmOverloads constructor(
     /** Re-read what this device holds. Storage is the truth; a cached copy is
      *  one more thing that can disagree with what compose will actually use. */
     private suspend fun refreshLocal() {
-        val record = loadIdentityFile()
+        val app = getApplication<Application>()
+        val owner = SessionStore.snapshot(app) ?: return
+        val record = loadIdentityFile(owner)
         val fp = record?.let {
             runCatching {
                 withContext(Dispatchers.Default) { MailE2e.fingerprint(it.encryption.publicKey) }
             }.getOrNull()
         }
+        if (!SessionStore.isCurrent(app, owner.id)) return
+        cachedIdentityKey = owner.address.ifBlank { owner.token }
         _state.update { it.copy(record = record, fingerprint = fp) }
     }
 
@@ -303,9 +324,11 @@ class E2eViewModel @JvmOverloads constructor(
     fun loadPublished() {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = token() ?: return@launch
-            runCatching { Api.mailE2eKeys(t) }
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            runCatching { Api.mailE2eKeys(owner.token) }
                 .onSuccess { r ->
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update {
                         it.copy(
                             published = if (r.success && r.published) r.keys else null,
@@ -316,6 +339,8 @@ class E2eViewModel @JvmOverloads constructor(
                     }
                 }
                 .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     // The exception's own sentence when the API threw one it
                     // wrote, the module's line otherwise. A stack trace never
                     // reaches the screen.
@@ -335,7 +360,9 @@ class E2eViewModel @JvmOverloads constructor(
     fun setup(passphrase: String, confirm: String, publishOnSetup: Boolean) {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = identityKey() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            val t = owner.address.ifBlank { owner.token }
             if (passphrase.length < MailE2e.MIN_PASSPHRASE_LENGTH) {
                 note(CoreStrings.get(R.string.core_e2e_passphrase_too_short, MailE2e.MIN_PASSPHRASE_LENGTH) { "Use at least ${MailE2e.MIN_PASSPHRASE_LENGTH} characters for the passphrase." }, true)
                 return@launch
@@ -350,6 +377,7 @@ class E2eViewModel @JvmOverloads constructor(
                     MailE2e.generateIdentity(getApplication(), t, passphrase)
                 }
             }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
             if (made.isFailure) {
                 _state.update { it.copy(busy = false) }
                 note(made.exceptionOrNull()?.message ?: CoreStrings.get(R.string.core_e2e_create_failed) { "This device could not create the keys." }, true)
@@ -360,7 +388,8 @@ class E2eViewModel @JvmOverloads constructor(
                 runCatching { MailE2e.unlock(identity, passphrase) }.getOrNull() to
                     runCatching { MailE2e.fingerprint(identity.encryption.publicKey) }.getOrNull()
             }
-            if (identityKey() != t) return@launch
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
+            cachedIdentityKey = t
             session = unlocked
             _state.update { it.copy(record = identity, fingerprint = fp, unlocked = session != null) }
             if (publishOnSetup) {
@@ -376,12 +405,15 @@ class E2eViewModel @JvmOverloads constructor(
      *  answer: "stored" and "senders can find it" are different sentences. */
     private fun publishNow() {
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            if (cachedIdentityKey != owner.address.ifBlank { owner.token }) return@launch
             val record = _state.value.record ?: return@launch
             _state.update { it.copy(busy = true) }
             runCatching {
-                Api.mailE2ePublish(t, record.encryption.publicKey, record.signing?.publicKey)
+                Api.mailE2ePublish(owner.token, record.encryption.publicKey, record.signing?.publicKey)
             }.onSuccess { r ->
+                if (!SessionStore.isCurrent(app, owner.id)) return@launch
                 _state.update { it.copy(busy = false) }
                 if (r.success) {
                     loadPublished()
@@ -397,6 +429,8 @@ class E2eViewModel @JvmOverloads constructor(
                     note(r.error ?: CoreStrings.get(R.string.core_e2e_directory_refused) { "The directory refused those keys." }, true)
                 }
             }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!SessionStore.isCurrent(app, owner.id)) return@launch
                 _state.update { it.copy(busy = false) }
                 note(reason(e), true)
             }
@@ -411,10 +445,12 @@ class E2eViewModel @JvmOverloads constructor(
     fun unpublish() {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
             _state.update { it.copy(busy = true) }
-            runCatching { Api.mailE2eUnpublish(t) }
+            runCatching { Api.mailE2eUnpublish(owner.token) }
                 .onSuccess { r ->
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update { it.copy(busy = false) }
                     loadPublished()
                     note(if (r.success)
@@ -425,6 +461,8 @@ class E2eViewModel @JvmOverloads constructor(
                     else r.error ?: CoreStrings.get(R.string.core_e2e_unpublish_failed) { "The directory did not remove the key." }, !r.success)
                 }
                 .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update { it.copy(busy = false) }
                     note(reason(e), true)
                 }
@@ -434,14 +472,22 @@ class E2eViewModel @JvmOverloads constructor(
     /** Unlock with the passphrase. Success is silent about the phrase itself:
      *  the note says what changed, never what was typed. */
     fun unlock(passphrase: String) {
-        if (snapshotMode) return
+        if (snapshotMode || _state.value.busy) return
+        val request = ++unlockGeneration
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            if (cachedIdentityKey != owner.address.ifBlank { owner.token }) return@launch
+            if (request != unlockGeneration) return@launch
             val record = _state.value.record ?: return@launch
+            unlocking = true
             _state.update { it.copy(busy = true) }
             val opened = runCatching {
                 withContext(Dispatchers.Default) { MailE2e.unlock(record, passphrase) }
             }
+            (opened.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let { throw it }
+            if (!SessionStore.isCurrent(app, owner.id) || request != unlockGeneration) return@launch
+            unlocking = false
             _state.update { it.copy(busy = false) }
             opened.onSuccess {
                 session = it
@@ -474,10 +520,10 @@ class E2eViewModel @JvmOverloads constructor(
     fun bindAfterPassphraseUnlock(activity: androidx.fragment.app.FragmentActivity) {
         if (snapshotMode) return
         val unlocked = session ?: return
+        val k = cachedIdentityKey ?: return
         if (!AppLock.isEnabled(activity)) return
         viewModelScope.launch {
-            val k = identityKey() ?: return@launch
-            cachedIdentityKey = k
+            if (identityKey() != k || session !== unlocked) return@launch
             if (com.grapsee.grapmail.security.BiometricKeyWrap.hasBoundCopy(activity, k)) return@launch
             // Failure here is silent by design: the passphrase path still works.
             com.grapsee.grapmail.security.BiometricKeyWrap.bind(activity, k, unlocked) { }
@@ -485,24 +531,31 @@ class E2eViewModel @JvmOverloads constructor(
     }
 
     fun unlockWithBiometrics(activity: androidx.fragment.app.FragmentActivity) {
-        if (snapshotMode) return
+        if (snapshotMode || _state.value.busy) return
         val record = _state.value.record ?: return
+        val request = ++unlockGeneration
         viewModelScope.launch {
-            val k = identityKey() ?: return@launch
-            cachedIdentityKey = k
+            val owner = SessionStore.snapshot(activity) ?: return@launch
+            val k = owner.address.ifBlank { owner.token }
+            if (cachedIdentityKey != k || request != unlockGeneration) return@launch
             com.grapsee.grapmail.security.BiometricKeyWrap.open(activity, k, record.encryption.publicKey) { outcome ->
-                when (outcome) {
-                    is com.grapsee.grapmail.security.BiometricKeyWrap.Outcome.Opened -> {
-                        session = outcome.unlocked
-                        _state.update { s -> s.copy(unlocked = true) }
-                        note(CoreStrings.get(R.string.core_e2e_unlocked) { "Unlocked for this session. It locks again when the app is closed." }, false)
+                viewModelScope.launch applyResult@{
+                    if (!SessionStore.isCurrent(activity, owner.id) || request != unlockGeneration ||
+                        _state.value.record?.encryption?.publicKey != record.encryption.publicKey
+                    ) return@applyResult
+                    when (outcome) {
+                        is com.grapsee.grapmail.security.BiometricKeyWrap.Outcome.Opened -> {
+                            session = outcome.unlocked
+                            _state.update { s -> s.copy(unlocked = true) }
+                            note(CoreStrings.get(R.string.core_e2e_unlocked) { "Unlocked for this session. It locks again when the app is closed." }, false)
+                        }
+                        com.grapsee.grapmail.security.BiometricKeyWrap.Outcome.Invalidated ->
+                            note(CoreStrings.get(R.string.core_e2e_bio_invalidated) {
+                                "Your fingerprint or face settings changed, so biometric unlock was turned off for this key. " +
+                                    "Unlock with your passphrase. If you have forgotten it, use your recovery key."
+                            }, true)
+                        com.grapsee.grapmail.security.BiometricKeyWrap.Outcome.Unavailable -> Unit
                     }
-                    com.grapsee.grapmail.security.BiometricKeyWrap.Outcome.Invalidated ->
-                        note(CoreStrings.get(R.string.core_e2e_bio_invalidated) {
-                            "Your fingerprint or face settings changed, so biometric unlock was turned off for this key. " +
-                                "Unlock with your passphrase. If you have forgotten it, use your recovery key."
-                        }, true)
-                    com.grapsee.grapmail.security.BiometricKeyWrap.Outcome.Unavailable -> Unit
                 }
             }
         }
@@ -510,8 +563,10 @@ class E2eViewModel @JvmOverloads constructor(
 
     fun lock() {
         if (snapshotMode) return
+        unlockGeneration++
         session = null
-        _state.update { it.copy(unlocked = false) }
+        _state.update { it.copy(unlocked = false, busy = it.busy && !unlocking) }
+        unlocking = false
         note(CoreStrings.get(R.string.core_e2e_locked) { "Locked." }, false)
     }
 
@@ -524,6 +579,8 @@ class E2eViewModel @JvmOverloads constructor(
      *  key. This is that promised leg, finally true. */
     fun clearForSignOut() {
         localLoad?.cancel()
+        unlockGeneration++
+        unlocking = false
         cachedIdentityKey = null
         session = null
         _state.value = State()
@@ -532,9 +589,12 @@ class E2eViewModel @JvmOverloads constructor(
     /** Re-wrap the SAME key under a new passphrase. The key does not change,
      *  so mail already encrypted to it stays readable — the note says so. */
     fun changePassphrase(oldPhrase: String, newPhrase: String) {
-        if (snapshotMode) return
+        if (snapshotMode || _state.value.busy) return
         viewModelScope.launch {
-            val t = identityKey() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            val key = owner.address.ifBlank { owner.token }
+            if (cachedIdentityKey != key || _state.value.busy) return@launch
             val record = _state.value.record ?: return@launch
             if (newPhrase.length < MailE2e.MIN_PASSPHRASE_LENGTH) {
                 note(CoreStrings.get(R.string.core_e2e_new_passphrase_too_short, MailE2e.MIN_PASSPHRASE_LENGTH) { "Use at least ${MailE2e.MIN_PASSPHRASE_LENGTH} characters for the new passphrase." }, true)
@@ -551,14 +611,20 @@ class E2eViewModel @JvmOverloads constructor(
                     val reSign = record.signing?.let {
                         MailE2e.changePassphrase(it, oldPhrase, newPhrase)
                     }
-                    MailE2e.saveIdentity(getApplication(), t,
-                        MailE2e.Identity(reEnc, reSign, record.createdAt))
+                    MailE2e.Identity(reEnc, reSign, record.createdAt)
                 }
             }
+            (done.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let { throw it }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
+            val updated = done.getOrNull()
+            val saved = updated != null && withContext(Dispatchers.IO) { MailE2e.saveIdentity(app, key, updated) }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
             _state.update { it.copy(busy = false) }
-            if (done.isSuccess) {
-                refreshAfterRewrap(t)
+            if (saved) {
+                _state.update { it.copy(record = updated) }
                 note(CoreStrings.get(R.string.core_e2e_passphrase_changed) { "Passphrase changed. The key itself is unchanged, so old messages still open." }, false)
+            } else if (updated != null) {
+                note(CoreStrings.get(R.string.core_action_failed) { "That action didn't go through." }, true)
             } else {
                 note(done.exceptionOrNull()?.message
                     ?: CoreStrings.get(R.string.core_e2e_old_passphrase_wrong) { "The old passphrase did not unlock the key." }, true)
@@ -566,28 +632,29 @@ class E2eViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun refreshAfterRewrap(t: String) {
-        val record = withContext(Dispatchers.IO) { MailE2e.loadIdentity(getApplication(), t) }
-        _state.update { it.copy(record = record) }
-    }
-
     /** Delete the key from this device. The warning is the web's own — the
      *  consequence is real, permanent, and everywhere — and the action needs
      *  the explicit second press. */
     fun removeKey() {
-        if (snapshotMode) return
+        if (snapshotMode || _state.value.busy) return
         viewModelScope.launch {
-            val k = identityKey() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
+            val k = owner.address.ifBlank { owner.token }
+            if (cachedIdentityKey != k) return@launch
+            localLoad?.cancel()
+            unlockGeneration++
             _state.update { it.copy(busy = true) }
             // Both names: the stable one, and the token-keyed one a v0.3.0
             // build may still have on disk. "Remove the key from this device"
             // that left a copy for the migration to resurrect would be a lie.
             withContext(Dispatchers.IO) {
-                MailE2e.clearIdentity(getApplication(), k)
-                token()?.let { MailE2e.clearIdentity(getApplication(), it) }
+                MailE2e.clearIdentity(app, k)
+                if (k != owner.token) MailE2e.clearIdentity(app, owner.token)
                 // The biometric-bound copy goes with the key it wraps.
                 com.grapsee.grapmail.security.BiometricKeyWrap.forgetAccount(getApplication(), k)
             }
+            if (!SessionStore.isCurrent(app, owner.id)) return@launch
             session = null
             _state.update {
                 it.copy(busy = false, record = null, unlocked = false, fingerprint = null)
@@ -606,18 +673,22 @@ class E2eViewModel @JvmOverloads constructor(
     fun lookup(addresses: List<String>) {
         if (snapshotMode) return
         viewModelScope.launch {
-            val t = token() ?: return@launch
+            val app = getApplication<Application>()
+            val owner = SessionStore.snapshot(app) ?: return@launch
             _state.update { it.copy(busy = true) }
-            runCatching { Api.mailE2eLookup(t, addresses) }
+            runCatching { Api.mailE2eLookup(owner.token, addresses) }
                 .onSuccess { r ->
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update {
-                        it.copy(busy = false, lookup = r.results, lookupFor = addresses,
+                        it.copy(busy = false, lookup = if (r.success) r.results else emptyList(), lookupFor = addresses,
                             note = if (r.success) null
                                 else (r.error ?: CoreStrings.get(R.string.core_e2e_directory_silent) { "The directory did not answer." }),
                             noteIsBad = !r.success)
                     }
                 }
                 .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (!SessionStore.isCurrent(app, owner.id)) return@launch
                     _state.update { it.copy(busy = false, note = reason(e), noteIsBad = true) }
                 }
         }
@@ -629,6 +700,9 @@ class E2eViewModel @JvmOverloads constructor(
      *  Suspend because the signing pass runs off the main thread: a UI freeze
      *  during an encrypt is indistinguishable from a hang. */
     suspend fun seal(plaintext: String, recipientKeys: List<String>): String? {
+        val app = getApplication<Application>()
+        val owner = SessionStore.snapshot(app) ?: return null
+        if (owner.address.ifBlank { owner.token } != cachedIdentityKey) return null
         val s = session ?: run {
             note(CoreStrings.get(R.string.core_e2e_locked_before_send) { "Your key is locked — unlock it before sending encrypted mail." }, true)
             return null
@@ -641,6 +715,8 @@ class E2eViewModel @JvmOverloads constructor(
                 MailE2e.sealToRecipients(plaintext, recipientKeys, signing)
             }
         }
+        (result.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let { throw it }
+        if (!SessionStore.isCurrent(app, owner.id) || session !== s) return null
         if (result.isFailure) {
             note(result.exceptionOrNull()?.message ?: CoreStrings.get(R.string.core_e2e_seal_failed) { "The message could not be sealed." }, true)
             return null
@@ -655,7 +731,10 @@ class E2eViewModel @JvmOverloads constructor(
      *  Suspend because the unlock is 600,000 PBKDF2 rounds: on the main
      *  thread that is an app freeze, and a frozen app looks like a crashed one. */
     suspend fun decrypt(envelopeJson: String, passphrase: String): String? {
+        val app = getApplication<Application>()
+        val owner = SessionStore.snapshot(app) ?: return null
         localLoad?.join()
+        if (!SessionStore.isCurrent(app, owner.id) || cachedIdentityKey != owner.address.ifBlank { owner.token }) return null
         val record = _state.value.record ?: run {
             note(CoreStrings.get(R.string.core_e2e_no_key_to_open) { "This device has no key to open messages with." }, true)
             return null
@@ -670,6 +749,8 @@ class E2eViewModel @JvmOverloads constructor(
                 MailE2e.open(parsed, priv)
             }
         }
+        (result.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let { throw it }
+        if (!SessionStore.isCurrent(app, owner.id)) return null
         if (result.isFailure) {
             note(result.exceptionOrNull()?.message
                 ?: CoreStrings.get(R.string.core_e2e_wrong_passphrase) { "That passphrase did not unlock this key. Check it and try again." }, true)

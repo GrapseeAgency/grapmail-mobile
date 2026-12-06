@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,10 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -321,7 +318,7 @@ fun RevokeSessionScreen(sessionId: String, device: String, onBack: () -> Unit, o
     ) {
         InfoCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Icon(Icons.Rounded.Devices, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Devices.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
                 Column {
                     Text(stringResource(R.string.acct_device), fontSize = 12.sp, color = palette.textSecondary)
                     Text(device.ifBlank { stringResource(R.string.acct_that_device) }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
@@ -385,7 +382,7 @@ fun ConfirmSessionRevocationScreen(sessionId: String, device: String, onBack: ()
     ) {
         InfoCard {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = palette.error, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Warning.vector, contentDescription = null, tint = palette.error, modifier = Modifier.size(18.dp))
                 Column {
                     Text(stringResource(R.string.acct_unverified_activity), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                     Spacer(Modifier.height(3.dp))
@@ -460,7 +457,7 @@ fun SessionRevokedSuspiciousScreen(device: String, onDone: () -> Unit) {
             Text(stringResource(R.string.acct_revoked_session_details), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Security, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
+                Icon(GrapGlyph.Shield.vector, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.acct_this_device_is_signed_out), fontSize = 13.sp, color = palette.textSecondary)
             }
             Spacer(Modifier.height(4.dp))

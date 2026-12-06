@@ -149,14 +149,15 @@ class SignUpViewModel : ViewModel() {
     /** Step 5: create the real account, then sign it in immediately. */
     fun createAccount(onCreated: (address: String, name: String) -> Unit, onError: (String) -> Unit) {
         val s = _state.value
+        if (s.creating) return
         if (!s.termsAgreed) { onError(CoreStrings.get(R.string.core_signup_terms_required) { "Please read and agree to the terms to continue." }); return }
         val verificationId = s.humanVerificationId
         if (!s.humanVerified || verificationId.isNullOrBlank()) {
             onError(CoreStrings.get(R.string.core_signup_human_required) { "Complete the human verification check to continue." })
             return
         }
+        update { copy(creating = true, error = null) }
         viewModelScope.launch {
-            update { copy(creating = true, error = null) }
             try {
                 val resp = Api.createAccount(
                     CreateRequest(
@@ -178,7 +179,11 @@ class SignUpViewModel : ViewModel() {
                 // The gateway envelope answers `grapmail` (and no account
                 // object); the old local route answered `account.address`.
                 val fullName = "${s.firstName.trim()} ${s.lastName.trim()}".trim()
-                val address = resp.addressOrNull ?: "${s.chosenHandle}@grapsee.com"
+                val address = resp.addressOrNull
+                if (!resp.success || address == null) {
+                    throw ApiException(200, resp.code, resp.error
+                        ?: CoreStrings.get(R.string.core_signup_create_failed) { "Could not create the account. Please try again." })
+                }
                 update {
                     copy(creating = false, createdAddress = address, createdName = resp.account?.name ?: fullName,
                         photoSaved = resp.avatarSaved)
@@ -206,6 +211,8 @@ class SignUpViewModel : ViewModel() {
                         else -> e.message ?: CoreStrings.get(R.string.core_signup_create_failed) { "Could not create the account. Please try again." }
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 update { copy(creating = false) }
                 onError(CoreStrings.get(R.string.core_network_error_try_again) { "Network error. Please try again." })

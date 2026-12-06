@@ -135,7 +135,7 @@ class MailPollWorker(
         // The widget follows the read this poll just made: its count and the
         // newest sender line, nothing the poll did not witness.
         com.grapsee.grapmail.widget.MailWidgetState.publish(
-            applicationContext, unread,
+            applicationContext, session.id, unread,
             recent?.firstOrNull()?.let { head ->
                 if (head.isE2eEncrypted) CoreStrings.get(R.string.core_widget_encrypted_message) { "Encrypted message" }
                 else (head.from?.name.orEmpty()).takeIf { it.isNotBlank() } ?: head.subject
@@ -305,7 +305,7 @@ class MailPollWorker(
                         MailStore.putStats(stats, applicationContext, session.id)
                         completedPolls.tryEmit(PollResult(session.id, stats))
                         com.grapsee.grapmail.widget.MailWidgetState.publish(
-                            applicationContext, stats.inbox?.unread,
+                            applicationContext, session.id, stats.inbox?.unread,
                             if (row.isE2eEncrypted) CoreStrings.get(R.string.core_widget_encrypted_message) { "Encrypted message" }
                             else (row.from?.name.orEmpty()).takeIf { it.isNotBlank() } ?: row.subject,
                         )

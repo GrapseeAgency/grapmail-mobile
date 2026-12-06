@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens.security
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -18,13 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Numbers
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -145,9 +139,9 @@ fun GenerateBackupCodesScreen(
         InfoCard {
             Text(stringResource(R.string.acct_whats_included), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             Spacer(Modifier.height(10.dp))
-            BackupPoint(Icons.Rounded.Numbers, stringResource(R.string.acct_10_one_time_codes), stringResource(R.string.acct_each_code_can_be_used_once))
-            BackupPoint(Icons.Rounded.Lock, stringResource(R.string.acct_use_when_needed), stringResource(R.string.acct_sign_in_when_your_phone_is))
-            BackupPoint(Icons.Rounded.VerifiedUser, stringResource(R.string.acct_each_code_is_unique), stringResource(R.string.acct_generating_a_new_set_retires_the_old))
+            BackupPoint(GrapGlyph.Keypad.vector, stringResource(R.string.acct_10_one_time_codes), stringResource(R.string.acct_each_code_can_be_used_once))
+            BackupPoint(GrapGlyph.Lock.vector, stringResource(R.string.acct_use_when_needed), stringResource(R.string.acct_sign_in_when_your_phone_is))
+            BackupPoint(GrapGlyph.Shield.vector, stringResource(R.string.acct_each_code_is_unique), stringResource(R.string.acct_generating_a_new_set_retires_the_old))
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -225,7 +219,7 @@ fun BackupCodesSavedScreen(
             Column {
                 GradientButton(
                     stringResource(R.string.acct_download_backup_codes),
-                    trailing = { Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
+                    trailing = { Icon(GrapGlyph.Download.vector, contentDescription = null, modifier = Modifier.padding(start = 6.dp)) },
                     onClick = {
                         try {
                             download.launch("grapmail-backup-codes.txt")
@@ -264,7 +258,7 @@ fun BackupCodesSavedScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
-                        if (copied) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                        if (copied) GrapGlyph.CheckCircle.vector else GrapGlyph.Copy.vector,
                         contentDescription = null,
                         tint = palette.primarySolid,
                         modifier = Modifier.size(14.dp),
@@ -300,7 +294,7 @@ fun BackupCodesSavedScreen(
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(15.dp))
+            Icon(GrapGlyph.Download.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(15.dp))
             Text(stringResource(R.string.acct_copy_them_into_your_password_manager), fontSize = 12.sp, color = palette.textSecondary)
         }
     }

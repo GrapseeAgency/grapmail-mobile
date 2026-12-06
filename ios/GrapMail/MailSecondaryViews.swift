@@ -21,8 +21,7 @@ struct MailScaffold<Content: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button(action: onBack) {
-                    Image(systemName: "chevron.backward")
-                        .gmFont(17, .semibold, maxSize: 28)
+                    GrapInterfaceIcon("chevron.backward", size: 17, maximumSize: 28)
                         .foregroundColor(GM.textPrimary)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
@@ -224,8 +223,7 @@ struct LabelsView: View {
                                 Button {
                                     vm.deleteLabel(id: label.id) { notice = $0 }
                                 } label: {
-                                    Image(systemName: "trash")
-                                        .gmFont(15, maxSize: 28).foregroundColor(GM.textTertiary)
+                                    GrapInterfaceIcon("trash", size: 15, maximumSize: 28).foregroundColor(GM.textTertiary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Remove label \(label.name)")
@@ -563,7 +561,7 @@ struct FilesView: View {
                         ForEach(entries, id: \.attachment.id) { entry in
                             Button { onOpen(entry.attachment.id) } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: "paperclip")
+                                    GrapInterfaceIcon("paperclip")
                                         .foregroundColor(GM.primarySolid)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(entry.attachment.name ?? String(localized: "Attachment"))
@@ -679,8 +677,7 @@ struct AttachmentPreviewView: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(GM.softFill).frame(width: min(tileSide, 124), height: min(tileSide, 124))
-                Image(systemName: "paperclip")
-                    .gmFont(32, maxSize: 48).foregroundColor(GM.primarySolid)
+                GrapInterfaceIcon("paperclip", size: 32, maximumSize: 48).foregroundColor(GM.primarySolid)
             }
             // The tile drags the file out once it is on this device
             // (AttachmentDrag.swift). Only the tile: QuickLook stays
@@ -879,151 +876,24 @@ struct MailSettingsView: View {
     var body: some View {
         MailScaffold(title: String(localized: "Settings"), onBack: onBack) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    SectionLabel(text: "Account")
-                    // Every unanswered field says so. "Not reported" is the
-                    // truth; a blank or a default would read as a fact about
-                    // the account.
-                    SettingRow(icon: "envelope", title: String(localized: "GrapMail address"),
-                               value: vm.state.accountAddress ?? String(localized: "Not loaded"))
-                    SettingRow(icon: "star", title: String(localized: "Mailbox status"),
-                               value: vm.state.accountStatus ?? String(localized: "Not reported"))
-                    SettingRow(icon: "lock", title: String(localized: "Member since"),
-                               value: vm.state.memberSince ?? String(localized: "Not reported"))
-
-                    SectionLabel(text: "Sending as")
-                    // Three answers, not two: while the read is outstanding the
-                    // screen must not claim the mailbox has no aliases.
-                    switch vm.aliasesState.read {
-                    case .notRead, .reading:
-                        Text("Checking…")
-                            .gmFont(13).foregroundColor(GM.textTertiary)
-                            .padding(.horizontal, 20).padding(.vertical, 8)
-                    case .failed where vm.aliasesState.list.isEmpty:
-                        Text(vm.aliasesState.error ?? String(localized: "The alias list did not load."))
-                            .gmFont(13).foregroundColor(GM.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 20).padding(.vertical, 8)
-                    default:
-                        if vm.aliasesState.list.isEmpty {
-                            Text("No aliases on this mailbox. An alias is a second address that delivers into the same inbox.")
-                                .gmFont(13).foregroundColor(GM.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, 20).padding(.vertical, 8)
-                        } else {
-                            ForEach(vm.aliasesState.list) { a in
-                                // No "paused" chip: `GET /aliases` answers three
-                                // columns and none of them is a state, so this
-                                // list can only say what the mailbox receives
-                                // as. The Addresses screen shows paused — the
-                                // profile's alias rows DO answer `isActive`.
-                                SettingRow(icon: "person.badge.plus", title: a.label,
-                                           value: a.address)
-                            }
-                        }
-                    }
-
-                    SectionLabel(text: "Mailbox")
-                    SettingRow(icon: "checkmark.shield", title: String(localized: "Account security"),
-                               value: String(localized: "Password, two-step, sessions"), onClick: onSecurity)
-                    SettingRow(icon: "lock", title: String(localized: "Screener"),
-                               value: String(localized: "Approval for unknown senders"), onClick: onScreener)
-                    SettingRow(icon: "clock", title: String(localized: "Scheduled"),
-                               value: String(localized: "Sends queued on the server"), onClick: onScheduled)
-                    SettingRow(icon: "tag", title: String(localized: "Labels"),
-                               value: String(localized: "Filters for the inbox"), onClick: onLabels)
-                    SettingRow(icon: "envelope", title: String(localized: "Mail settings"),
-                               value: String(localized: "Signature, auto-reply, forwarding, dates, senders"), onClick: onPrefs)
-                    SettingRow(icon: "star", title: String(localized: "Your plan"),
-                               value: String(localized: "Monthly sending allowance"), onClick: { showPlan = true })
-                        .sheet(isPresented: $showPlan) { PlanView(onClose: { showPlan = false }) }
-                    SettingRow(icon: "person.badge.plus", title: String(localized: "Addresses"),
-                               value: String(localized: "Primary and aliases"), onClick: onAddresses)
-                    SettingRow(icon: "person", title: String(localized: "Connected accounts"),
-                               value: String(localized: "Apps that can use this sign-in"), onClick: onConnections)
-                    SettingRow(icon: "tray.2", title: String(localized: "Connected mailboxes"),
-                               value: String(localized: "Outlook, Yahoo, iCloud and other IMAP"), onClick: onProviders)
-                    SettingRow(icon: "envelope", title: String(localized: "Subscriptions"),
-                               value: String(localized: "Senders that mail you most"), onClick: onSubscriptions)
-                    SettingRow(icon: "tray.and.arrow.down", title: String(localized: "Import mail"),
-                               value: String(localized: "From Gmail, Yahoo, iCloud or another IMAP account"),
-                               onClick: { showImport = true })
-                        .accessibilityIdentifier("mail-import-row")
-                    SettingRow(icon: "note.text", title: String(localized: "Notes"),
-                               value: String(localized: "Kept on the account"), onClick: onNotes)
-                    SettingRow(icon: "checkmark", title: String(localized: "Tasks"),
-                               value: String(localized: "The list beside the mailbox"), onClick: onTasks)
-
-                    SectionLabel(text: "This account")
-                    // New-mail alerts are local polling, not push: there is no
-                    // push service in this backend, so the honest description of
-                    // this row is what the app actually does — iOS wakes it, it
-                    // asks `GET /stats`, and it says what arrived since the last
-                    // read. The value line reports the system's real
-                    // authorization state, read when this screen appears, and a
-                    // tap asks once. Denied is said as denied with the way out,
-                    // because a row that reads "On" after a refusal is a control
-                    // wired to nothing — and the ask is here rather than at
-                    // launch, so nobody is interrupted by an app they have not
-                    // used yet.
-                    SettingRow(icon: "bell", title: String(localized: "New mail notifications"),
-                               value: notificationValue,
-                               onClick: { askNotifications() })
-                        .accessibilityIdentifier("mail-notifications-row")
-                    // The account's per-scope alert switches (mail / security /
-                    // account) and the mail quiet-hours window. The system
-                    // authorization row above answers "may the app alert at
-                    // all"; this one answers "which alerts".
-                    SettingRow(icon: "bell.badge", title: String(localized: "Notification preferences"),
-                               value: String(localized: "Mail, security and account alerts"),
-                               onClick: onNotificationPrefs)
-                        .accessibilityIdentifier("mail-notification-prefs-row")
-                    // The per-account mute: which signed-in account may alert
-                    // at all on this device. The row above shapes the alerts
-                    // one account sends; this one is the off switch per
-                    // account.
-                    SettingRow(icon: "bell.slash", title: String(localized: "Per-account notifications"),
-                               value: String(localized: "Silence one signed-in account on this device"),
-                               onClick: onPerAccountNotifications)
-                        .accessibilityIdentifier("mail-per-account-notifications-row")
-                    // Client-side filtering (priority only, VIP senders,
-                    // lock-screen previews) — a different layer from the
-                    // server's per-scope alerts above.
-                    SettingRow(icon: "bell.badge", title: String(localized: "Notification filters"),
-                               value: String(localized: "Priority only, VIP senders, quiet hours, lock-screen previews"),
-                               onClick: { showNotificationFilters = true })
-                        .accessibilityIdentifier("mail-notification-filters-row")
-                    // App lock — Face ID in front of the whole mailbox (AppLock.swift).
-                    AppLockRow()
-                    // Crash and hang reports to GrapMail's own server (RemoteConfig.swift).
-                    SettingRow(icon: "ladybug", title: String(localized: "Send crash reports"),
-                               value: crashReports ? String(localized: "On — app version, device and the error, never your mail")
-                                                   : String(localized: "Off — crashes are not reported"),
-                               onClick: { crashReports.toggle(); CrashReporter.enabled = crashReports })
-                        .accessibilityIdentifier("mail-crash-reports-row")
-                    SettingRow(icon: "person", title: String(localized: "Personal info"),
-                               value: String(localized: "Name, birthday, photo"), onClick: onProfile)
-                    SettingRow(icon: "checkmark.shield", title: String(localized: "Data & privacy"),
-                               value: String(localized: "What is kept, what you control"), onClick: onPrivacy)
-                    SettingRow(icon: "lock", title: String(localized: "Encryption"),
-                               value: String(localized: "Your end-to-end key, on this device"), onClick: onEncryption)
-
-                    SectionLabel(text: "Support")
-                    SettingRow(icon: "questionmark.circle", title: String(localized: "Help & Support"),
-                               value: String(localized: "Questions this product actually raises"), onClick: onHelp)
-
-                    Button(action: onSignOut) {
-                        Text("Sign out")
-                            .gmFont(15, .semibold)
-                            .foregroundColor(GM.error)
-                            .padding(.horizontal, 20).padding(.vertical, 14)
-                    }
-                    .accessibilityIdentifier("mail-sign-out")
+                VStack(alignment: .leading, spacing: 10) {
+                    GrapSettingsIdentity(address: vm.state.accountAddress ?? String(localized: "Not loaded"))
+                    accountSettings
+                    mailSettings
+                    notificationsSettings
+                    privacySettings
+                    deviceSettings
+                    toolsSettings
+                    GrapSettingsAction(glyph: .help, title: "Help & Support", action: onHelp)
+                    GrapSettingsAction(glyph: .signOut, title: "Sign out", destructive: true, action: onSignOut)
+                        .accessibilityIdentifier("mail-sign-out")
                 }
-                .padding(.bottom, 30)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
                 .secondaryColumn(GMLayout.form)
             }
         }
+        .sheet(isPresented: $showPlan) { PlanView(onClose: { showPlan = false }) }
         .sheet(isPresented: $showNotificationFilters) { NotificationFiltersView() }
         .sheet(isPresented: $showImport) { ImportMailView() }
         .task {
@@ -1032,6 +902,133 @@ struct MailSettingsView: View {
             // when the screen appears rather than carrying a remembered value
             // the person may have changed in Settings since.
             readNotificationStatus()
+        }
+    }
+
+    private var accountSettings: some View {
+        GrapSettingsGroup(id: "account", glyph: .account, tone: .blue,
+                          title: "Account", detail: "Profile, addresses and plan") {
+            SettingRow(icon: .account, title: String(localized: "Personal info"),
+                       value: String(localized: "Name, birthday, photo"), onClick: onProfile)
+            SettingRow(icon: .address, title: String(localized: "Addresses"),
+                       value: String(localized: "Your main address and any extras"), onClick: onAddresses)
+            SettingRow(icon: .link, title: String(localized: "Connected accounts"),
+                       value: String(localized: "Apps that can use this sign-in"), onClick: onConnections)
+            SettingRow(icon: .star, title: String(localized: "Your plan"),
+                       value: String(localized: "Monthly sending allowance"), onClick: { showPlan = true })
+            SectionLabel(text: "Account")
+            SettingRow(icon: .inbox, title: String(localized: "Mailbox status"),
+                       value: vm.state.accountStatus ?? String(localized: "Not reported"))
+            SettingRow(icon: .clock, title: String(localized: "Member since"),
+                       value: vm.state.memberSince ?? String(localized: "Not reported"))
+            SectionLabel(text: "Sending as")
+            switch vm.aliasesState.read {
+            case .notRead, .reading:
+                Text("Checking…")
+                    .gmFont(13).foregroundColor(GM.textTertiary)
+                    .padding(.horizontal, 20).padding(.vertical, 8)
+            case .failed where vm.aliasesState.list.isEmpty:
+                Text(vm.aliasesState.error ?? String(localized: "The alias list did not load."))
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20).padding(.vertical, 8)
+            default:
+                if vm.aliasesState.list.isEmpty {
+                    Text("This mailbox has no extra addresses.")
+                        .gmFont(13).foregroundColor(GM.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 20).padding(.vertical, 8)
+                } else {
+                    ForEach(vm.aliasesState.list) { a in
+                        // No "paused" chip: `GET /aliases` answers three
+                        // columns and none of them is a state, so this
+                        // list can only say what the mailbox receives
+                        // as. The Addresses screen shows paused — the
+                        // profile's alias rows DO answer `isActive`.
+                        SettingRow(icon: .address, title: a.label,
+                                   value: a.address)
+                    }
+                }
+            }
+
+        }
+    }
+
+    private var mailSettings: some View {
+        GrapSettingsGroup(id: "mail", glyph: .inbox, tone: .mint,
+                          title: "Mail", detail: "Inbox, signature and connected mailboxes") {
+            SettingRow(icon: .mail, title: String(localized: "Writing & inbox"),
+                       value: String(localized: "Signatures, automatic replies and inbox display"), onClick: onPrefs)
+            SettingRow(icon: .label, title: String(localized: "Labels"),
+                       value: String(localized: "Filters for the inbox"), onClick: onLabels)
+            SettingRow(icon: .subscription, title: String(localized: "Subscriptions"),
+                       value: String(localized: "Senders that mail you most"), onClick: onSubscriptions)
+            SettingRow(icon: .clock, title: String(localized: "Scheduled"),
+                       value: String(localized: "Messages you’ve set to send later"), onClick: onScheduled)
+            SettingRow(icon: .allMail, title: String(localized: "Connected mailboxes"),
+                       value: String(localized: "Read mail from other email accounts"), onClick: onProviders)
+            SettingRow(icon: .importMail, title: String(localized: "Import mail"),
+                       value: String(localized: "Bring in messages from another mailbox"),
+                       onClick: { showImport = true })
+                .accessibilityIdentifier("mail-import-row")
+        }
+    }
+
+    private var notificationsSettings: some View {
+        GrapSettingsGroup(id: "notifications", glyph: .bell, tone: .amber,
+                          title: "Notifications", detail: "Alerts, previews and quiet hours") {
+            SettingRow(icon: .bell, title: String(localized: "New mail notifications"),
+                       value: notificationValue,
+                       onClick: { askNotifications() })
+                .accessibilityIdentifier("mail-notifications-row")
+            SettingRow(icon: .settings, title: String(localized: "Notification preferences"),
+                       value: String(localized: "Mail, security and account alerts"),
+                       onClick: onNotificationPrefs)
+                .accessibilityIdentifier("mail-notification-prefs-row")
+            SettingRow(icon: .muted, title: String(localized: "Per-account notifications"),
+                       value: String(localized: "Silence one signed-in account on this device"),
+                       onClick: onPerAccountNotifications)
+                .accessibilityIdentifier("mail-per-account-notifications-row")
+            SettingRow(icon: .filter, title: String(localized: "Notification filters"),
+                       value: String(localized: "Priority only, VIP senders, quiet hours, lock-screen previews"),
+                       onClick: { showNotificationFilters = true })
+                .accessibilityIdentifier("mail-notification-filters-row")
+        }
+    }
+
+    private var privacySettings: some View {
+        GrapSettingsGroup(id: "privacy", glyph: .shield, tone: .mint,
+                          title: "Privacy & security", detail: "Password, app lock and encryption") {
+            SettingRow(icon: .shield, title: String(localized: "Account security"),
+                       value: String(localized: "Password, two-step, sessions"), onClick: onSecurity)
+            SettingRow(icon: .filter, title: String(localized: "Review new senders"),
+                       value: String(localized: "Choose whether to hold mail from unfamiliar senders"), onClick: onScreener)
+            SettingRow(icon: .shield, title: String(localized: "Data & privacy"),
+                       value: String(localized: "What is kept, what you control"), onClick: onPrivacy)
+            SettingRow(icon: .lock, title: String(localized: "Encryption"),
+                       value: String(localized: "Set up private, end-to-end encrypted mail"), onClick: onEncryption)
+            AppLockRow()
+        }
+    }
+
+    private var deviceSettings: some View {
+        GrapSettingsGroup(id: "device", glyph: .appearance, tone: .blue,
+                          title: "This device", detail: "Error reports") {
+            SettingRow(icon: .settings, title: String(localized: "Send crash reports"),
+                       value: crashReports ? String(localized: "On — app version, device and the error, never your mail")
+                                           : String(localized: "Off — crashes are not reported"),
+                       onClick: { crashReports.toggle(); CrashReporter.enabled = crashReports })
+                .accessibilityIdentifier("mail-crash-reports-row")
+        }
+    }
+
+    private var toolsSettings: some View {
+        GrapSettingsGroup(id: "tools", glyph: .spark, tone: .amber,
+                          title: "Mail tools", detail: "Notes and tasks") {
+            SettingRow(icon: .note, title: String(localized: "Notes"),
+                       value: String(localized: "Kept on the account"), onClick: onNotes)
+            SettingRow(icon: .task, title: String(localized: "Tasks"),
+                       value: String(localized: "The list beside the mailbox"), onClick: onTasks)
         }
     }
 }
@@ -1206,10 +1203,24 @@ struct PerAccountNotificationsView: View {
 
 private struct SettingRow: View {
     let icon: String
+    var glyph: GrapGlyph? = nil
     let title: String
     let value: String
     var trailing: String? = nil
     var onClick: (() -> Void)? = nil
+
+    init(icon: GrapGlyph, title: String, value: String, trailing: String? = nil, onClick: (() -> Void)? = nil) {
+        self.init(icon: "", title: title, value: value, trailing: trailing, onClick: onClick)
+        glyph = icon
+    }
+
+    init(icon: String, title: String, value: String, trailing: String? = nil, onClick: (() -> Void)? = nil) {
+        self.icon = icon
+        self.title = title
+        self.value = value
+        self.trailing = trailing
+        self.onClick = onClick
+    }
 
     /// The icon column grows with the icon, which grows with the title.
     @ScaledMetric(relativeTo: .body) private var iconColumn: CGFloat = 22
@@ -1225,7 +1236,10 @@ private struct SettingRow: View {
 
     private var content: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).gmFont(17, maxSize: 30)
+            Group {
+                if let glyph { GrapSymbol(glyph, size: min(iconColumn, 26)) }
+                else { GrapInterfaceIcon(icon, size: 17, maximumSize: 30) }
+            }
                 .foregroundColor(GM.textSecondary).frame(width: min(iconColumn, 34))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -1240,8 +1254,7 @@ private struct SettingRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if onClick != nil {
-                Image(systemName: "chevron.forward")
-                    .font(.caption.weight(.semibold))
+                GrapSymbol(.chevron, size: 15)
                     .foregroundColor(GM.textSecondary)
                     .accessibilityHidden(true)
             }

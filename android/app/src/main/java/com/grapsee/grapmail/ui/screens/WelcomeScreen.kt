@@ -1,5 +1,6 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -168,14 +167,14 @@ fun WelcomeScreen(
 
             GradientButton(stringResource(R.string.acct_create_account_button), onCreateAccount, trailing = {
                 Spacer(Modifier.size(10.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp))
             })
             // The founder asked for air between the primary and the secondary CTA:
             // 20dp, not the 12dp pair spacing used inside forms (14dp in short windows).
             Spacer(Modifier.height(if (short) 14.dp else 20.dp))
             OutlineButton(stringResource(R.string.acct_sign_in), onSignIn, trailing = {
                 Spacer(Modifier.size(10.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.textPrimary)
+                Icon(GrapGlyph.Next.vector, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.textPrimary)
             })
 
             Spacer(Modifier.height(if (short) 12.dp else 18.dp))

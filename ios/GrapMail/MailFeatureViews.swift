@@ -379,7 +379,7 @@ struct MailSmartPanelView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "star")
+                GrapInterfaceIcon("star")
                     .font(.system(.caption2))
                 Text("Prioritize")
                     .font(.system(.caption2).weight(.medium))
@@ -400,7 +400,7 @@ struct MailSmartPanelView: View {
         Group {
             if receiptNoted || MailFeaturePrefs.shared.wasReceiptSent(message.id) {
                 HStack(spacing: 4) {
-                    Image(systemName: "checkmark.circle")
+                    GrapInterfaceIcon("checkmark.circle")
                         .font(.system(.caption2))
                     Text("Receipt noted")
                         .font(.system(.caption2).weight(.medium))
@@ -417,7 +417,7 @@ struct MailSmartPanelView: View {
                     receiptNoted = true
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "envelope.open")
+                        GrapInterfaceIcon("envelope.open")
                             .font(.system(.caption2))
                         Text("Mark acknowledged")
                             .font(.system(.caption2).weight(.medium))
@@ -439,7 +439,7 @@ struct MailSmartPanelView: View {
     private func summaryCard(_ summary: ThreadSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Image(systemName: "wand.and.stars")
+                GrapInterfaceIcon("wand.and.stars")
                     .font(.system(.caption2))
                 Text("THREAD DIGEST")
                     .font(.system(.caption2).weight(.semibold))
@@ -469,7 +469,7 @@ struct MailSmartPanelView: View {
 
     private var trackerBanner: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "shield")
+            GrapInterfaceIcon("shield")
                 .font(.system(.caption))
                 .foregroundColor(GM.warning)
             VStack(alignment: .leading, spacing: 2) {
@@ -510,7 +510,7 @@ struct MailSmartPanelView: View {
                             linkAlert = LinkAlert(id: verdict.original, verdict: verdict)
                         } label: {
                             HStack(spacing: 5) {
-                                Image(systemName: "exclamationmark.triangle")
+                                GrapInterfaceIcon("exclamationmark.triangle")
                                     .font(.system(.caption2).weight(.semibold))
                                 Text(verdict.displayHost)
                                     .font(.system(.caption))
@@ -591,7 +591,7 @@ struct UrlWarningSheet: View {
     @ViewBuilder private func content(pinButtons: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.shield.fill")
+                GrapInterfaceIcon("exclamationmark.shield.fill")
                     .foregroundColor(accent)
                 Text(verdict.risk == .high ? "High-risk link" : "Open with care")
                     .font(.system(.body).weight(.semibold))
@@ -673,7 +673,7 @@ struct MailMagicSearchField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
+                GrapInterfaceIcon("magnifyingglass")
                     .font(.system(.footnote).weight(.semibold))
                     .foregroundColor(GM.textTertiary)
                 TextField("Describe it: invoice from alice last week", text: $text)
@@ -792,7 +792,7 @@ struct MailComposeTools: View {
     /// A key: every caller passes a literal (one a ternary of two).
     private func chip(_ label: LocalizedStringKey, icon: String, active: Bool) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: icon)
+            GrapInterfaceIcon(icon)
                 .font(.system(.caption2).weight(.semibold))
             Text(label)
                 .font(.system(.caption).weight(.medium))
@@ -862,7 +862,7 @@ struct MailFeatureSettingsSection: View {
                 ReadReceiptModeSetting()
                 MailFeatureSwitchRow(
                     title: String(localized: "Tracker shield"),
-                    subtitle: String(localized: "Count and flag tracking pixels before a message loads anything."),
+                    subtitle: String(localized: "Flag tracking pixels and hold remote images unless you’ve chosen to load them automatically."),
                     isOn: shieldBinding)
                 MailFeatureSwitchRow(
                     title: String(localized: "Load remote images"),
@@ -901,6 +901,7 @@ struct MailFeatureSettingsSection: View {
         Binding(get: { trackerShield }, set: { value in
             trackerShield = value
             MailFeaturePrefs.shared.trackerShieldEnabled = value
+            remoteImages = MailFeaturePrefs.shared.allowRemoteImages
         })
     }
 
@@ -915,7 +916,7 @@ struct MailFeatureSettingsSection: View {
     private func settingsButton(title: LocalizedStringKey, detail: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: icon)
+                GrapInterfaceIcon(icon)
                     .font(.system(.subheadline))
                     .foregroundColor(GM.textSecondary)
                     .frame(width: iconColumn)
@@ -930,10 +931,9 @@ struct MailFeatureSettingsSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                GrapInterfaceIcon("chevron.right")
                     .font(.system(.caption).weight(.semibold))
                     // A forward chevron points the other way in right-to-left layouts.
-                    .flipsForRightToLeftLayoutDirection(true)
                     .foregroundColor(GM.textTertiary)
             }
             .padding(.vertical, 6)
@@ -1169,7 +1169,7 @@ struct MailImportSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(findings, id: \.self) { line in
                 HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "checkmark.circle")
+                    GrapInterfaceIcon("checkmark.circle")
                         .font(.system(.caption))
                         .foregroundColor(GM.success)
                     Text(line)

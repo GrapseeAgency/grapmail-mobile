@@ -11,5 +11,15 @@
         "34:40:05:58:53:3B:1E:70:63:93:90:B4:DB:E7:4E:8A:E6:6D:A3:84:00:21:5B:7D:49:F8:8B:D7:14:A3:7B:0F"
       ]
     }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.grapsee.grapmail",
+      "sha256_cert_fingerprints": [
+        "83:DF:2C:3B:DA:81:26:7C:D4:BE:93:4F:AF:E7:D8:71:11:7A:A9:E0:71:F5:27:42:13:D4:C5:E7:56:F4:C4:17"
+      ]
+    }
   }
 ]

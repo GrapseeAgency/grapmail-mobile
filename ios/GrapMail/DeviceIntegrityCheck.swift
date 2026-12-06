@@ -124,8 +124,7 @@ struct PrivacyCover: View {
         ZStack {
             Rectangle().fill(.regularMaterial).ignoresSafeArea()
             VStack(spacing: 10) {
-                Image(systemName: "lock.shield.fill")
-                    .gmFont(34, .semibold, maxSize: 60)
+                GrapInterfaceIcon("lock.shield.fill", size: 34, maximumSize: 60)
                     .foregroundColor(Color.secondary)
                 Text("GrapMail")
                     .gmFont(17, .semibold)

@@ -124,6 +124,8 @@
     <string name="acct_terms_section_privacy_body">পরিষেবা চালাতে GrapMail আপনার অ্যাকাউন্ট ও মেলবক্স ডেটা ব্যবহার করে। অ্যাকাউন্ট ডেটা, বিজ্ঞপ্তি, রিমোট ছবি ও মোছা সম্পর্কে %1$s-এ পড়ুন।</string>
     <string name="acct_i_agree_to_the_terms_of_service_and">আমি পরিষেবার শর্তাবলি ও গোপনীয়তা নীতিতে সম্মত।</string>
     <string name="acct_you_must_scroll_to_the_bottom_of">চেকবক্স চালু করতে এই নথির শেষ পর্যন্ত স্ক্রল করুন।</string>
+    <string name="acct_terms_agreement_ready">এগিয়ে যেতে বাক্সে টিক দিন।</string>
+    <string name="acct_terms_agreement_accepted">সম্মতি নিশ্চিত হয়েছে।</string>
     <string name="acct_cancel_verification">যাচাই বাতিল করুন</string>
     <string name="acct_verify_your_account">আপনার অ্যাকাউন্ট যাচাই করুন</string>
     <string name="acct_complete_a_quick_security_check_to">চালিয়ে যেতে একটি দ্রুত নিরাপত্তা যাচাই সম্পূর্ণ করুন।</string>

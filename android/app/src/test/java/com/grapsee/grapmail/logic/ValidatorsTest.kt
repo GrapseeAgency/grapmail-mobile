@@ -1,6 +1,8 @@
 package com.grapsee.grapmail.logic
 
 import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -14,7 +16,8 @@ import org.junit.Test
  */
 class ValidatorsTest {
 
-    private val thisYear = Calendar.getInstance().get(Calendar.YEAR)
+    private val utc = TimeZone.getTimeZone("UTC")
+    private val thisYear = Calendar.getInstance(utc).get(Calendar.YEAR)
 
     // ── names ───────────────────────────────────────────────────────────────
 
@@ -44,6 +47,19 @@ class ValidatorsTest {
         assertEquals("1900-01-01" to null, Validators.birthday(1900, 1, 1))
         // Leap day in a leap year is real.
         assertEquals("2000-02-29" to null, Validators.birthday(2000, 2, 29))
+    }
+
+    @Test
+    fun birthdayUsesGregorianAsciiIsoRegardlessOfLocale() {
+        val original = Locale.getDefault()
+        try {
+            for (tag in listOf("ar-EG-u-nu-arab", "th-TH-u-ca-buddhist")) {
+                Locale.setDefault(Locale.forLanguageTag(tag))
+                assertEquals("2000-02-29" to null, Validators.birthday(2000, 2, 29))
+            }
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 
     @Test
@@ -80,7 +96,7 @@ class ValidatorsTest {
 
     @Test
     fun thirteenthBirthdayTodayIsAcceptedTomorrowIsNot() {
-        val today = Calendar.getInstance()
+        val today = Calendar.getInstance(utc)
         val y = today.get(Calendar.YEAR) - 13
         val m = today.get(Calendar.MONTH) + 1
         val d = today.get(Calendar.DAY_OF_MONTH)
@@ -101,7 +117,7 @@ class ValidatorsTest {
 
     @Test
     fun ageFromCountsWholeYears() {
-        val c = Calendar.getInstance().apply { add(Calendar.YEAR, -13) }
+        val c = Calendar.getInstance(utc).apply { add(Calendar.YEAR, -13) }
         assertEquals(13, Validators.ageFrom(c.timeInMillis))
         c.add(Calendar.DAY_OF_MONTH, 1)
         assertEquals(12, Validators.ageFrom(c.timeInMillis))

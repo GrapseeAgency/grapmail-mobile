@@ -85,8 +85,7 @@ struct RequiredUpdateView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Spacer(minLength: 0)
-                    Image(systemName: "arrow.down.app")
-                        .gmFont(48, maxSize: 72).foregroundColor(GM.primarySolid)
+                    GrapInterfaceIcon("arrow.down.app", size: 48, maximumSize: 72).foregroundColor(GM.primarySolid)
                         .accessibilityHidden(true)
                     Text("Update GrapMail to continue")
                         .gmFont(20, .bold).foregroundColor(GM.textPrimary)
@@ -119,8 +118,7 @@ struct ServerNoticeBanner: View {
     let onDismiss: () -> Void
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "info.circle")
-                .gmFont(17, maxSize: 28)
+            GrapInterfaceIcon("info.circle", size: 17, maximumSize: 28)
                 .foregroundColor(notice.warning ? GM.warnInk : GM.primarySolid)
                 .accessibilityHidden(true)
             Text(notice.text)

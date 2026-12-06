@@ -1,9 +1,8 @@
 package com.grapsee.grapmail.ui.mailfeatures
 
+import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clip
@@ -829,7 +828,7 @@ fun SafetyNudgeCard(
             modifier = Modifier.size(44.dp),
         ) {
             Icon(
-                Icons.Rounded.Close,
+                GrapGlyph.Close.vector,
                 contentDescription = stringResource(R.string.seccenter_nudge_dismiss),
                 tint = palette.onPrimaryContainer,
                 modifier = Modifier.size(20.dp),
