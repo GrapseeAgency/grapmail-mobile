@@ -503,12 +503,12 @@ fun MessageRow(
         }
         val status: @Composable () -> Unit = {
             if (message.isE2eEncrypted) {
-                Text(stringResource(R.string.mail_row_encrypted_suffix), fontSize = 11.sp, color = palette.successInk)
+                Text(stringResource(R.string.mail_row_encrypted_suffix), fontSize = 11.sp, color = palette.successInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (message.direction == "outbound" && message.readReceiptStatus == "read") {
-                Text(stringResource(R.string.mail_row_receipt_read_suffix), fontSize = 11.sp, color = palette.successInk)
+                Text(stringResource(R.string.mail_row_receipt_read_suffix), fontSize = 11.sp, color = palette.successInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else if (message.direction == "outbound" && message.readReceiptStatus == "requested") {
-                Text(stringResource(R.string.mail_row_receipt_requested_suffix), fontSize = 11.sp, color = palette.textTertiary)
+                Text(stringResource(R.string.mail_row_receipt_requested_suffix), fontSize = 11.sp, color = palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         BoxWithConstraints(
@@ -522,7 +522,8 @@ fun MessageRow(
         ) {
             // Stack only for genuinely narrow windows, not the system font setting.
             // Sender, subject and snippet keep their original single-line budget.
-            val stacked = maxWidth < 264.dp
+            val narrow = maxWidth < 264.dp
+            val stacked = maxWidth < 220.dp
             val timeWidth = maxWidth * 0.30f
             val messageText: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -566,9 +567,9 @@ fun MessageRow(
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     identity()
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(if (narrow) 6.dp else 12.dp))
                     Box(Modifier.weight(1f)) { messageText() }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(if (narrow) 4.dp else 8.dp))
                     Column(Modifier.widthIn(max = timeWidth), horizontalAlignment = Alignment.End) {
                         timestamp()
                         actions()

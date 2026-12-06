@@ -331,6 +331,7 @@ struct MessageRow: View, Equatable {
         // Only the available width can force the alternate layout.
         ViewThatFits(in: .horizontal) {
             inlineRow.frame(minWidth: 264, idealWidth: 264, maxWidth: .infinity)
+            narrowInlineRow.frame(minWidth: 220, idealWidth: 220, maxWidth: .infinity)
             stackedRow
         }
     }
@@ -348,6 +349,21 @@ struct MessageRow: View, Equatable {
             textColumn(stacked: false)
             VStack(alignment: .trailing, spacing: 0) {
                 timeLine.frame(maxWidth: 82, alignment: .trailing)
+                attachmentAndStar
+            }
+            .frame(minWidth: 44, alignment: .trailing)
+        }
+    }
+
+    private var narrowInlineRow: some View {
+        HStack(alignment: .top, spacing: 5) {
+            selectBox
+            SenderAvatar(display: message.from?.display ?? "",
+                         address: message.from?.address ?? "",
+                         size: 36)
+            textColumn(stacked: false)
+            VStack(alignment: .trailing, spacing: 0) {
+                timeLine.frame(maxWidth: 64, alignment: .trailing)
                 attachmentAndStar
             }
             .frame(minWidth: 44, alignment: .trailing)
@@ -421,13 +437,13 @@ struct MessageRow: View, Equatable {
                     codeChip(code)
                 }
                 if message.isE2eEncrypted {
-                    Text("· encrypted").gmFont(11).foregroundColor(GM.successInk)
+                    Text("· encrypted").gmFont(11).foregroundColor(GM.successInk).lineLimit(1)
                 }
                 // Server read-receipt status, present only on sent-list rows (routes/grapmail-sent-receipts.ts).
                 if message.direction == "outbound", message.readReceiptStatus == "read" {
-                    Text("· read").gmFont(11).foregroundColor(GM.successInk)
+                    Text("· read").gmFont(11).foregroundColor(GM.successInk).lineLimit(1)
                 } else if message.direction == "outbound", message.readReceiptStatus == "requested" {
-                    Text("· receipt requested").gmFont(11).foregroundColor(GM.textTertiary)
+                    Text("· receipt requested").gmFont(11).foregroundColor(GM.textTertiary).lineLimit(1)
                 }
             }
         }

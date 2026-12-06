@@ -678,7 +678,7 @@ private fun ThreadMessageCard(
     // Large text or a very narrow window (a 320 dp phone, a cover screen, a
     // narrow split-screen half): the header's extras move onto their own
     // lines instead of squeezing the sender's name to nothing.
-    val roomy = LocalDensity.current.fontScale <= 1.3f && !gmIsNarrowWindow()
+    val roomy = !gmIsNarrowWindow()
     // The sender's own `List-Unsubscribe` offer, narrowed to an http(s) address by
     // the same rule iOS applies. Null means show nothing: a button that opens a
     // broken or dangerous URL is worse than no button, and most mail simply has no

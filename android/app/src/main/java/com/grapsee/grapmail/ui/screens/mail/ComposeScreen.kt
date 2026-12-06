@@ -650,7 +650,7 @@ fun ComposeScreen(
                 val sendLabelWidth = with(density) {
                     measurer.measure(sendLabel, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width.toDp()
                 }
-                val compactActions = inlineReply || maxWidth < 248.dp + titleWidth || density.fontScale >= 1.3f
+                val compactActions = inlineReply || maxWidth < 248.dp + titleWidth
                 val showSendLabel = !compactActions && maxWidth >= 270.dp + titleWidth + sendLabelWidth
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -1143,7 +1143,8 @@ private fun FieldRow(
     val labelWidth = with(density) { measurer.measure(label, labelStyle, maxLines = 1).size.width.toDp() }
     val isSubject = tag == "mail-subject"
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        val stackedLabel = maxWidth < 300.dp || density.fontScale >= 1.2f || labelWidth > 56.dp
+        val stackedLabel = maxWidth < 260.dp || labelWidth > 80.dp
+        val inlineLabelWidth = labelWidth.coerceIn(56.dp, 80.dp)
         val input: @Composable (Modifier) -> Unit = { fieldModifier ->
             BasicTextField(
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.cursor),
@@ -1166,14 +1167,14 @@ private fun FieldRow(
         if (stackedLabel) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, style = labelStyle, modifier = Modifier.weight(1f))
+                    Text(label, style = labelStyle, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     trailing?.invoke()
                 }
                 input(Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = labelStyle, modifier = Modifier.width(56.dp))
+                Text(label, style = labelStyle, modifier = Modifier.width(inlineLabelWidth), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 input(Modifier.weight(1f))
                 trailing?.invoke()
             }

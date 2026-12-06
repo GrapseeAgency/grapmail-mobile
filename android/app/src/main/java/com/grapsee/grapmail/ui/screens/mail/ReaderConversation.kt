@@ -472,8 +472,7 @@ internal fun CollapsedMessageCard(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(20.dp)
-    val large = LocalDensity.current.fontScale > 1.3f
-    val lines = if (large) 2 else 1
+    
     val unread = !message.isRead
     val encrypted = message.isE2eEncrypted || message.e2eEnvelope != null
     val sender = if (own) stringResource(R.string.reader_you)
@@ -507,7 +506,7 @@ internal fun CollapsedMessageCard(
             .semantics { if (unread) stateDescription = unreadLabel }
             .testTag("mail-collapsed-card")
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (own) {
@@ -523,11 +522,11 @@ internal fun CollapsedMessageCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(sender, modifier = Modifier.weight(1f), fontSize = 15.sp,
                     fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
-                    color = palette.textPrimary, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                    color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 time?.let { Text(it, fontSize = 13.sp, color = palette.textTertiary, maxLines = 1) }
             }
             Text(snippet, fontSize = 14.sp, lineHeight = 20.sp, color = palette.textSecondary,
-                maxLines = lines, overflow = TextOverflow.Ellipsis)
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

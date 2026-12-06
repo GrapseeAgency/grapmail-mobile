@@ -852,12 +852,12 @@ private struct ThreadMessageCard: View {
             // Name, badge and date share a line until the accessibility
             // sizes, where they stack and the name may use every line it
             // needs; at the larger standard sizes it may wrap to two.
-            GMAdaptiveStack(spacing: 6) {
+            HStack(spacing: 6) {
                 Text(sender)
                     .gmFont(15, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .lineLimit(dts.isAccessibilitySize ? nil : (dts >= .xxLarge ? 2 : 1))
-                    .fixedSize(horizontal: false, vertical: dts.isAccessibilitySize)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 if let date = MailTime.short(message.createdAt) {
                     Text(date)
                         .gmFont(13)
@@ -872,7 +872,7 @@ private struct ThreadMessageCard: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(recipientsSummary)
-                            .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                            .lineLimit(1)
                         GrapInterfaceIcon(showDetails ? "chevron.up" : "chevron.down")
                             .gmFont(9, .semibold, maxSize: 18)
                     }
@@ -1582,7 +1582,7 @@ struct ComposeView: View {
             .accessibilityLabel("Close")
             let title: LocalizedStringKey = inlineReply ? (mode == "all" ? "Reply all" : "Reply") : "Compose"
             Text(title)
-                .gmFont(inlineReply ? 15 : 19, .semibold).lineLimit(1)
+                .gmFont(inlineReply ? 15 : 19, .semibold).lineLimit(1).minimumScaleFactor(0.85)
                 .foregroundColor(GM.textPrimary)
                 .fixedSize(horizontal: showScheduleButton, vertical: false)
                 .frame(minWidth: showScheduleButton ? 48 : 0, alignment: .leading)
