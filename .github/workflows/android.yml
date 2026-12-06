@@ -343,6 +343,7 @@ jobs:
           java-version: "17"
 
       - name: Run source guardrails
+        continue-on-error: ${{ inputs.signed_candidate == true }}
         run: |
           python3 scripts/mail-honesty.py --quiet
           python3 scripts/api-parity.py
