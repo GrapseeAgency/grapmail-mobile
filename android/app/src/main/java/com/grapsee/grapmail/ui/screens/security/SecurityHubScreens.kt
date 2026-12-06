@@ -497,10 +497,10 @@ fun TwoFactorEnableScreen(onBack: () -> Unit, onContinue: () -> Unit) {
 @Composable
 private fun NeedRow(icon: ImageVector, title: String, body: String) {
     val palette = LocalPalette.current
-    Row(Modifier.padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(icon, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
-        Column {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+        Column(Modifier.weight(1f)) {
+            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 13f, palette.textPrimary, weight = FontWeight.SemiBold)
             Text(body, fontSize = 12.sp, color = palette.textSecondary)
         }
     }

@@ -405,7 +405,8 @@ fun TemplatePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(template.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(template.name, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     template.body.replace("\n", " "),
                                     fontSize = 12.sp,
@@ -471,13 +472,13 @@ fun FollowUpBanner(count: Int, onOpen: () -> Unit, modifier: Modifier = Modifier
         modifier.fillMaxWidth().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        com.grapsee.grapmail.ui.components.GMCompactLabel(
             pluralStringResource(R.plurals.mail_followup_awaiting, count, count),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            12f, LocalPalette.current.textPrimary,
+            modifier = Modifier.weight(1f), weight = FontWeight.Medium,
         )
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = onOpen) { Text(stringResource(R.string.mail_followup_review), fontSize = 12.sp) }
+        TextButton(onClick = onOpen) { Text(stringResource(R.string.mail_followup_review),
+            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -800,10 +801,10 @@ fun SafetyNudgeCard(
         com.grapsee.grapmail.ui.screens.security.SafetyMiniRing(value = value, level = level)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            com.grapsee.grapmail.ui.components.GMCompactLabel(
                 stringResource(R.string.seccenter_nudge_title),
-                style = com.grapsee.grapmail.ui.theme.BodyMedium,
-                color = palette.onPrimaryContainer,
+                15f, palette.onPrimaryContainer,
+                weight = FontWeight.Medium,
             )
             Spacer(Modifier.height(2.dp))
             Text(

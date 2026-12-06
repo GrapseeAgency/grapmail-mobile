@@ -1066,7 +1066,8 @@ private fun DeviceCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(label, style = Title, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) Text(subtitle, style = Caption, color = colors.textSecondary)
+                if (subtitle.isNotBlank()) Text(subtitle, style = Caption, color = colors.textSecondary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (badges.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
@@ -1316,7 +1317,8 @@ private fun EventRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(securityEventTitle(event.type), style = BodyMedium, color = colors.textPrimary)
+            Text(securityEventTitle(event.type), style = BodyMedium, color = colors.textPrimary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail.isNotBlank()) Text(detail, style = Caption, color = colors.textSecondary)
         }
         when {

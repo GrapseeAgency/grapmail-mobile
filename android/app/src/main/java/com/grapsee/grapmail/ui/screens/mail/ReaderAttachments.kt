@@ -321,8 +321,7 @@ private fun FileAttachmentCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                com.grapsee.grapmail.ui.components.GMCompactLabel(name, 14f, palette.textPrimary, weight = FontWeight.Medium)
                 Text(
                     listOfNotNull(fileTypeLabel(a), a.sizeBytes?.let { humanBytes(it) })
                         .joinToString(" \u00b7 ").ifBlank { stringResource(R.string.mail_attachment_type_unknown) },

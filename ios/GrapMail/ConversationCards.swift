@@ -679,7 +679,7 @@ struct EarlierMessagesBar: View {
                 Text(String(localized: "\(hidden) earlier messages", table: "Reader"))
                     .gmFont(13, .medium)
                     .foregroundColor(GM.textSecondary)
-                    .lineLimit(2)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
@@ -689,7 +689,7 @@ struct EarlierMessagesBar: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 10)
-            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
             .accessibilityHint(Text("Shows the folded messages", tableName: "Reader"))
             .accessibilityIdentifier("mail-earlier-pill")
             Rectangle().fill(GM.border).frame(height: 1)

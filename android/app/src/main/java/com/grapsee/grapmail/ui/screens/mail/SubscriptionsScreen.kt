@@ -356,7 +356,8 @@ private fun SubscriptionRowLine(
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(s.address, fontSize = 12.sp, color = palette.textSecondary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(frequencyText(s.count), fontSize = 12.sp, color = palette.textTertiary)
+            Text(frequencyText(s.count), fontSize = 12.sp, color = palette.textTertiary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     if (stacked) {
@@ -404,6 +405,7 @@ private fun UnsubscribeAction(
             stringResource(R.string.mail_subs_unsubscribe),
             fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.onPrimary,
             textAlign = TextAlign.Center,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             modifier = modifier.clip(CircleShape)
                 .background(palette.primarySolid)
                 .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)

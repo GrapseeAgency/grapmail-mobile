@@ -986,12 +986,12 @@ struct SecDeviceCard: View {
                         Text(SecDeviceCopy.title(device))
                             .gmFont(.title)
                             .foregroundColor(GM.textPrimary)
-                            .lineLimit(1)
+                            .lineLimit(1).minimumScaleFactor(0.85)
                         if let subtitle = SecDeviceCopy.subtitle(device) {
                             Text(subtitle)
                                 .gmFont(.caption)
                                 .foregroundColor(GM.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .lineLimit(1).minimumScaleFactor(0.85)
                         }
                     }
                 }

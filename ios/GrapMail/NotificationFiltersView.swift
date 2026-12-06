@@ -126,7 +126,7 @@ struct NotificationFiltersView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(mode.title).foregroundColor(GM.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                    .lineLimit(1).minimumScaleFactor(0.85)
                                 Text(mode.detail).font(.footnote).foregroundColor(GM.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -213,7 +213,7 @@ struct NotificationFiltersView: View {
                 ForEach(s.vipSenders, id: \.self) { v in
                     labelActionRow {
                         Text(v)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
                     } action: {
                         Button("Remove", role: .destructive) {
                             change(String(localized: "Removed \(v).")) { st in st.vipSenders.removeAll { $0 == v } }

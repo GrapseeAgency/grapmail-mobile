@@ -217,8 +217,7 @@ struct SessionCardView: View {
                 Text(session.device.isEmpty ? String(localized: "Unknown device", comment: "Session card title when the device name is not known") : session.device)
                     .gmFont(15, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .lineLimit(dts.isAccessibilitySize ? 4 : 2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 if !dts.isAccessibilitySize { Spacer(minLength: 0) }
                 if session.current {
                     Text("This device")
@@ -291,7 +290,7 @@ struct ActivityRowView: View {
                 Text(eventTitle(event.type))
                     .gmFont(14, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 if !event.detail.isEmpty {
                     Text(event.detail)
                         .gmFont(12)

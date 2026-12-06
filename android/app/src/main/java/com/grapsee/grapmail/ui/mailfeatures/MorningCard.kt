@@ -10,7 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -389,23 +391,27 @@ fun GoodMorningCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                Text(greeting, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                com.grapsee.grapmail.ui.components.GMCompactLabel(greeting, 17f, palette.textPrimary, weight = FontWeight.SemiBold)
                 Spacer(Modifier.size(4.dp))
                 if (parts.isEmpty()) {
-                    Text(caughtUp, fontSize = 13.sp, color = palette.textSecondary)
+                    com.grapsee.grapmail.ui.components.GMCompactLabel(caughtUp, 13f, palette.textSecondary)
                 } else {
-                    FlowRow(
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         parts.forEachIndexed { i, (f, text) ->
                             if (i > 0) {
                                 Text("·", fontSize = 13.sp, color = palette.textTertiary,
-                                    modifier = Modifier.padding(vertical = 4.dp).align(Alignment.CenterVertically))
+                                    modifier = Modifier.padding(vertical = 4.dp))
                             }
                             val on = active == f
                             Text(
                                 text,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 fontSize = 13.sp,
                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                                 color = if (on) palette.primarySolid else palette.textSecondary,
@@ -463,8 +469,8 @@ fun DigestFilterChip(filter: DigestFilter, onClear: () -> Unit, modifier: Modifi
             .testTag("mail-digest-filter"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.primarySolid,
-            modifier = Modifier.weight(1f, fill = false))
+        com.grapsee.grapmail.ui.components.GMCompactLabel(label, 13f, palette.primarySolid,
+            modifier = Modifier.weight(1f, fill = false), weight = FontWeight.Medium)
         Spacer(Modifier.width(6.dp))
         Icon(GrapGlyph.Close.vector, null, tint = palette.primarySolid, modifier = Modifier.size(16.dp))
     }

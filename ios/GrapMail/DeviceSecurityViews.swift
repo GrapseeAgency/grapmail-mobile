@@ -155,8 +155,7 @@ private struct DeviceCardView: View {
                 Text(device.displayName.isEmpty ? String(localized: "Unknown device", comment: "Session card title when the device name is not known") : device.displayName)
                     .gmFont(15, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .lineLimit(dts.isAccessibilitySize ? 4 : 2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 if !dts.isAccessibilitySize { Spacer(minLength: 0) }
                 if isThisDevice {
                     Text("This device")
@@ -329,7 +328,7 @@ struct RecoveryCodesView: View {
                 Text("Your Recovery Codes")
                     .gmFont(14, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 if !dts.isAccessibilitySize { Spacer() }
                 Button(action: {
                     UIPasteboard.general.string = codes.joined(separator: "\n")

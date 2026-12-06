@@ -236,9 +236,10 @@ fun NotificationPrefsScreen(onBack: () -> Unit) {
             InfoCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(GrapGlyph.Moon.vector, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
-                    // The title takes the slack and wraps at large font sizes,
-                    // so the "Paused" chip is never pushed off the card.
-                    Text(stringResource(R.string.acct_quiet_hours_mail_only), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    com.grapsee.grapmail.ui.components.GMCompactLabel(
+                        stringResource(R.string.acct_quiet_hours_mail_only), 14f, palette.textPrimary,
+                        modifier = Modifier.weight(1f), weight = FontWeight.SemiBold,
+                    )
                     if (draftQuiet != null) {
                         StatusChip(stringResource(R.string.acct_paused), ChipTone.Success)
                     }

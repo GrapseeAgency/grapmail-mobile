@@ -101,7 +101,7 @@ fun GrapSettingsGroup(
             GrapIconBadge(glyph, tone, compact)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 GMCompactLabel(title, 16f, palette.textPrimary, weight = FontWeight.SemiBold)
-                Text(subtitle, fontSize = 13.sp, color = palette.textSecondary)
+                GMCompactLabel(subtitle, 13f, palette.textSecondary)
             }
             Icon(GrapGlyph.Expand.vector, null, tint = palette.textSecondary,
                 modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f))

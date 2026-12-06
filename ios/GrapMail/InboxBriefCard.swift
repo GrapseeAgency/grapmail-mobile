@@ -67,7 +67,7 @@ struct InboxBriefCard: View {
                 Text(greeting)
                     .gmFont(17, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onDismiss) {
                     GrapInterfaceIcon("xmark", size: 12, maximumSize: 20)
@@ -82,14 +82,12 @@ struct InboxBriefCard: View {
                 Text(MailboxInsights.summaryLine([]))
                     .gmFont(14)
                     .foregroundColor(GM.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                     .padding(.bottom, 10)
             } else {
-                // One line when it fits; the parts stack when the text size
-                // or a narrow column leaves no room for all of them.
-                ViewThatFits(in: .horizontal) {
+                // Keep the digest on one row; every action remains reachable.
+                ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 2) { partButtons(separated: true) }
-                    VStack(alignment: .leading, spacing: 0) { partButtons(separated: false) }
                 }
                 .padding(.bottom, 4)
             }
@@ -183,7 +181,7 @@ struct InboxInsightFilterChip: View {
                         .accessibilityHidden(true)
                     Text(kind.filterTitle)
                         .gmFont(13, .semibold)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                     GrapInterfaceIcon("xmark.circle.fill", size: 13, maximumSize: 22)
                         .accessibilityHidden(true)
                 }

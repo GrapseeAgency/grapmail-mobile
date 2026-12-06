@@ -612,7 +612,7 @@ private struct AttachmentTile: View {
                         Text(AttachmentKind.displayName(attachment))
                             .gmFont(11)
                             .foregroundColor(GM.textSecondary)
-                            .lineLimit(2)
+                            .lineLimit(1).minimumScaleFactor(0.85)
                             .truncationMode(.middle)
                             .multilineTextAlignment(.center)
                     }

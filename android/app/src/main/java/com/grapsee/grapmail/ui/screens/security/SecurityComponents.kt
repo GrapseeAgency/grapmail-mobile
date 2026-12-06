@@ -254,7 +254,7 @@ fun ActivityRow(event: ActivityDto) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(eventTitle(event.type), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            com.grapsee.grapmail.ui.components.GMCompactLabel(eventTitle(event.type), 14f, palette.textPrimary, weight = FontWeight.SemiBold)
             if (event.detail.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(event.detail, fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary)
@@ -417,7 +417,7 @@ fun DetailRow(icon: ImageVector, label: String, value: String, caption: String? 
             Icon(icon, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 12.sp, color = palette.textSecondary)
+            com.grapsee.grapmail.ui.components.GMCompactLabel(label, 12f, palette.textSecondary)
             Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             if (caption != null) Text(caption, fontSize = 11.sp, color = palette.textTertiary)
         }

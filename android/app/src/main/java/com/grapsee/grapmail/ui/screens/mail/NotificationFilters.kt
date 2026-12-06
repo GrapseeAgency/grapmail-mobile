@@ -232,7 +232,7 @@ private fun NotificationFiltersScreen(onBack: () -> Unit) {
             }
             s.vipSenders.forEach { v ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(v, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    com.grapsee.grapmail.ui.components.GMCompactLabel(v, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
                     TextButton(enabled = !saving, onClick = { change(context.getString(R.string.mail_notify_vip_removed, v)) { it.copy(vipSenders = it.vipSenders - v) } }) {
                         Text(stringResource(R.string.mail_common_remove), color = palette.error)
                     }
@@ -308,7 +308,7 @@ private fun TimeChip(label: String, clickLabel: String, value: String, enabled: 
             .clickable(enabled = enabled, onClickLabel = clickLabel, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text(label, fontSize = 11.sp, color = palette.textSecondary)
+        com.grapsee.grapmail.ui.components.GMCompactLabel(label, 11f, palette.textSecondary)
         Text(value, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
     }
 }

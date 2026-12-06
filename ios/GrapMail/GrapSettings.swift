@@ -77,6 +77,7 @@ struct GrapSettingsGroup<Content: View>: View {
                         Text(title).font(.headline).foregroundStyle(GM.textPrimary)
                             .lineLimit(1).minimumScaleFactor(0.85)
                         Text(detail).font(.footnote).foregroundStyle(GM.textSecondary)
+                            .lineLimit(1).minimumScaleFactor(0.85)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     GrapSymbol(.expand, size: 17)

@@ -101,8 +101,8 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
                 Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = palette.textPrimary,
                     modifier = Modifier.size(22.dp))
             }
-            Text(stringResource(R.string.mail_scheduled_title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary, modifier = Modifier.weight(1f))
+            com.grapsee.grapmail.ui.components.GMCompactLabel(stringResource(R.string.mail_scheduled_title), 17f,
+                palette.textPrimary, modifier = Modifier.weight(1f), weight = FontWeight.SemiBold)
         }
 
         OfflineBanner()

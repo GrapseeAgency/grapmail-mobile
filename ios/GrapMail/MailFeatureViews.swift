@@ -28,7 +28,7 @@ struct MailFeatureSwitchRow: View {
                 Text(title)
                     .font(.system(.subheadline).weight(.medium))
                     .foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 if !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.system(.caption))
@@ -257,17 +257,12 @@ struct MailSmartPanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // The badge row side by side when it fits; stacked when the text
-            // size (or a narrow Split View column) no longer leaves room.
-            ViewThatFits(in: .horizontal) {
+            // Keep badge actions available without adding another vertical row.
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     badgeRowItems
-                    Spacer(minLength: 0)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    badgeRowItems
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
             }
             // Server-backed read receipts: the Ask prompt on received mail,
             // "Read <time>" on sent mail. Each renders nothing without server data.
@@ -924,7 +919,7 @@ struct MailFeatureSettingsSection: View {
                     Text(title)
                         .font(.system(.subheadline).weight(.medium))
                         .foregroundColor(GM.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                     Text(detail)
                         .font(.system(.caption))
                         .foregroundColor(GM.textSecondary)

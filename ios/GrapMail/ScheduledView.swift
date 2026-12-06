@@ -57,6 +57,7 @@ struct ScheduledView: View {
             Text("Scheduled")
                 .gmFont(17, .semibold)
                 .foregroundColor(GM.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.85)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
         }

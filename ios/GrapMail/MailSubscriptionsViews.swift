@@ -337,7 +337,7 @@ struct SubscriptionsView: View {
                     .lineLimit(1).minimumScaleFactor(0.85)
                     .truncationMode(.middle)
                 Text(s.frequency).gmFont(12).foregroundColor(GM.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

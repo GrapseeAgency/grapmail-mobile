@@ -189,8 +189,7 @@ private struct PasskeyCardView: View {
                 Text(passkey.name.isEmpty ? String(localized: "Passkey", comment: "Passkey card title when the passkey has no name") : passkey.name)
                     .gmFont(15, .semibold)
                     .foregroundColor(GM.textPrimary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
             Text(lastUsedLine)

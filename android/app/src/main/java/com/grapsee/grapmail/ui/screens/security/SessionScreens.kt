@@ -241,7 +241,10 @@ fun ManageSessionsScreen(
                             .background(palette.success),
                     )
                     Spacer(Modifier.size(8.dp))
-                    Text(pluralStringResource(R.plurals.acct_active_sessions_count, activeCount, activeCount), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    com.grapsee.grapmail.ui.components.GMCompactLabel(
+                        pluralStringResource(R.plurals.acct_active_sessions_count, activeCount, activeCount),
+                        14f, palette.textPrimary, modifier = Modifier.weight(1f), weight = FontWeight.SemiBold,
+                    )
                     AccountLink(stringResource(R.string.acct_revoke_all), onSignOutAll)
                 }
                 sessions.forEach { session ->
