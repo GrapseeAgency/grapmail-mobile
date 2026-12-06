@@ -18,7 +18,7 @@
     <shortcut
         android:shortcutId="compose"
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/launcher_compose"
         android:shortcutShortLabel="@string/shortcut_compose_short"
         android:shortcutLongLabel="@string/shortcut_compose_long">
         <intent
@@ -30,7 +30,7 @@
     <shortcut
         android:shortcutId="scheduled"
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/launcher_scheduled"
         android:shortcutShortLabel="@string/shortcut_scheduled_short"
         android:shortcutLongLabel="@string/shortcut_scheduled_long">
         <intent
@@ -39,13 +39,13 @@
             android:targetClass="com.grapsee.grapmail.MainActivity" />
     </shortcut>
     <shortcut
-        android:shortcutId="subscriptions"
+        android:shortcutId="add_widget"
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_subscriptions_short"
-        android:shortcutLongLabel="@string/shortcut_subscriptions_long">
+        android:icon="@drawable/launcher_widget"
+        android:shortcutShortLabel="@string/shortcut_add_widget"
+        android:shortcutLongLabel="@string/shortcut_add_widget">
         <intent
-            android:action="com.grapsee.grapmail.SUBSCRIPTIONS"
+            android:action="com.grapsee.grapmail.ADD_WIDGET"
             android:targetPackage="com.grapsee.grapmail"
             android:targetClass="com.grapsee.grapmail.MainActivity" />
     </shortcut>

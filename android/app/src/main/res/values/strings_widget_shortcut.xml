@@ -1,0 +1,4 @@
+<resources>
+    <string name="shortcut_add_widget">Add mail widget</string>
+    <string name="shortcut_widget_picker">Open your launcher’s Widgets menu and choose GrapMail.</string>
+</resources>
