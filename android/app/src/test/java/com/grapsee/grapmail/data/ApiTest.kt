@@ -226,8 +226,8 @@ class ApiTest {
     @Test
     fun directSendReusesItsKeyAfterA5xxAndForgetsItOnceAnswered() = runBlocking {
         server.enqueue(json(503, "{}"))
-        server.enqueue(json(200, """{"success":true,"status":"sent"}"""))
-        server.enqueue(json(200, """{"success":true,"status":"sent"}"""))
+        server.enqueue(json(200, """{"success":true,"id":"sent-message","status":"sent"}"""))
+        server.enqueue(json(200, """{"success":true,"id":"sent-message","status":"sent"}"""))
         val req = request("direct")
         runCatching { Api.mailSend("t", req) }
         Api.mailSend("t", req)
@@ -242,7 +242,7 @@ class ApiTest {
     @Test
     fun directSendRefusedWith4xxIsSettledSoTheFixedMessageIsANewSend() = runBlocking {
         server.enqueue(json(400, """{"code":"NO_RECIPIENT"}"""))
-        server.enqueue(json(200, """{"success":true,"status":"sent"}"""))
+        server.enqueue(json(200, """{"success":true,"id":"sent-message","status":"sent"}"""))
         val req = request("refused")
         val e = runCatching { Api.mailSend("t", req) }.exceptionOrNull()
         assertTrue(e is ApiException && !OutboxRetryPolicy.shouldRetry(e))
