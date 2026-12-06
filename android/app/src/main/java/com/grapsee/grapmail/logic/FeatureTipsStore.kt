@@ -23,7 +23,7 @@ enum class FeatureTipId(val key: String) {
     SafetyScore("safety_score");
 
     /** Picked by the mailbox's once-per-session choice. */
-    val mailbox: Boolean get() = this != SafetyScore
+    val mailbox: Boolean get() = this != SafetyScore && this != LongPress
 }
 
 /**

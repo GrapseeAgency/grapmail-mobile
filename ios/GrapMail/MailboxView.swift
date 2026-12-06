@@ -557,22 +557,18 @@ struct MailboxView: View {
             MailRowMenuItems(
                 message: row,
                 box: box,
-                // Any pick from the menu means the long press was found.
-                onOpen: { FeatureTips.used(.longPress); openRow() },
+                onOpen: { openRow() },
                 onReply: onReply.map { reply -> (String) -> Void in
-                    return { _ in FeatureTips.used(.longPress); reply(row) }
+                    return { _ in reply(row) }
                 },
-                onSelect: { FeatureTips.used(.longPress); vm.toggleSelect(row.id) },
-                onAction: { FeatureTips.used(.longPress); fileRow(row.id, $0) }
+                onSelect: { vm.toggleSelect(row.id) },
+                onAction: { fileRow(row.id, $0) }
             )
         } preview: {
             MailRowPreview(message: row)
         }
-        // The swipe and long-press tips point at the first row only; the
-        // second rides a clear background so the two popovers never share
-        // one view.
+        // The swipe tip points at the first row only.
         .featureTip(.swipe, enabled: tipAnchor)
-        .background { if tipAnchor { Color.clear.featureTip(.longPress) } }
         .overlay {
             if let openRowID, (row.threadId ?? row.id) == openRowID {
                 MailOpenRowHighlight()

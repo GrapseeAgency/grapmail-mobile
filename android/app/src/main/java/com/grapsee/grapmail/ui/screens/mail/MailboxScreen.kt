@@ -843,7 +843,6 @@ fun MailboxScreen(
                                         message = row,
                                         selected = row.id in selectedIds,
                                         onSelect = {
-                                            FeatureTipsStore.dismiss(tipContext, FeatureTipId.LongPress)
                                             vm.toggleSelect(row.id)
                                         },
                                         onOpen = {
@@ -898,7 +897,7 @@ fun MailboxScreen(
                     // empty, touch-transparent box over it, so the rows
                     // themselves (shared bounds, item animation) are untouched.
                     FeatureTipAnchor(
-                        FeatureTipId.Swipe, FeatureTipId.LongPress,
+                        FeatureTipId.Swipe,
                         // Keep the tip on the first row when the safety card is visible.
                         modifier = Modifier.align(Alignment.TopCenter)
                             .offset {

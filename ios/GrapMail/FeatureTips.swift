@@ -69,7 +69,7 @@ enum FeatureTips {
         UserDefaults.standard.set(sessions, forKey: sessionsKey)
         guard sessions >= 2, !tipShownThisSession else { return }
         guard let next = FeatureTipID.allCases.first(where: {
-            $0 != .safetyScore && !FeatureTipState.isInvalidated($0)
+            $0 != .safetyScore && $0 != .longPress && !FeatureTipState.isInvalidated($0)
         }) else { return }
         tipShownThisSession = true
         FeatureTipState.activate(next)
@@ -139,7 +139,7 @@ private struct FeatureTipAnchor: ViewModifier {
     func body(content: Content) -> some View {
         switch id {
         case .swipe: content.popoverTip(SwipeTip(), arrowEdge: arrowEdge, action: handle)
-        case .longPress: content.popoverTip(LongPressTip(), arrowEdge: arrowEdge, action: handle)
+        case .longPress: content
         case .categories: content.popoverTip(CategoriesTip(), arrowEdge: arrowEdge, action: handle)
         case .screener: content.popoverTip(ScreenerTip(), arrowEdge: arrowEdge, action: handle)
         case .accounts: content.popoverTip(AccountsTip(), arrowEdge: arrowEdge, action: handle)
@@ -196,7 +196,7 @@ enum FeatureTipState {
     static func activate(_ id: FeatureTipID) {
         switch id {
         case .swipe: SwipeTip.isActive = true
-        case .longPress: LongPressTip.isActive = true
+        case .longPress: LongPressTip.isActive = false
         case .categories: CategoriesTip.isActive = true
         case .screener: ScreenerTip.isActive = true
         case .accounts: AccountsTip.isActive = true
