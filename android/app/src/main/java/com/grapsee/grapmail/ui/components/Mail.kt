@@ -53,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -521,23 +520,22 @@ fun MessageRow(
                 )
                 .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 6.dp),
         ) {
-            // Use the actual row width, including in a two-pane layout.
-            val largeText = LocalDensity.current.fontScale >= 1.3f
-            val stacked = maxWidth < 264.dp || largeText
-            val textLines = if (largeText) 2 else 1
+            // Stack only for genuinely narrow windows, not the system font setting.
+            // Sender, subject and snippet keep their original single-line budget.
+            val stacked = maxWidth < 264.dp
             val timeWidth = maxWidth * 0.30f
             val messageText: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(sender, fontSize = 15.sp, fontWeight = senderWeight, color = palette.textPrimary,
-                        maxLines = textLines, overflow = TextOverflow.Ellipsis)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(message.subjectOrNone, fontSize = 14.sp, fontWeight = subjectWeight, color = palette.textPrimary,
-                        maxLines = textLines, overflow = TextOverflow.Ellipsis)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
 
                     val snippet = message.snippet?.takeIf { !compact && it.isNotBlank() }
                     if (stacked) {
                         if (snippet != null) {
                             Text(snippet, fontSize = 13.sp, color = palette.textSecondary,
-                                maxLines = textLines, overflow = TextOverflow.Ellipsis)
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         status()
                         if (chipCode != null) SignInCodeChip(chipCode, Modifier.padding(top = 4.dp))

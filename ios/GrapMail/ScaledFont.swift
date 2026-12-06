@@ -5,8 +5,9 @@ import UIKit
 //
 // The design's sizes (15 pt body, 17 pt title, ...) are the sizes at the
 // default setting ("Large"). `.gmFont(15, .medium)` draws exactly that size at
-// the default and scales with the person's choice the way Apple's own text
-// styles do, including the five accessibility sizes. Use it instead of
+// the default and scales within the app's permitted Dynamic Type range.
+// The app root caps that range at Large to preserve compact UI geometry.
+// Use it instead of
 // `.font(.system(size: ...))`, which never scales.
 //
 //   Text("Inbox").gmFont(17, .semibold)            // view modifier

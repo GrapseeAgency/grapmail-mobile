@@ -56,6 +56,9 @@ struct GrapMailApp: App {
                     PrivacyCover()
                 }
             }
+            // Keep the existing design at its default (Large) type size or
+            // smaller, while leaving actual window and safe-area geometry intact.
+            .dynamicTypeSize(.xSmall ... .large)
             .task { await remote.refresh(force: true) }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {

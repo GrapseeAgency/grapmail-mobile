@@ -307,17 +307,15 @@ struct MessageRow: View, Equatable {
 
     private var unread: Bool { !message.isRead }
 
-    @Environment(\.dynamicTypeSize) private var dts
-    /// The sender disc: 40 pt at the default text size, growing with the name
-    /// beside it and capped so the words keep most of the row's width.
-    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 44
+    /// Keep the sender disc aligned to the original compact mail-row geometry.
+    private let avatarSize: CGFloat = 44
     /// iPad / Mac pointer over the row: the same `selectedRow` tint the web
     /// uses for a hovered row (round8-spec §1.4).
     @State private var hovering = false
 
     var body: some View {
         rowLayout
-        .padding(.horizontal, 12).padding(.vertical, dts >= .xxLarge ? 8 : (display.compact ? 4 : 6))
+        .padding(.horizontal, 12).padding(.vertical, display.compact ? 4 : 6)
         // The multi-select row tint (round8-spec §1.4 `selectedRow`).
         .background(selected || hovering ? GM.selectedRow : Color.clear)
         .contentShape(Rectangle())
@@ -330,13 +328,10 @@ struct MessageRow: View, Equatable {
     }
 
     @ViewBuilder private var rowLayout: some View {
-        if dts >= .xxLarge {
+        // Only the available width can force the alternate layout.
+        ViewThatFits(in: .horizontal) {
+            inlineRow.frame(minWidth: 264, idealWidth: 264, maxWidth: .infinity)
             stackedRow
-        } else {
-            ViewThatFits(in: .horizontal) {
-                inlineRow.frame(minWidth: 264, idealWidth: 264, maxWidth: .infinity)
-                stackedRow
-            }
         }
     }
 
@@ -388,10 +383,6 @@ struct MessageRow: View, Equatable {
         }
     }
 
-    private func rowLineLimit(accessibility: Int) -> Int {
-        dts.isAccessibilitySize ? accessibility : (dts >= .xxLarge ? 2 : 1)
-    }
-
     /// The code chip is offered only where the preview line is drawn (the
     /// compact density hides it), never while picking rows, and never on
     /// sealed mail.
@@ -410,13 +401,13 @@ struct MessageRow: View, Equatable {
                 Text(message.from.flatMap { $0.display.nilIfBlank() } ?? String(localized: "Unknown sender"))
                     .font(.subheadline.weight(unread ? .semibold : .medium))
                     .foregroundColor(GM.textPrimary)
-                    .lineLimit(rowLineLimit(accessibility: 3))
+                    .lineLimit(1)
                 Spacer(minLength: 8)
             }
             Text(message.subjectOrNone)
                 .gmFont(14, unread ? .medium : .regular)
                 .foregroundColor(GM.textPrimary)
-                .lineLimit(rowLineLimit(accessibility: 4))
+                .lineLimit(1)
             let previewLayout = stacked
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
@@ -424,7 +415,7 @@ struct MessageRow: View, Equatable {
                 // Compact drops the preview line, so more messages fit.
                 if !display.compact, let snippet = message.snippet, !snippet.isEmpty {
                     Text(snippet).gmFont(13).foregroundColor(GM.textSecondary)
-                        .lineLimit(dts >= .xxLarge ? 2 : 1)
+                        .lineLimit(1)
                 }
                 if let code = chipCode {
                     codeChip(code)

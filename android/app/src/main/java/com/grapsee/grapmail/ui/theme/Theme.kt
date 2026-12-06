@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -303,7 +305,14 @@ fun GrapMailTheme(
         dark -> base.m3OnPrimaryDark
         else -> palette.onPrimary
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    // Keep app typography at or below the design's default size. Preserve
+    // the actual display density so window constraints, dp spacing and system
+    // insets still adapt to the device; only the font scale is bounded.
+    val systemDensity = LocalDensity.current
+    val appDensity = if (systemDensity.fontScale > 1f) {
+        Density(density = systemDensity.density, fontScale = 1f)
+    } else systemDensity
+    CompositionLocalProvider(LocalPalette provides palette, LocalDensity provides appDensity) {
         MaterialTheme(
             colorScheme = (scheme ?: (if (dark) darkColorScheme() else lightColorScheme())).copy(
                 primary = m3Primary,

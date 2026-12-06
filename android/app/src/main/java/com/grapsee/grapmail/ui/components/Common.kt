@@ -1,6 +1,5 @@
 package com.grapsee.grapmail.ui.components
 
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,7 +64,7 @@ import com.grapsee.grapmail.ui.theme.LocalPalette
  */
 @Composable
 @ReadOnlyComposable
-fun gmPrefersStackedRows(): Boolean = gmIsNarrowWindow() || LocalDensity.current.fontScale >= 1.3f
+fun gmPrefersStackedRows(): Boolean = gmIsNarrowWindow()
 
 /**
  * Shared primary action with a theme-matched fill and a wrapping label.
@@ -200,7 +199,8 @@ fun AppTextField(
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
             keyboardActions = keyboardActions,
-            placeholder = hint?.let { { Text(it, color = palette.textTertiary, fontSize = 14.sp) } },
+            placeholder = hint?.let { { Text(it, color = palette.textTertiary, fontSize = 14.sp,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
             leadingIcon = leading,
             trailingIcon = {
                 if (password) {
