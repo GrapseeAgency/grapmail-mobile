@@ -61,7 +61,7 @@ fun WizardScaffold(
 ) {
     val palette = LocalPalette.current
     val config = LocalConfiguration.current
-    val compact = config.screenWidthDp < 380 || config.screenHeightDp < 680 || config.fontScale > 1.15f
+    val compact = config.screenWidthDp < 380 || config.screenHeightDp < 680
     // 16dp margins on small phones / cover screens / narrow split panes, 24dp elsewhere.
     val side = if (gmIsNarrowWindow()) 16.dp else 24.dp
     // The window (after the system bars, cutout and keyboard) scrolls as one

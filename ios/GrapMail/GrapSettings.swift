@@ -38,14 +38,14 @@ struct GrapIconBadge: View {
 
 struct GrapSettingsIdentity: View {
     let address: String
-    @Environment(\.dynamicTypeSize) private var dts
-
     var body: some View {
-        GMAdaptiveStack(spacing: 10) {
-            GrapIconBadge(glyph: .mail, tone: .blue, compact: dts >= .xxLarge)
+        HStack(spacing: 10) {
+            GrapIconBadge(glyph: .mail, tone: .blue)
             VStack(alignment: .leading, spacing: 2) {
                 Text("GrapMail address").font(.footnote).foregroundStyle(GM.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Text(address).font(.headline).foregroundStyle(GM.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                     .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,6 +75,7 @@ struct GrapSettingsGroup<Content: View>: View {
                     GrapIconBadge(glyph: glyph, tone: tone, compact: dts >= .xxLarge)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.headline).foregroundStyle(GM.textPrimary)
+                            .lineLimit(1).minimumScaleFactor(0.85)
                         Text(detail).font(.footnote).foregroundStyle(GM.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,6 +113,7 @@ struct GrapSettingsAction: View {
             HStack(spacing: 12) {
                 GrapSymbol(glyph).accessibilityHidden(true)
                 Text(title).font(.subheadline.weight(.medium))
+                    .lineLimit(1).minimumScaleFactor(0.85)
             }
             .foregroundStyle(destructive ? GM.error : GM.textPrimary)
             .padding(.horizontal, 16).padding(.vertical, 8)

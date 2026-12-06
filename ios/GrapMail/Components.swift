@@ -135,8 +135,8 @@ struct GradientButton: View {
                 } else {
                     Text(title)
                         .font(.body.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .foregroundColor(enabled ? .white : GM.textSecondary)
                     if enabled { trailing }
                     else { trailing?.opacity(0.5) }
@@ -187,8 +187,8 @@ struct OutlineActionButton: View {
             HStack(spacing: 10) {
                 Text(title)
                     .font(.body.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundColor(GM.textPrimary)
                 trailing
             }
@@ -241,7 +241,8 @@ struct AppTextField: View {
                 Text(title)
                     .font(.subheadline.weight(.medium))
                     .foregroundColor(GM.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             HStack(spacing: 10) {
             if let leadingIcon {

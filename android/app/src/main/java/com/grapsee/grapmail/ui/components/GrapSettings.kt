@@ -69,8 +69,8 @@ fun GrapSettingsIdentity(address: String) {
     ) {
         GrapIconBadge(GrapGlyph.Mail, GrapIconTone.Blue, compact)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.mail_settings_grapmail_address), color = palette.textSecondary, fontSize = 13.sp)
-            Text(address, color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            GMCompactLabel(stringResource(R.string.mail_settings_grapmail_address), 13f, palette.textSecondary)
+            GMCompactLabel(address, 17f, palette.textPrimary, weight = FontWeight.SemiBold)
         }
     }
 }
@@ -100,7 +100,7 @@ fun GrapSettingsGroup(
         ) {
             GrapIconBadge(glyph, tone, compact)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                GMCompactLabel(title, 16f, palette.textPrimary, weight = FontWeight.SemiBold)
                 Text(subtitle, fontSize = 13.sp, color = palette.textSecondary)
             }
             Icon(GrapGlyph.Expand.vector, null, tint = palette.textSecondary,
@@ -132,6 +132,6 @@ fun GrapSettingsAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(glyph.vector, null, tint = color, modifier = Modifier.size(20.dp))
-        Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        GMCompactLabel(label, 15f, color, modifier = Modifier.weight(1f), weight = FontWeight.Medium)
     }
 }

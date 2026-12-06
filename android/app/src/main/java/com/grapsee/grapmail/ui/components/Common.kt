@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +50,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import com.grapsee.grapmail.R
@@ -67,8 +74,42 @@ import com.grapsee.grapmail.ui.theme.LocalPalette
 fun gmPrefersStackedRows(): Boolean = gmIsNarrowWindow()
 
 /**
- * Shared primary action with a theme-matched fill and a wrapping label.
+ * Compact UI labels fit their available width before resorting to ellipsis.
+ * Never apply this to message bodies, instructions, or validation errors.
  */
+@Composable
+fun GMCompactLabel(
+    text: String,
+    size: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Normal,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight)
+    BoxWithConstraints(modifier) {
+        val available = constraints.maxWidth
+        val fitted = remember(measurer, text, style, available) {
+            if (available == Constraints.Infinity) size else {
+                listOf(1f, 0.95f, 0.90f, 0.85f).firstOrNull { factor ->
+                    !measurer.measure(
+                        text = AnnotatedString(text),
+                        style = style.copy(fontSize = (size * factor).sp),
+                        softWrap = false,
+                        maxLines = 1,
+                        constraints = Constraints(maxWidth = available),
+                    ).hasVisualOverflow
+                }?.let { size * it } ?: size * 0.85f
+            }
+        }
+        Text(text, color = color, style = style.copy(fontSize = fitted.sp),
+            textAlign = textAlign, maxLines = 1, softWrap = false,
+            overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Shared primary action with a theme-matched fill and a compact label. */
 @Composable
 fun GradientButton(
     text: String,
@@ -106,11 +147,9 @@ fun GradientButton(
                 strokeWidth = 2.dp,
             )
         } else {
-            Text(
-                text, modifier = Modifier.weight(1f, fill = false),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-            )
+            GMCompactLabel(text, 16f, androidx.compose.material3.LocalContentColor.current,
+                modifier = Modifier.weight(1f, fill = false),
+                weight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             trailing?.invoke()
         }
     }
@@ -139,9 +178,9 @@ fun OutlineButton(
         border = androidx.compose.foundation.BorderStroke(1.5.dp, palette.border),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text, modifier = Modifier.weight(1f, fill = false),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            GMCompactLabel(text, 16f, palette.textPrimary,
+                modifier = Modifier.weight(1f, fill = false),
+                weight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             trailing?.invoke()
         }
     }
@@ -182,7 +221,7 @@ fun AppTextField(
     )
     Column(modifier.fillMaxWidth()) {
         if (showLabel) {
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.textSecondary)
+            GMCompactLabel(label, 13f, palette.textSecondary, weight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
         }
         androidx.compose.material3.OutlinedTextField(
