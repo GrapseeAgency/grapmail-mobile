@@ -25,6 +25,7 @@ struct GrapMailApp: App {
         // First-time feature tips: TipKit, iOS 17+, once per launch; skipped
         // under -gmSnapshot / -gmNoTips (FeatureTips.swift).
         FeatureTips.configure()
+        CaretHeight.install()
     }
 
     var body: some Scene {

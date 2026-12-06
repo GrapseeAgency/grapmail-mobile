@@ -966,7 +966,7 @@ fun ComposeScreen(
                             .testTag(if (signature.isNotBlank() && state.body.contains(signature))
                                 "gm-signed-body" else "mail-body-field")
                             .padding(vertical = 12.dp),
-                        textStyle = TextStyle(fontSize = 16.sp, color = palette.textPrimary, lineHeight = 24.sp),
+                        textStyle = TextStyle(fontSize = 16.sp, color = palette.textPrimary, lineHeight = 28.sp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         decorationBox = { inner ->
                             Box {
@@ -1152,7 +1152,7 @@ private fun FieldRow(
                 singleLine = isSubject,
                 maxLines = if (isSubject) 1 else 3,
                 keyboardOptions = KeyboardOptions(keyboardType = if (isSubject) KeyboardType.Text else KeyboardType.Email),
-                textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary),
+                textStyle = TextStyle(fontSize = 15.sp, lineHeight = 26.sp, color = palette.textPrimary),
                 modifier = fieldModifier.testTag(tag),
                 decorationBox = { inner ->
                     Box {

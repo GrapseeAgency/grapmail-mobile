@@ -305,7 +305,7 @@ fun PhoneVerificationScreen(
                         value = national,
                         onValueChange = { national = it.filter { c -> c.isDigit() || c == ' ' }.take(16); error = null },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp),
-                        textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary),
+                        textStyle = TextStyle(fontSize = 15.sp, lineHeight = 26.sp, color = palette.textPrimary),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
                         decorationBox = { inner ->

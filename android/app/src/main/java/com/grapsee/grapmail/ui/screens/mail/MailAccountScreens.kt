@@ -345,7 +345,7 @@ fun MailPrefsScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                 .testTag("gm-signature-field")) {
                 BasicTextField(signature, { signature = it },
                     textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary,
-                        lineHeight = 22.sp),
+                        lineHeight = 26.sp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     decorationBox = { inner ->
@@ -382,7 +382,7 @@ fun MailPrefsScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                     BasicTextField(overrides[address] ?: "",
                         { v -> overrides = overrides + (address to v) },
                         textStyle = TextStyle(fontSize = 14.sp, color = palette.textPrimary,
-                            lineHeight = 20.sp),
+                            lineHeight = 26.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         decorationBox = { inner ->
@@ -415,7 +415,7 @@ fun MailPrefsScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                 .padding(12.dp)
                 .semantics { contentDescription = CoreStrings.get(R.string.mail_prefs_auto_reply_message) { "Auto-reply message" } }) {
                 BasicTextField(awayMessage, { awayMessage = it; awayError = null },
-                    textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary, lineHeight = 22.sp),
+                    textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary, lineHeight = 26.sp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
                     decorationBox = { inner ->
                         if (awayMessage.isEmpty()) Text(stringResource(R.string.mail_prefs_im_away_until_monday),

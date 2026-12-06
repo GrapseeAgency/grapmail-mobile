@@ -344,7 +344,9 @@ fun GrapMailTheme(
                 scrim = palette.scrim,
             ),
             shapes = GrapMailShapes,
-            typography = GrapMailTypography,
+            typography = GrapMailTypography.copy(
+                bodyLarge = GrapMailTypography.bodyLarge.copy(lineHeight = 28.sp),
+            ),
             content = content,
         )
     }

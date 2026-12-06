@@ -296,7 +296,7 @@ fun LabelCreateScreen(vm: MailboxViewModel, onDone: () -> Unit,
             BasicTextField(
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
                 value = name, onValueChange = { name = it }, maxLines = 1,
-                textStyle = TextStyle(fontSize = 16.sp, color = palette.textPrimary),
+                textStyle = TextStyle(fontSize = 16.sp, lineHeight = 28.sp, color = palette.textPrimary),
                 modifier = Modifier.fillMaxWidth().testTag("label-name")
                     .clip(RoundedCornerShape(12.dp)).background(palette.card)
                     .border(1.dp, palette.border, RoundedCornerShape(12.dp))
@@ -414,7 +414,7 @@ fun ContactsScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) ->
                 BasicTextField(
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
                     value = query, onValueChange = { query = it }, maxLines = 1,
-                    textStyle = TextStyle(fontSize = 14.sp, color = palette.textPrimary),
+                    textStyle = TextStyle(fontSize = 14.sp, lineHeight = 26.sp, color = palette.textPrimary),
                     modifier = Modifier.weight(1f).testTag("contacts-search"),
                     decorationBox = { inner ->
                         Box {

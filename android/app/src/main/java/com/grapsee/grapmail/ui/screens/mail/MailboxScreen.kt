@@ -1451,11 +1451,11 @@ internal fun SearchField(query: String, onQuery: (String) -> Unit, onFilter: () 
             value = query,
             onValueChange = onQuery,
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = palette.textPrimary),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 26.sp, color = palette.textPrimary),
             modifier = Modifier.weight(1f).testTag("mail-search")
                 .semantics { contentDescription = searchDescription },
             decorationBox = { inner ->
-                Box {
+                Box(contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(stringResource(R.string.mail_box_search_placeholder), fontSize = 14.sp,
                             color = palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2004,7 +2004,7 @@ private fun AdvField(label: String, placeholder: String, value: String, onValue:
             value = value,
             onValueChange = onValue,
             maxLines = 1,
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = palette.textPrimary),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 26.sp, color = palette.textPrimary),
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             decorationBox = { inner ->
                 Box {
