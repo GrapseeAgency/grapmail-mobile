@@ -316,6 +316,11 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "img{max-width:100%!important;height:auto;}" +
         "table,div{max-width:100%!important;}" +
         "table,div,td,th{min-width:0!important;overflow-wrap:anywhere;}" +
+        "@media (prefers-color-scheme: dark){" +
+        "body [style*=\"color:#000\"],body [style*=\"color: #000\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
+        "body [style*=\"background-color:#fff\"],body [style*=\"background-color: #fff\"],body [style*=\"background:#fff\"],body [style*=\"background: #fff\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +
+        "img[src$=\".png\" i],img[src$=\".svg\" i],img[src^=\"data:image/png\"],img[src^=\"data:image/svg\"]{filter:drop-shadow(0 0 1px rgba(255,255,255,0.35));}" +
+        "}" +
         codeCSS +
         "blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid " + border + ";color:" + muted + ";}" +
         // A blocked remote image has no `src` at all — WebKit draws its alt

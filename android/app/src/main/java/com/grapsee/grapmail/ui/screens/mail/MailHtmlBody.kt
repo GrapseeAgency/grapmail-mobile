@@ -157,6 +157,11 @@ private fun mailDocument(
         "table,div,td,th{min-width:0!important;overflow-wrap:anywhere;}" +
         "pre,code{font-family:monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;}" +
         "blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid " + border + ";color:" + mutedColor + ";}" +
+        "@media (prefers-color-scheme: dark){" +
+        "body [style*=\"color:#000\"],body [style*=\"color: #000\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
+        "body [style*=\"background-color:#fff\"],body [style*=\"background-color: #fff\"],body [style*=\"background:#fff\"],body [style*=\"background: #fff\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +
+        "img[src$=\".png\" i],img[src$=\".svg\" i],img[src^=\"data:image/png\"],img[src^=\"data:image/svg\"]{filter:drop-shadow(0 0 1px rgba(255,255,255,0.35));}" +
+        "}" +
         // A blocked remote image has no `src` at all — Chromium draws its alt
         // text as an inline broken image, and this turns that into a
         // deliberate-looking chip instead of a broken-image glyph.
