@@ -304,6 +304,10 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "font:500 13px -apple-system,'Helvetica Neue',sans-serif;cursor:pointer;}" +
         ".gm-quote-dots{font-weight:700;font-size:15px;margin-right:8px;letter-spacing:1px;}" +
         ".gm-quote{margin-top:8px;}"
+    let isRichLayout = html.range(of: "<table", options: .caseInsensitive) != nil ||
+        html.range(of: "width=", options: .caseInsensitive) != nil ||
+        html.range(of: "max-width", options: .caseInsensitive) != nil
+    let richZoomCss = isRichLayout ? "#gm-own-x{zoom:0.82;}" : ""
     return "<!DOCTYPE html><html\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +
@@ -316,6 +320,7 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "a{color:" + link + ";}" +
         "img,video,svg{max-width:100%!important;height:auto;}" +
         "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
+        richZoomCss +
         "@media (prefers-color-scheme: dark){" +
         "body [style*=\"color:#0\"],body [style*=\"color: #0\"],body [style*=\"color:#1\"],body [style*=\"color: #1\"],body [style*=\"color:#2\"],body [style*=\"color: #2\"],body [style*=\"color:#3\"],body [style*=\"color: #3\"],body [style*=\"color:rgb(0\"],body [style*=\"color: rgb(0\"],body font[color]{color:inherit!important;}" +
         "body [style*=\"background-color:#f\"],body [style*=\"background-color: #f\"],body [style*=\"background-color:#F\"],body [style*=\"background-color: #F\"],body [style*=\"background:#f\"],body [style*=\"background: #f\"],body [style*=\"background:#F\"],body [style*=\"background: #F\"],body [style*=\"background-color:white\"],body [style*=\"background-color: white\"],body [style*=\"background:white\"],body [style*=\"background: white\"],body [style*=\"rgb(255\"],body [bgcolor]{background-color:transparent!important;background:transparent!important;}" +

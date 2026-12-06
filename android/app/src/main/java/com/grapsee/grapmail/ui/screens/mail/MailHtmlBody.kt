@@ -139,9 +139,9 @@ private fun mailDocument(
     val isRichLayout = html.contains("<table", ignoreCase = true) ||
         html.contains("width=", ignoreCase = true) ||
         html.contains("max-width", ignoreCase = true)
-    val viewportMeta = if (isRichLayout) "" else "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>"
+    val richZoomCss = if (isRichLayout) "#gm-own-x{zoom:0.82;}" else ""
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>" +
-        viewportMeta +
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src $imageSources; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
@@ -155,6 +155,7 @@ private fun mailDocument(
         // style can switch it off.
         "#gm-own-x{display:block!important;width:100%!important;max-width:100%!important;" +
         "overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;}" +
+        richZoomCss +
         "a{color:$linkColor;}" +
         "img,video,svg{max-width:100%!important;height:auto;}" +
         "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
