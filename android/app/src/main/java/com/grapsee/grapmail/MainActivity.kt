@@ -352,9 +352,18 @@ class MainActivity : FragmentActivity() {
             pinMailWidget = true
             intent.action = null
         }
-        if (intent?.action == COMPOSE_ACTION) composeRequest.value = true
-        if (intent?.action == SCHEDULED_ACTION) openScheduledRequest.value = true
-        if (intent?.action == SUBSCRIPTIONS_ACTION) openSubscriptionsRequest.value = true
+        if (intent?.action == COMPOSE_ACTION) {
+            composeRequest.value = true
+            intent.action = null
+        }
+        if (intent?.action == SCHEDULED_ACTION) {
+            openScheduledRequest.value = true
+            intent.action = null
+        }
+        if (intent?.action == SUBSCRIPTIONS_ACTION) {
+            openSubscriptionsRequest.value = true
+            intent.action = null
+        }
         // The security notification's deep link. A signed-out cold start lands
         // on sign-in (the graph decides), a signed-in one on the security hub.
         // The action is cleared once consumed, the way the mail notification's
