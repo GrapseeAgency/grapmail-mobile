@@ -1018,7 +1018,7 @@ struct FollowUpCenterSheet: View {
             Text(item.title)
                 .font(.system(.subheadline).weight(.medium))
                 .foregroundColor(GM.textPrimary)
-                .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                .lineLimit(1).minimumScaleFactor(0.85)
             Text("Waiting since \(Self.format(item.since))")
                 .font(.system(.caption))
                 .foregroundColor(GM.textSecondary)

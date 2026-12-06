@@ -41,7 +41,7 @@ struct AccountSwitcher: View {
                             Text(displayedAddress ?? "GrapMail").gmFont(15, .semibold)
                                 .foregroundStyle(GM.textPrimary)
                                 // Whole address at the accessibility sizes.
-                                .lineLimit(dts.isAccessibilitySize ? nil : 1).truncationMode(.middle)
+                                .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
                             Text("GrapMail Account").gmFont(12).foregroundStyle(GM.textSecondary)
                         }
                         Spacer(minLength: 2)
@@ -102,7 +102,7 @@ struct AccountSwitcher: View {
             HStack(spacing: 11) {
                 AccountAvatar(photo: active ? accountPhoto : savedPhotos[account.id], name: account.name, address: account.address, size: min(rowAvatar, 52))
                 Text(account.address).gmFont(14, active ? .semibold : .medium)
-                    .lineLimit(dts.isAccessibilitySize ? nil : 1).truncationMode(.middle)
+                    .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
                 Spacer(minLength: 2)
                 if active {
                     GrapInterfaceIcon("checkmark").gmFont(15, .bold)
@@ -136,6 +136,7 @@ struct AccountSwitcher: View {
             HStack(spacing: 12) {
                 GrapInterfaceIcon(icon).gmFont(16, .medium).frame(width: min(iconColumn, 48))
                 Text(title).gmFont(14, destructive ? .semibold : .medium)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer()
                 if chevron { GrapInterfaceIcon("chevron.right", size: 11, maximumSize: 24) }
             }

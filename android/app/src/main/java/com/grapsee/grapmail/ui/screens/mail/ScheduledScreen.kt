@@ -1,7 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
 import com.grapsee.grapmail.ui.components.GrapGlyph
-import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
 import com.grapsee.grapmail.ui.components.gmMaxWidth
 import com.grapsee.grapmail.ui.components.GMLayout
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +83,6 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
         watchedIds.value = current
     }
 
-    val largeText = gmPrefersStackedRows()
     // The list is capped and centred on wide windows (tablets, unfolded
     // foldables, desktop windows); a phone in portrait is unchanged. The
     // background still fills the whole window behind it.
@@ -143,14 +141,14 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
                             Text(
                                 m.subject?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mail_no_subject),
                                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                color = palette.textPrimary, maxLines = if (largeText) 3 else 1,
+                                color = palette.textPrimary, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 stringResource(R.string.mail_scheduled_to, m.to.joinToString(", ").ifBlank { "—" }),
                                 fontSize = 13.sp, color = palette.textSecondary,
-                                maxLines = if (largeText) 3 else 1, overflow = TextOverflow.Ellipsis,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(

@@ -615,7 +615,7 @@ private fun MailFeatureSwitchRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontSize = 15.sp, color = palette.textPrimary)
+            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
             Text(subtitle, fontSize = 13.sp, color = palette.textSecondary)
         }
         Switch(checked = checked, onCheckedChange = null)

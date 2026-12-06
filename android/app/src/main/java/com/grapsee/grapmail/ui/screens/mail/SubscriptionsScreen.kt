@@ -353,9 +353,9 @@ private fun SubscriptionRowLine(
     val details: @Composable (Modifier) -> Unit = { mod ->
         Column(mod) {
             Text(s.name, fontSize = 14.sp, color = palette.textPrimary,
-                maxLines = if (stacked) 3 else 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(s.address, fontSize = 12.sp, color = palette.textSecondary,
-                maxLines = if (stacked) 3 else 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(frequencyText(s.count), fontSize = 12.sp, color = palette.textTertiary)
         }
     }

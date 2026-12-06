@@ -91,8 +91,8 @@ private fun SwipeChoiceRow(title: String, current: SwipeAction, tag: String, onP
             SwipeActionBadge(current)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, color = palette.textPrimary)
-                Text(currentLabel, fontSize = 13.sp, color = palette.textSecondary)
+                com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
+                com.grapsee.grapmail.ui.components.GMCompactLabel(currentLabel, 13f, palette.textSecondary)
             }
             Icon(GrapGlyph.Chevron.vector, null, tint = palette.textTertiary,
                 modifier = Modifier.size(20.dp))

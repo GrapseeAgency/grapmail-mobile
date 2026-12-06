@@ -643,7 +643,7 @@ struct CollapsedMessageRow: View {
                     Text(sender)
                         .gmFont(15, unread ? .bold : .medium)
                         .foregroundColor(GM.textPrimary)
-                        .lineLimit(dts.isAccessibilitySize ? 2 : 1)
+                        .lineLimit(1)
                     Spacer(minLength: 4)
                     if let time = MailTime.short(message.createdAt) {
                         Text(time)
@@ -656,7 +656,7 @@ struct CollapsedMessageRow: View {
                 Text(ReaderConversation.snippet(message))
                     .readerText(14, lineHeight: 20)
                     .foregroundColor(GM.textSecondary)
-                    .lineLimit(dts.isAccessibilitySize ? 2 : 1)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
