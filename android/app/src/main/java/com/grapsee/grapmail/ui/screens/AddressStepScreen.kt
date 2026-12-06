@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -140,7 +142,7 @@ fun AddressStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () -> U
             // sizes or on very narrow windows the chip drops under the field
             // instead of squeezing the handle down to a few characters.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f || maxWidth < 250.dp
+                val stacked = maxWidth < 250.dp
                 val handleField: @Composable () -> Unit = {
                     AppTextField(
                         label = stringResource(R.string.acct_choose_your_own_address),
@@ -255,7 +257,7 @@ private fun RadioRow(address: String, selected: Boolean, onClick: () -> Unit) {
                 )
         )
         Spacer(Modifier.width(12.dp))
-        Text(address, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+        GMCompactLabel(address, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
         Text(
             stringResource(R.string.acct_available),
             fontSize = 12.sp,

@@ -95,7 +95,6 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
         }
     }
 
-    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     WizardScaffold(
         step = 2,
         title = stringResource(R.string.acct_basic_info),
@@ -240,7 +239,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
                     lastField = true,
                 ) { vm.update { copy(bYear = it) } }
             }
-            if (fontScale > 1.3f || maxWidth < 300.dp) {
+            if (maxWidth < 280.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     month(Modifier)
                     day(Modifier)
@@ -285,7 +284,7 @@ fun BasicInfoStepScreen(vm: SignUpViewModel, onBack: () -> Unit, onSignIn: () ->
             Triple(stringResource(R.string.profile_gender_custom), GrapGlyph.AccountCircle.vector, GenderOption.CUSTOM),
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val perRow = if (fontScale > 1.3f || maxWidth < 260.dp) 1 else 2
+            val perRow = if (maxWidth < 240.dp) 1 else 2
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 genders.chunked(perRow).forEach { rowItems ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

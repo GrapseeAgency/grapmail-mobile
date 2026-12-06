@@ -117,7 +117,7 @@ fun PhoneVerificationScreen(
     val palette = LocalPalette.current
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val compact = configuration.screenHeightDp < 680 || configuration.fontScale > 1.15f
+    val compact = configuration.screenHeightDp < 680
     val scope = rememberCoroutineScope()
     val state by flow.state.collectAsStateWithLifecycle()
 

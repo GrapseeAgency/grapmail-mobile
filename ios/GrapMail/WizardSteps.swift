@@ -565,12 +565,14 @@ struct AddressStepView: View {
                     .frame(width: 20, height: 20)
                 // The badge moves under the address at the accessibility
                 // sizes, so the address is never squeezed into a sliver.
-                GMAdaptiveStack(spacing: 8) {
+                HStack(spacing: 8) {
                     Text(address)
                         .gmFont(14)
                         .foregroundColor(GM.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !dts.isAccessibilitySize { Spacer() }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 0)
                     Text("Available")
                         .gmFont(12, .medium)
                         .foregroundColor(GM.success)
