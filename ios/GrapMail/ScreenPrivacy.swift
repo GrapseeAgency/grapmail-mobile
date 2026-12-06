@@ -7,29 +7,41 @@ import UIKit
 private struct SecureFieldContainer<Content: View>: UIViewRepresentable {
     let content: Content
 
+    final class Coordinator {
+        let host: UIHostingController<Content>
+        init(rootView: Content) {
+            self.host = UIHostingController(rootView: rootView)
+            self.host.view.backgroundColor = .clear
+            self.host.view.translatesAutoresizingMaskIntoConstraints = false
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(rootView: content)
+    }
+
     func makeUIView(context: Context) -> UIView {
         let field = UITextField()
         field.isSecureTextEntry = true
         field.isUserInteractionEnabled = false
 
-        let host = UIHostingController(rootView: content)
-        host.view.backgroundColor = .clear
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-
+        let hostView = context.coordinator.host.view!
         let container = field.subviews.first ?? field
         container.isUserInteractionEnabled = true
-        container.addSubview(host.view)
+        container.addSubview(hostView)
 
         NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            host.view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            host.view.topAnchor.constraint(equalTo: container.topAnchor),
-            host.view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            hostView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            hostView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            hostView.topAnchor.constraint(equalTo: container.topAnchor),
+            hostView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
         return field
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) {}
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.host.rootView = content
+    }
 }
 
 extension View {

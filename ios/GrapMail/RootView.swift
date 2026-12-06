@@ -568,19 +568,26 @@ struct RootView: View {
     @ViewBuilder private func destination(_ route: Route) -> some View {
         Group {
             switch route {
-            case .welcome, .signIn, .twoFactor, .backupCode, .emailVerification, .forgotPassword,
-                 .recoveryCode, .newPassword, .resetDone, .recoveryPending, .trustedRecovery,
+            case .twoFactor, .backupCode, .recoveryCode, .newPassword:
+                authDestination(route).sensitiveScreenPrivacy()
+            case .welcome, .signIn, .emailVerification, .forgotPassword,
+                 .resetDone, .recoveryPending, .trustedRecovery,
                  .findAddress, .addressFound, .phoneVerify, .phoneVerified:
                 authDestination(route)
-            case .security, .secEnable, .secConfirmPassword, .secVerifyPhone, .secEnabled,
-                 .secDisable, .secDisabled, .secBackup, .secBackupSaved, .secPassword,
-                 .secPasswordDone, .secPasswordAfter, .secPasswordUpdated, .secSignOutAll,
+            case .security, .secEnable, .secConfirmPassword, .secEnabled,
+                 .secBackup, .secPassword, .secPasswordAfter,
+                 .secRecoveryCodes, .secPasskeys:
+                securityDestination(route).sensitiveScreenPrivacy()
+            case .secVerifyPhone, .secDisable, .secDisabled, .secBackupSaved,
+                 .secPasswordDone, .secPasswordUpdated, .secSignOutAll,
                  .secSignOutAllDone, .secSessions, .secRevoke, .secRevoked, .secRevokeAlert,
                  .secRevokedAlert, .secActivity, .secAlert, .secSecure,
-                 .secTrustedDevices, .secRecoveryCodes, .secPasskeys, .recoveryEmail:
+                 .secTrustedDevices, .recoveryEmail:
                 securityDestination(route)
             // Round 8 — security center.
-            case .secCenter, .secNotMeDone, .secRecoveryReview, .secPasswordRequired:
+            case .secCenter, .secPasswordRequired:
+                securityCenterDestination(route).sensitiveScreenPrivacy()
+            case .secNotMeDone, .secRecoveryReview:
                 securityCenterDestination(route)
             // Round 8 — welcome back.
             case .welcomeBack, .accountChooser:
