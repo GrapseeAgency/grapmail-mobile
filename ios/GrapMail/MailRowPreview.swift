@@ -169,9 +169,8 @@ struct MailRowPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // At the accessibility text sizes the date leaves the sender's
-            // line and sits under it, so the name is not squeezed to nothing.
-            GMAdaptiveStack(spacing: 10, verticalAlignment: .top) {
+            // Keep the preview identity and date aligned in one compact row.
+            HStack(alignment: .top, spacing: 8) {
                 ZStack {
                     Circle().fill(MailUI.tint(address: address, display: message.from?.display ?? ""))
                     Text(initial)
@@ -184,15 +183,15 @@ struct MailRowPreview: View {
                     Text(sender)
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(GM.textPrimary)
-                        .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                     if !address.isEmpty, address != sender {
                         Text(address)
                             .gmFont(12)
                             .foregroundColor(GM.textTertiary)
-                            .lineLimit(dts.isAccessibilitySize ? 2 : 1)
+                            .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
                     }
                 }
-                if !dts.isAccessibilitySize { Spacer(minLength: 8) }
+                Spacer(minLength: 0)
                 if let time = MailTime.short(message.createdAt) {
                     Text(time)
                         .gmFont(12)

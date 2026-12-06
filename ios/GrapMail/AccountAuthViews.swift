@@ -138,12 +138,15 @@ struct SignInView: View {
 
                     OrDivider().padding(.top, 22)
 
-                    GMAdaptiveStack(spacing: 4, horizontalAlignment: .center) {
+                    HStack(spacing: 4) {
                         Text("Don't have an account?  ")
                             .gmFont(.caption)
                             .foregroundColor(GM.textSecondary)
+                            .lineLimit(1).minimumScaleFactor(0.85)
                         Button(action: onSignUp) {
                             Text("Create one")
+                                .lineLimit(1).minimumScaleFactor(0.85)
+                                .layoutPriority(1)
                                 .gmFont(.captionMedium)
                                 .foregroundColor(GM.primaryText)
                                 .frame(minHeight: 44)

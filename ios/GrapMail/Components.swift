@@ -484,18 +484,19 @@ struct WizardScaffold<Body: View, Bottom: View>: View {
                 .padding(.top, 22)
                 bottom()
                     .padding(.top, 14)
-                // Side by side; stacked at the accessibility sizes, where the
-                // question and the link no longer fit on one line.
-                GMAdaptiveStack(spacing: 0, horizontalAlignment: .center) {
+                // Fit the prompt and action to one line; prioritize the action.
+                HStack(spacing: 0) {
                     Text("Already have an account?  ")
                         .gmFont(.caption)
                         .foregroundColor(GM.textSecondary)
-                        .multilineTextAlignment(.center)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                     Button(action: onSignIn ?? {}) {
                         Text("Sign In")
                             .gmFont(.captionMedium)
                             .foregroundColor(GM.primaryText)
-                            .frame(minHeight: textSize.isAccessibilitySize ? 44 : nil)
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                            .layoutPriority(1)
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                 }

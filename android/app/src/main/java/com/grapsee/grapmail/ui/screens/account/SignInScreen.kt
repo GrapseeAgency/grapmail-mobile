@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens.account
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -410,17 +411,16 @@ fun SignInScreen(
                     AccountLink(stringResource(R.string.acct_use_a_passkey), onClick = { usePasskey() })
                 }
                 Spacer(Modifier.height(10.dp))
-                // Wraps onto two centred lines at large font sizes instead of
-                // squeezing "Create one" against the edge.
-                FlowRow(
+                // Keep the account prompt and its action on the same line.
+                Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    GMCompactLabel(
                         stringResource(R.string.acct_dont_have_an_account),
-                        fontSize = 13.sp,
-                        color = palette.textSecondary,
-                        modifier = Modifier.align(Alignment.CenterVertically),
+                        13f, palette.textSecondary,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     AccountLink(
                         stringResource(R.string.acct_create_one),

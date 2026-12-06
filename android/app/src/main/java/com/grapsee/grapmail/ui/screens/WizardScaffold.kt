@@ -1,5 +1,7 @@
 package com.grapsee.grapmail.ui.screens
 
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -221,8 +223,10 @@ fun AlreadyHaveAccount(onSignIn: () -> Unit) {
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.acct_already_have_an_account), fontSize = 13.sp, color = palette.textSecondary)
-        Text(stringResource(R.string.acct_sign_in), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.primarySolid)
+        GMCompactLabel(stringResource(R.string.acct_already_have_an_account), 13f,
+            palette.textSecondary, modifier = Modifier.weight(1f, fill = false))
+        GMCompactLabel(stringResource(R.string.acct_sign_in), 13f,
+            palette.primarySolid, weight = FontWeight.SemiBold)
     }
 }
 
