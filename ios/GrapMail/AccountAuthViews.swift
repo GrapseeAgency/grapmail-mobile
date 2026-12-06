@@ -155,7 +155,7 @@ struct SignInView: View {
                     .padding(.top, 14)
                     .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 24)
+                .gmFormInsets()
             }
             .scrollDismissesKeyboard(.interactively)
         }

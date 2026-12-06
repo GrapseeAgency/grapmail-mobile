@@ -503,7 +503,7 @@ struct WizardScaffold<Body: View, Bottom: View>: View {
                 .padding(.top, 10)
                 .padding(.bottom, 16)
             }
-            .padding(.horizontal, 24)
+            .gmFormInsets()
         }
             .centeredForm()
         }

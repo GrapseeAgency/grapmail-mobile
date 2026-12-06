@@ -73,9 +73,10 @@ struct AccountScreen<Content: View, Footer: View>: View {
         // never left half-clipped under a pinned button.
         GeometryReader { geo in
             let tight = geo.size.height < 660 || textSize.isAccessibilitySize
+            let side: CGFloat = geo.size.width < 360 ? 16 : 24
             let showArt = verticalSizeClass != .compact && geo.size.height >= 480
             let artWidth = min(tight ? illustrationWidth * 0.75 : illustrationWidth,
-                               max(0, geo.size.width - 48))
+                               max(0, geo.size.width - side * 2))
             VStack(spacing: 0) {
                 AccountHeader(onBack: onBack)
                 // Screen states: offline notice above the unchanged content.
@@ -128,12 +129,12 @@ struct AccountScreen<Content: View, Footer: View>: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, side)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 if !tight {
                     VStack(alignment: .leading, spacing: 0) { footer() }
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, side)
                     Spacer().frame(height: 12)
                 }
             }

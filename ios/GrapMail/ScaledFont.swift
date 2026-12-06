@@ -225,7 +225,40 @@ enum GMLayout {
     static let compose: CGFloat = 820
 }
 
+/// A width-aware horizontal gutter that measures the actual window proposal.
+/// Unlike a GeometryReader in scroll content, it preserves the child's
+/// natural height and does not insert a second scrolling container.
+private struct GMFormGutter: Layout {
+    private func inset(for width: CGFloat?) -> CGFloat {
+        guard let width, width.isFinite else { return 24 }
+        return min(width / 4, width < 360 ? 16 : 24)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let width = proposal.width.flatMap { $0.isFinite ? max(0, $0) : nil }
+        let side = inset(for: width)
+        let inner = width.map { max(0, $0 - side * 2) }
+        let size = child.sizeThatFits(ProposedViewSize(width: inner, height: proposal.height))
+        return CGSize(width: width ?? (size.width + side * 2), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        let side = inset(for: bounds.width)
+        child.place(at: CGPoint(x: bounds.minX + side, y: bounds.minY),
+                    anchor: .topLeading,
+                    proposal: ProposedViewSize(width: max(0, bounds.width - side * 2),
+                                               height: bounds.height))
+    }
+}
+
 extension View {
+    /// The same form gutters on narrow phones, including Display Zoom.
+    func gmFormInsets() -> some View {
+        GMFormGutter { self }
+    }
+
     /// Caps the content at `max` points wide and centres it in the space it has.
     func gmMaxWidth(_ max: CGFloat = GMLayout.readable) -> some View {
         frame(maxWidth: max).frame(maxWidth: .infinity)

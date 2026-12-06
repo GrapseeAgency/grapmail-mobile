@@ -1,6 +1,9 @@
 package com.grapsee.grapmail.ui.theme
 
 import android.os.Build
+import android.content.res.Configuration
+import android.util.DisplayMetrics
+import android.view.Display
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.darkColorScheme
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -33,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.grapsee.grapmail.data.MailDisplayPrefs
+import kotlin.math.roundToInt
 
 // Type scale from DESIGN_TOKENS.md. Platform sans (Roboto) is the
 // Android-correct equivalent of the design's Inter-like faces.
@@ -305,14 +310,44 @@ fun GrapMailTheme(
         dark -> base.m3OnPrimaryDark
         else -> palette.onPrimary
     }
-    // Keep app typography at or below the design's default size. Preserve
-    // the actual display density so window constraints, dp spacing and system
-    // insets still adapt to the device; only the font scale is bounded.
+    // Keep GrapMail's own Compose chrome at or below the default device
+    // density and font scale. The Android stable density is only used on
+    // the primary display: external and virtual displays retain their own.
+    // Actual pixel constraints/insets remain authoritative, and OS-owned
+    // surfaces are untouched.
     val systemDensity = LocalDensity.current
-    val appDensity = if (systemDensity.fontScale > 1f) {
-        Density(density = systemDensity.density, fontScale = 1f)
-    } else systemDensity
-    CompositionLocalProvider(LocalPalette provides palette, LocalDensity provides appDensity) {
+    val systemConfiguration = LocalConfiguration.current
+    val primaryDisplay = LocalView.current.display?.displayId == Display.DEFAULT_DISPLAY
+    val stableDensity = DisplayMetrics.DENSITY_DEVICE_STABLE / 160f
+    val uiDensity = if (primaryDisplay && stableDensity > 0f) {
+        minOf(systemDensity.density, stableDensity)
+    } else systemDensity.density
+    val uiFontScale = minOf(systemDensity.fontScale, 1f)
+    val appDensity = if (uiDensity == systemDensity.density && uiFontScale == systemDensity.fontScale) {
+        systemDensity
+    } else Density(density = uiDensity, fontScale = uiFontScale)
+
+    // Existing width classes use configuration dp. Convert them into the
+    // same density space as Compose, without replacing the real window or
+    // modifying the Activity's resources/configuration.
+    val appConfiguration = remember(systemConfiguration, systemDensity.density, uiDensity, uiFontScale) {
+        val ratio = systemDensity.density / uiDensity
+        fun scaledDp(value: Int): Int = if (value > 0) (value * ratio).roundToInt() else value
+        Configuration(systemConfiguration).apply {
+            fontScale = uiFontScale
+            if (uiDensity != systemDensity.density) {
+                densityDpi = (uiDensity * 160f).roundToInt()
+                screenWidthDp = scaledDp(systemConfiguration.screenWidthDp)
+                screenHeightDp = scaledDp(systemConfiguration.screenHeightDp)
+                smallestScreenWidthDp = scaledDp(systemConfiguration.smallestScreenWidthDp)
+            }
+        }
+    }
+    CompositionLocalProvider(
+        LocalPalette provides palette,
+        LocalDensity provides appDensity,
+        LocalConfiguration provides appConfiguration,
+    ) {
         MaterialTheme(
             colorScheme = (scheme ?: (if (dark) darkColorScheme() else lightColorScheme())).copy(
                 primary = m3Primary,
