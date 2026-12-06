@@ -318,7 +318,7 @@ private fun PrefSwitchRow(
             Icon(icon, contentDescription = null, tint = palette.primarySolid, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(2.dp))
             Text(subtitle, fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary)
         }
@@ -348,7 +348,7 @@ private fun QuietTimeRow(label: String, minute: Int?, onPick: (Int) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(GrapGlyph.Bell.vector, contentDescription = null, tint = palette.textTertiary, modifier = Modifier.size(16.dp))
-        Text(label, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+        com.grapsee.grapmail.ui.components.GMCompactLabel(label, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
         Text(
             minute?.let(::formatMinute) ?: stringResource(R.string.acct_not_set),
             fontSize = 14.sp,

@@ -85,10 +85,6 @@ struct ScheduledView: View {
         }
     }
 
-    /// One line at the design's sizes; at the accessibility sizes the line
-    /// wraps (up to `wrapped` lines) rather than cutting the subject or the
-    /// recipient list short.
-    private func lines(_ wrapped: Int) -> Int { dts.isAccessibilitySize ? wrapped : 1 }
 
     private func row(_ message: MailScheduledMessage) -> some View {
         // The server's recipient list, or an em dash when it is empty — the
@@ -99,11 +95,11 @@ struct ScheduledView: View {
             Text(message.subject?.nilIfBlank() ?? String(localized: "(no subject)"))
                 .gmFont(15, .semibold)
                 .foregroundColor(GM.textPrimary)
-                .lineLimit(lines(4))
+                .lineLimit(1)
             // One sentence with the list interpolated, not "To " glued on.
             Text("To \(recipients.isEmpty ? "—" : recipients)")
                 .gmFont(13).foregroundColor(GM.textSecondary)
-                .lineLimit(lines(4))
+                .lineLimit(1)
             if let when = message.scheduledFor {
                 Text("Sends \(ScheduledView.whenText(when))")
                     .gmFont(12).foregroundColor(GM.textTertiary)

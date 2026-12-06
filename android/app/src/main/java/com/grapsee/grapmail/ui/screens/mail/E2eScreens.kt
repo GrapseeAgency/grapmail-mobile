@@ -78,7 +78,7 @@ private fun E2eCard(
             .then(if (tag != null) Modifier.testTag(tag) else Modifier),
     ) {
         if (title != null) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 16f, palette.textPrimary, weight = FontWeight.SemiBold)
         }
         body()
     }

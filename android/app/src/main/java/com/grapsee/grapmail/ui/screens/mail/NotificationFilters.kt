@@ -156,7 +156,7 @@ private fun NotificationFiltersScreen(onBack: () -> Unit) {
                         colors = RadioButtonDefaults.colors(selectedColor = palette.primarySolid))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(title, fontSize = 15.sp, color = palette.textPrimary)
+                        com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
                         Text(detail, fontSize = 12.sp, color = palette.textSecondary)
                     }
                 }
@@ -291,7 +291,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, color = palette.textPrimary)
+            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
             Text(detail, fontSize = 12.sp, color = palette.textSecondary)
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled,

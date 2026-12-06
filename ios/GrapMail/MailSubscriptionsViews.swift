@@ -332,9 +332,9 @@ struct SubscriptionsView: View {
             SenderAvatar(display: s.name, address: s.address, size: min(avatarSide, 56))
             VStack(alignment: .leading, spacing: 2) {
                 Text(s.name).gmFont(14).foregroundColor(GM.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                 Text(s.address).gmFont(12).foregroundColor(GM.textSecondary)
-                    .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                    .lineLimit(1).minimumScaleFactor(0.85)
                     .truncationMode(.middle)
                 Text(s.frequency).gmFont(12).foregroundColor(GM.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
