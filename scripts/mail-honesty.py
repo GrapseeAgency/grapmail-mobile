@@ -1059,7 +1059,8 @@ pin("iOS's mail routes end no account session on a 401",
     "signalUnauthorized" not in code_only(SW_API))
 SW_TRANSPORT = body_of(ios("APIClient.swift"), "static func authenticatedResponse")
 pin("iOS retries an authenticated 401 before deciding whether to end the session",
-    "http.statusCode == 401" in SW_TRANSPORT
+    "isSessionRejection(http, data: data)" in SW_TRANSPORT
+    and "http.statusCode == 401" in body_of(ios("APIClient.swift"), "private static func isSessionRejection")
     and "SessionStore.replacementToken(for: rejected, generation: generation)" in SW_TRANSPORT
     and SW_TRANSPORT.index("await renewal(") < SW_TRANSPORT.index("signalUnauthorized(")
     and "case .unavailable:" in SW_TRANSPORT
@@ -1816,7 +1817,7 @@ pin("the search placeholder names what the term actually covers",
 # Replies and forwards build from the FULL row; a forward that carried
 # In-Reply-To would thread a forwarded message under a reply it is not.
 pin("both prepares fetch the full message before composing",
-    "Api.mailMessage(t, id)" in code_only(KT_VM)
+    "Api.mailMessage(session.token, id)" in code_only(KT_VM)
     and "ApiClient.mailMessage(token: token, id: id)" in code_only(SW_VM))
 pin("forward carries no In-Reply-To on either platform",
     re.search(r'"forward"[\s\S]{0,700}?inReplyTo = null', code_only(KT_VM)) is not None
@@ -2648,7 +2649,7 @@ pin("the per-address section speaks one sentence on both platforms",
 # and the remove path clears both spellings so a migration cannot resurrect
 # a deleted key.
 pin("the E2E identity file is keyed by the stable address on both platforms",
-    'SessionStore.address(getApplication()) ?: token()' in code_only(KT_E2EVM)
+    'owner.address.ifBlank { owner.token }' in code_only(KT_E2EVM)
     and 'SessionStore.address ?? token' in code_only(SW_E2EVM))
 pin("removing the key clears both the stable and the legacy token name",
     code_only(KT_E2EVM).count("clearIdentity") >= 2
@@ -3018,7 +3019,7 @@ pin("a draft row opens the composer, never the reader",
     and "onOpenDraft(row.id)" in code_only(KT_BOX)
     and "onOpenDraft: (id: String) -> Unit" in code_only(KT_BOX)
     and 'mode: "draft"' in code_only(ios("RootView.swift"))
-    and "vm.state.box == .drafts" in code_only(ios("MailboxView.swift"))
+    and 'box == .drafts || row.direction == "draft"' in code_only(ios("MailboxView.swift"))
     and "onDraft(row.id)" in code_only(ios("MailboxView.swift")))
 
 pin("the draft loads as the person's own text, not as a reply",
