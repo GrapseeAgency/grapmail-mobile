@@ -323,7 +323,7 @@ struct SubscriptionsView: View {
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 18).padding(.vertical, 13)
+                .padding(.horizontal, 10).padding(.vertical, 13)
                 .background(Capsule().fill(GM.primarySolid))
         }
         .accessibilityIdentifier("gm-subs-action")
@@ -342,35 +342,11 @@ struct SubscriptionsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
 
-        Group {
-            if dts.isAccessibilitySize {
-                // Avatar + name, then the button on its own line: side by side
-                // they leave the name a few letters at the largest sizes.
-                VStack(alignment: .leading, spacing: 10) {
-                    identity
-                    action
-                }
-            } else if dts <= .large {
-                // The design's row, exactly as it was.
-                HStack(spacing: 12) {
-                    identity
-                    action
-                }
-            } else {
-                // Larger (non-accessibility) text, or a narrow Split View /
-                // Slide Over column: beside while the button still fits at
-                // its full size, under the sender once it does not.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        identity
-                        action.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        identity
-                        action
-                    }
-                }
-            }
+        HStack(spacing: 8) {
+            identity
+                .layoutPriority(1)
+            action
+                .frame(maxWidth: 132)
         }
         .padding(.vertical, 14)
         .accessibilityIdentifier("gm-subs-row")

@@ -242,8 +242,7 @@ fun LabelsScreen(vm: MailboxViewModel, onBack: () -> Unit, onCreate: () -> Unit,
                             Box(Modifier.size(12.dp).clip(CircleShape)
                                 .background(com.grapsee.grapmail.ui.components.labelSwatch(label.color)))
                             Spacer(Modifier.width(12.dp))
-                            Text(label.name, fontSize = 15.sp, color = palette.textPrimary,
-                                maxLines = if (largeText) 3 else 1, overflow = TextOverflow.Ellipsis,
+                            com.grapsee.grapmail.ui.components.GMCompactLabel(label.name, 15f, palette.textPrimary,
                                 modifier = Modifier.weight(1f).padding(vertical = 12.dp))
                             CountBadge(label.unread)
                             // The delete glyph stays 18dp; its touch target is the full 48dp.
@@ -399,7 +398,6 @@ fun ContactsScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) ->
         }
     }
     val shown = if (needle.isEmpty()) people else matches.orEmpty()
-    val largeText = gmPrefersStackedRows()
 
     MailScaffold(stringResource(R.string.mail_contacts_contacts), onBack) {
         Column(Modifier.fillMaxSize()) {
@@ -421,7 +419,7 @@ fun ContactsScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) ->
                     decorationBox = { inner ->
                         Box {
                             if (query.isEmpty()) Text(stringResource(R.string.mail_contacts_search_people), fontSize = 14.sp,
-                                color = palette.textTertiary)
+                                color = palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             inner()
                         }
                     },
@@ -449,11 +447,9 @@ fun ContactsScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) ->
                             SenderAvatar(p.name ?: "", p.address, size = 40.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(p.name ?: p.address, fontSize = 15.sp, color = palette.textPrimary,
-                                    maxLines = if (largeText) 3 else 1, overflow = TextOverflow.Ellipsis)
+                                com.grapsee.grapmail.ui.components.GMCompactLabel(p.name ?: p.address, 15f, palette.textPrimary)
                                 if (!p.name.isNullOrBlank()) {
-                                    Text(p.address, fontSize = 12.sp, color = palette.textSecondary,
-                                        maxLines = if (largeText) 3 else 1, overflow = TextOverflow.Ellipsis)
+                                    com.grapsee.grapmail.ui.components.GMCompactLabel(p.address, 12f, palette.textSecondary)
                                 }
                             }
                             if (p.seen > 0) CountBadge(p.seen)
@@ -523,7 +519,6 @@ fun FilesScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) -> Un
     val filesRevision by vm.filesRevision.collectAsStateWithLifecycle()
     var filesLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(vm, filesRevision) { files = vm.files(); filesLoaded = true }
-    val largeText = gmPrefersStackedRows()
 
     MailScaffold(stringResource(R.string.mail_files_files), onBack) {
         Column(Modifier.fillMaxSize()) {
@@ -553,16 +548,15 @@ fun FilesScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) -> Un
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(entry.attachment.name ?: stringResource(R.string.mail_files_attachment), fontSize = 15.sp,
-                                    color = palette.textPrimary, maxLines = if (largeText) 3 else 1,
-                                    overflow = TextOverflow.Ellipsis)
+                                com.grapsee.grapmail.ui.components.GMCompactLabel(entry.attachment.name ?: stringResource(R.string.mail_files_attachment),
+                                    15f, palette.textPrimary)
                                 Text(
                                     listOfNotNull(
                                         entry.attachment.sizeBytes?.let { humanBytes(it) },
                                         entry.fromMessage?.let { stringResource(R.string.mail_files_in, it) },
                                     ).joinToString(" · ").ifBlank { stringResource(R.string.mail_files_size_not_recorded) },
                                     fontSize = 12.sp, color = palette.textSecondary,
-                                    maxLines = if (largeText) 3 else 1, overflow = TextOverflow.Ellipsis,
+                                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

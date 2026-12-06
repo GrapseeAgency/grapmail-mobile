@@ -1,6 +1,8 @@
 package com.grapsee.grapmail.ui.screens.mail
 
-import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
+import com.grapsee.grapmail.ui.components.gmIsNarrowWindow
+import com.grapsee.grapmail.ui.components.GMCompactLabel
+import androidx.compose.foundation.layout.widthIn
 import com.grapsee.grapmail.ui.components.GMLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.text.style.TextOverflow
@@ -347,9 +349,7 @@ private fun SubscriptionRowLine(
 ) {
     val webTarget = unsubscribeTarget(s.unsubscribe)
     val mailto = unsubscribeMailto(s.unsubscribe)
-    // At large text the button moves under the sender instead of squeezing
-    // the name and address to a sliver; at the default size the row is as it was.
-    val stacked = gmPrefersStackedRows()
+    val narrow = gmIsNarrowWindow()
     val details: @Composable (Modifier) -> Unit = { mod ->
         Column(mod) {
             Text(s.name, fontSize = 14.sp, color = palette.textPrimary,
@@ -360,23 +360,6 @@ private fun SubscriptionRowLine(
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (stacked) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 14.dp).testTag("gm-subs-row"),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SenderAvatar(display = s.name, address = s.address, size = 38.dp)
-                Spacer(Modifier.width(12.dp))
-                details(Modifier.weight(1f))
-            }
-            UnsubscribeAction(palette, Modifier.align(Alignment.End)) {
-                if (webTarget != null) onUnsubscribe()
-                else if (mailto != null) onMailto(mailto)
-            }
-        }
-        return
-    }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 14.dp).testTag("gm-subs-row"),
         verticalAlignment = Alignment.CenterVertically,
@@ -385,7 +368,7 @@ private fun SubscriptionRowLine(
         Spacer(Modifier.width(12.dp))
         details(Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        UnsubscribeAction(palette, Modifier) {
+        UnsubscribeAction(palette, Modifier.widthIn(max = if (narrow) 112.dp else 156.dp), narrow) {
             if (webTarget != null) onUnsubscribe()
             else if (mailto != null) onMailto(mailto)
         }
@@ -396,20 +379,20 @@ private fun SubscriptionRowLine(
 private fun UnsubscribeAction(
     palette: com.grapsee.grapmail.ui.theme.Palette,
     modifier: Modifier,
+    narrow: Boolean,
     onClick: () -> Unit,
 ) {
         // The button names the handoff it actually performs. A one-click offer
         // is advertised, not verified from here, so the label never says
         // "one-click": the sheet's own lines carry that precision.
-        Text(
+        GMCompactLabel(
             stringResource(R.string.mail_subs_unsubscribe),
-            fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.onPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            13f, palette.onPrimary,
+            weight = FontWeight.Medium, textAlign = TextAlign.Center,
             modifier = modifier.clip(CircleShape)
                 .background(palette.primarySolid)
                 .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-                .padding(horizontal = 18.dp, vertical = 15.dp)
+                .padding(horizontal = if (narrow) 8.dp else 18.dp, vertical = 15.dp)
                 .testTag("gm-subs-action"),
         )
 }

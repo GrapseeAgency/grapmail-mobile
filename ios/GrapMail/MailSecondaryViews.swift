@@ -176,12 +176,14 @@ struct LabelsView: View {
                 NoteBar(text: "Labels are the real filter: the reference's Personal and Work chips have no backing in the API, so these are what the chip row is built from.")
                 // No Spacer here: at the accessibility sizes this row stacks,
                 // and a Spacer in a column would take the list's height.
-                GMAdaptiveStack(spacing: dts.isAccessibilitySize ? 6 : nil) {
+                HStack(spacing: 8) {
                     Text(vm.labelState.labels.count == 1 ? LocalizedStringKey("1 label") : LocalizedStringKey("\(vm.labelState.labels.count) labels"))
                         .gmFont(13).foregroundColor(GM.textSecondary)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button("New label", action: onCreate)
                         .gmFont(14, .medium)
+                        .lineLimit(1).minimumScaleFactor(0.85)
                         .foregroundColor(GM.primarySolid)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
@@ -218,7 +220,7 @@ struct LabelsView: View {
                                     .gmFont(15).foregroundColor(GM.textPrimary)
                                     // A label's name is the row: it wraps at the
                                     // accessibility sizes rather than losing its end.
-                                    .lineLimit(dts.isAccessibilitySize ? nil : 1)
+                                    .lineLimit(1).minimumScaleFactor(0.85)
                                 Spacer()
                                 Button {
                                     vm.deleteLabel(id: label.id) { notice = $0 }
@@ -439,11 +441,11 @@ struct ContactsView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(p.name ?? p.address)
                                             .gmFont(15).foregroundColor(GM.textPrimary)
-                                            .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                                            .lineLimit(1).minimumScaleFactor(0.85)
                                         if p.name != nil {
                                             Text(p.address)
                                                 .gmFont(12).foregroundColor(GM.textTertiary)
-                                                .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                                                .lineLimit(1).minimumScaleFactor(0.85)
                                         }
                                     }
                                     Spacer()
@@ -566,11 +568,11 @@ struct FilesView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(entry.attachment.name ?? String(localized: "Attachment"))
                                             .gmFont(15).foregroundColor(GM.textPrimary)
-                                            .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                                            .lineLimit(1).minimumScaleFactor(0.85)
                                         if let from = entry.fromMessage {
                                             Text(from).gmFont(12)
                                                 .foregroundColor(GM.textTertiary)
-                                                .lineLimit(dts.isAccessibilitySize ? 3 : 1)
+                                                .lineLimit(1).minimumScaleFactor(0.85)
                                         }
                                         // At the accessibility sizes the size moves
                                         // under the name, so the name keeps the width.
@@ -1118,7 +1120,7 @@ struct PerAccountNotificationsView: View {
                 .gmFont(15).foregroundColor(GM.textPrimary)
                 // The address is what tells one account from another: at the
                 // accessibility sizes it wraps rather than losing its middle.
-                .lineLimit(dts.isAccessibilitySize ? nil : 1).truncationMode(.middle)
+                .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
             Text(row.deviceRowId == nil
                  ? "Not registered for push on this device"
                  : row.muted ? "Muted — this account's alerts are silenced"

@@ -492,7 +492,7 @@ struct TwoStepRibbon: View {
             Text(label)
                 .gmFont(13, active ? .semibold : .regular)
                 .foregroundColor(active ? GM.primaryText : GM.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1).minimumScaleFactor(0.85)
         }
     }
 }
@@ -509,7 +509,7 @@ struct CopyButton: View {
                     .gmFont(12, .semibold)
                 Text(title)
                     .gmFont(13, .semibold)
-                    .lineLimit(2)
+                    .lineLimit(1).minimumScaleFactor(0.85)
             }
             .foregroundColor(GM.primaryText)
             .padding(.horizontal, 12)

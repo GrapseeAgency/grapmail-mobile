@@ -1680,15 +1680,21 @@ struct ComposeView: View {
                     } label: {
                         HStack(spacing: 8) {
                             SenderAvatar(display: p.name ?? "", address: p.address, size: min(suggestionAvatar, 44))
-                            // Name and address stack at the accessibility sizes.
-                            GMAdaptiveStack(spacing: dts.isAccessibilitySize ? 2 : 8) {
+                            // Keep suggestions on a single compact row, with full identity available to VoiceOver.
+                            HStack(spacing: 8) {
                                 Text(p.name ?? p.address)
                                     .gmFont(14).foregroundColor(GM.textPrimary)
-                                Text(p.address)
-                                    .gmFont(12).foregroundColor(GM.textTertiary)
-                                    .lineLimit(dts.isAccessibilitySize ? 2 : 1)
+                                    .lineLimit(1).minimumScaleFactor(0.85)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if let name = p.name, !name.isEmpty {
+                                    Text(p.address)
+                                        .gmFont(12).foregroundColor(GM.textTertiary)
+                                        .lineLimit(1).minimumScaleFactor(0.85)
+                                        .truncationMode(.middle)
+                                }
                             }
-                            Spacer()
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text([p.name, p.address].compactMap { $0 }.joined(separator: ", ")))
                         }
                         .padding(.vertical, 6)
                         .contentShape(Rectangle())

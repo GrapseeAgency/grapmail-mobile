@@ -702,15 +702,8 @@ private fun ThreadMessageCard(
                     Text(sender, modifier = Modifier.weight(1f, fill = false), fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold, color = palette.textPrimary, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    if (roomy) {
-                        messageDate?.let { date ->
-                            Text(date, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1)
-                        }
-                    }
-                }
-                if (!roomy) {
                     messageDate?.let { date ->
-                        Text(date, fontSize = 11.sp, color = palette.textSecondary)
+                        Text(date, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1)
                     }
                 }
                 if (expanded) {
@@ -728,7 +721,7 @@ private fun ThreadMessageCard(
                         if (message.isE2eEncrypted || message.e2eEnvelope != null) stringResource(R.string.mail_thread_encrypted_message)
                         else message.bodyText?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mail_thread_show_message),
                         fontSize = 13.sp, lineHeight = 18.sp, color = palette.textSecondary,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
