@@ -158,8 +158,8 @@ object SendLaterWatchdog {
         ensureChannel(context)
         val whenText = SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(sendAtMillis))
         val open = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra("grapmail_action", "scheduled")
+            action = MainActivity.SCHEDULED_ACTION
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val cancelIntent = PendingIntent.getActivity(context, notificationId, open, flags)

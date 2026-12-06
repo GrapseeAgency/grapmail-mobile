@@ -61,8 +61,8 @@ class StartComposeCallback : ActionCallback {
     ) {
         context.startActivity(
             Intent(context, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("grapmail_action", "compose")
+                action = MainActivity.COMPOSE_ACTION
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             },
         )
     }

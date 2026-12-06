@@ -144,8 +144,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
+internal class GrapMailLaunchRequests : androidx.lifecycle.ViewModel() {
+    val compose = mutableStateOf(false)
+    val scheduled = mutableStateOf(false)
+    val subscriptions = mutableStateOf(false)
+    val security = mutableStateOf(false)
+    val notification = mutableStateOf<com.grapsee.grapmail.logic.Notifications.MailTarget?>(null)
+    val link = mutableStateOf<com.grapsee.grapmail.logic.DeepLinks.Link?>(null)
+    val inbox = mutableStateOf(false)
+
+    fun clear() {
+        compose.value = false
+        scheduled.value = false
+        subscriptions.value = false
+        security.value = false
+        notification.value = null
+        link.value = null
+        inbox.value = false
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 class MainActivity : FragmentActivity() {
+    private val launchRequests by lazy {
+        androidx.lifecycle.ViewModelProvider(this)[GrapMailLaunchRequests::class.java]
+    }
     /**
      * The home-screen "Compose mail" request, held here because the intent that
      * carries it arrives before any composable exists to act on it.
@@ -157,25 +180,25 @@ class MainActivity : FragmentActivity() {
      * clearing it — a pending request left set would replay on the next
      * recomposition and open a composer nobody asked for.
      */
-    private val composeRequest = androidx.compose.runtime.mutableStateOf(false)
+    private val composeRequest get() = launchRequests.compose
     /** The widget's / send-later notice's route request: which mail surface a
      *  tap asked for, held until a signed-in graph consumes it. */
-    private val openScheduledRequest = androidx.compose.runtime.mutableStateOf(false)
+    private val openScheduledRequest get() = launchRequests.scheduled
 
     /** The shortcuts' route request for the subscriptions board, held the same
      *  way and for the same reason. */
-    private val openSubscriptionsRequest = androidx.compose.runtime.mutableStateOf(false)
+    private val openSubscriptionsRequest get() = launchRequests.subscriptions
     /** The security alert's "Secure account" tap: the hub route request, held
      *  like the shortcuts' because a cold start may have no graph yet. */
-    private val openSecurityRequest = androidx.compose.runtime.mutableStateOf(false)
-    private val notificationTarget = androidx.compose.runtime.mutableStateOf<com.grapsee.grapmail.logic.Notifications.MailTarget?>(null)
+    private val openSecurityRequest get() = launchRequests.security
+    private val notificationTarget get() = launchRequests.notification
     /** A tapped link -- grapmail://thread/<id>, grapmail://message/<id>,
      *  grapmail://scheduled, grapmail://inbox, grapmail://compose,
      *  https://grapsee.com/mail/thread/<id>
      *  or mailto: (logic/DeepLinks.kt). Parked like the shortcut requests: it
      *  is opened by the graph only once a session exists and the app lock's
      *  door is open, and cleared the moment it is opened. */
-    private val deepLinkRequest = androidx.compose.runtime.mutableStateOf<com.grapsee.grapmail.logic.DeepLinks.Link?>(null)
+    private val deepLinkRequest get() = launchRequests.link
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The system splash, before the window content exists at all. The
@@ -188,11 +211,15 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         enableEdgeToEdge()
-        takeComposeRequest(intent)
-        // Only a fresh launch carries a link. A recreate (theme, locale,
-        // process restore) hands back the SAME launch intent, and replaying
-        // it would reopen a thread the person already navigated away from.
-        if (savedInstanceState == null) takeDeepLink(intent)
+        // Only a fresh launch can request a special destination. Retain
+        // unconsumed requests through configuration changes, never through
+        // process death or Android's historical task intent.
+        if (savedInstanceState == null) {
+            acceptLaunchIntent(intent)
+        } else if (lastNonConfigurationInstance == null) {
+            requestLauncherInbox()
+            intent?.removeExtra(EXTRA_MAIL_ACTION)
+        }
         lifecycleScope.launch {
             com.grapsee.grapmail.logic.AppUpdate.checkOnOpen(this@MainActivity)
         }
@@ -263,6 +290,8 @@ class MainActivity : FragmentActivity() {
                             com.grapsee.grapmail.ui.components.RequiredUpdateScreen()
                         } else {
                         GrapMailNav(
+                            launcherInbox = launchRequests.inbox.value,
+                            onLauncherInboxConsumed = { launchRequests.inbox.value = false },
                             composeRequest = composeRequest.value,
                             onComposeRequestConsumed = { composeRequest.value = false },
                             openScheduled = openScheduledRequest.value,
@@ -339,10 +368,29 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        // The shortcut can arrive into a live activity. Set it as the current
-        // intent so a configuration change replays the same request the person
-        // actually made rather than the launch that happened first.
+        // A launcher tap must override any previously parked destination.
         setIntent(intent)
+        acceptLaunchIntent(intent)
+    }
+
+    private fun requestLauncherInbox() {
+        launchRequests.clear()
+        launchRequests.inbox.value = true
+    }
+
+    private fun acceptLaunchIntent(intent: android.content.Intent?) {
+        val historical = intent != null &&
+            intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val ordinary = intent == null ||
+            intent.action == android.content.Intent.ACTION_MAIN ||
+            (intent.action == null && intent.data == null && !intent.hasExtra(EXTRA_MAIL_ACTION))
+        if (historical || ordinary) {
+            requestLauncherInbox()
+            intent?.removeExtra(EXTRA_MAIL_ACTION)
+            return
+        }
+        // A new explicit destination replaces any older pending one.
+        launchRequests.clear()
         takeComposeRequest(intent)
         takeDeepLink(intent)
     }
@@ -376,7 +424,11 @@ class MainActivity : FragmentActivity() {
         // destination as an extra rather than minting an intent action per
         // surface: an explicit intent needs no filter, so one extra is the
         // whole contract.
-        when (intent?.getStringExtra(EXTRA_MAIL_ACTION)) {
+        // Compatibility with already-issued widget/notification intents.
+        // Strip the route from the actual Intent as well as the pending state.
+        val legacyAction = intent?.getStringExtra(EXTRA_MAIL_ACTION)
+        intent?.removeExtra(EXTRA_MAIL_ACTION)
+        when (legacyAction) {
             "compose" -> composeRequest.value = true
             "scheduled", "open_scheduled" -> openScheduledRequest.value = true
             "subscriptions" -> openSubscriptionsRequest.value = true
@@ -613,6 +665,8 @@ fun GrapMailNav(
     onNotificationConsumed: () -> Unit = {},
     deepLink: com.grapsee.grapmail.logic.DeepLinks.Link? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    launcherInbox: Boolean = false,
+    onLauncherInboxConsumed: () -> Unit = {},
 ) {
     val nav = rememberNavController()
     LaunchedEffect(nav) {
@@ -794,10 +848,11 @@ fun GrapMailNav(
         when (link) {
             is com.grapsee.grapmail.logic.DeepLinks.Link.Thread -> openMailTarget(link.threadId, isThread = true)
             is com.grapsee.grapmail.logic.DeepLinks.Link.Message -> openMailTarget(link.messageId, isThread = false)
-            com.grapsee.grapmail.logic.DeepLinks.Link.Scheduled -> nav.navigate(Routes.MAIL_SCHEDULED)
+            com.grapsee.grapmail.logic.DeepLinks.Link.Scheduled -> nav.navigate(Routes.MAIL_SCHEDULED) { launchSingleTop = true }
             // The mailbox home on the Inbox (iOS: DeepLink.inbox): whatever is
             // stacked above HOME goes, then HOME's own effect resets the list.
             com.grapsee.grapmail.logic.DeepLinks.Link.Inbox -> {
+                mailOpen.clear()
                 nav.popBackStack(Routes.HOME, inclusive = false)
                 inboxRequest = true
             }
@@ -844,7 +899,7 @@ fun GrapMailNav(
         }
         if (openScheduled) {
             onOpenScheduledConsumed()
-            nav.navigate(Routes.MAIL_SCHEDULED)
+            openDeepLink(com.grapsee.grapmail.logic.DeepLinks.Link.Scheduled)
         }
         if (openSubscriptions) {
             onOpenSubscriptionsConsumed()
@@ -972,6 +1027,23 @@ fun GrapMailNav(
     }
     val dest = startDest ?: return
 
+    // A regular icon launch is an Inbox request, not restoration of a
+    // previously selected auxiliary screen. Do not require a network refresh
+    // just to show cached mail, and never bypass the app lock.
+    LaunchedEffect(launcherInbox, dest) {
+        if (!launcherInbox) return@LaunchedEffect
+        val ctx = nav.context.applicationContext
+        if (SessionStore.snapshot(ctx) != null) {
+            com.grapsee.grapmail.logic.AppLock.awaitOpen()
+            if (SessionStore.snapshot(ctx) != null) {
+                openDeepLink(com.grapsee.grapmail.logic.DeepLinks.Link.Inbox)
+            }
+        } else if (runCatching { nav.getBackStackEntry(Routes.HOME) }.isSuccess) {
+            nav.navigate(signedOutRoute(ctx, Routes.WELCOME)) { popUpTo(0) { inclusive = true } }
+        }
+        onLauncherInboxConsumed()
+    }
+
     // The home-screen shortcut, once the graph actually has a start
     // destination. Signed in, it means the composer; signed out, it means
     // sign-in, because a blank composer that cannot send is a screen that
@@ -1004,8 +1076,13 @@ fun GrapMailNav(
         val ready = stored?.unexpired == true ||
             (stored != null && com.grapsee.grapmail.data.SessionRefresh.refresh(ctx))
         if (ready) {
+            com.grapsee.grapmail.logic.AppLock.awaitOpen()
+            if (SessionStore.snapshot(ctx) == null) {
+                nav.navigate(Routes.SIGN_IN) { popUpTo(Routes.WELCOME) }
+                return@LaunchedEffect
+            }
             onOpenScheduledConsumed()
-            nav.navigate(Routes.MAIL_SCHEDULED)
+            openDeepLink(com.grapsee.grapmail.logic.DeepLinks.Link.Scheduled)
         } else {
             // Same contract as the shortcut: [signedIn] consumes the request
             // once a fresh session exists.
@@ -2021,7 +2098,7 @@ fun GrapMailNav(
                     onFiles = { nav.navigate(Routes.MAIL_FILES) },
                     onScreener = { nav.navigate(Routes.MAIL_SCREENER) },
                     onSubscriptions = { nav.navigate(Routes.MAIL_SUBSCRIPTIONS) },
-                    onScheduled = { nav.navigate(Routes.MAIL_SCHEDULED) },
+                    onScheduled = { nav.navigate(Routes.MAIL_SCHEDULED) { launchSingleTop = true } },
                     onAddAccount = { nav.navigate(Routes.SIGN_IN) },
                     onAccountSwitched = {
                         clearSelection()
