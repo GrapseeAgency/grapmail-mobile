@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import OSLog
+import UserNotifications
 
 /// What the reader's next/prev controls need to open a row: which resource, and
 /// whether it is a conversation.
@@ -1607,9 +1608,30 @@ final class MailboxModel: ObservableObject {
         }
     }
 
+    /// Drop the delivered banners for messages that are now open.
+    ///
+    /// Opening a message is reading it, so its alert goes: a notification for
+    /// mail already on screen is a stale second list of the same thing. Matched
+    /// by the messageId in userInfo, because delivery identifiers come from the
+    /// push and are not ours to reconstruct.
+    static func clearDelivered(messageIds: [String]) {
+        guard !messageIds.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        Task {
+            let wanted = Set(messageIds)
+            let identifiers = await center.deliveredNotifications().compactMap { delivered -> String? in
+                guard let id = delivered.request.content.userInfo["messageId"] as? String,
+                      wanted.contains(id) else { return nil }
+                return delivered.request.identifier
+            }
+            if !identifiers.isEmpty { center.removeDeliveredNotifications(withIdentifiers: identifiers) }
+        }
+    }
+
     /// Opening a thread. The list payload has no bodies by design, so the bodies
     /// are read here and memoised — a row re-rendering must not re-read a payload.
     func openThread(_ threadId: String, focusedID: String? = nil) {
+        if let focusedID { Self.clearDelivered(messageIds: [focusedID]) }
         if snapshotSeeded && threadLoadedFor == threadId { return }
         guard let token else {
             thread = ThreadState(error: String(localized: "Sign in again."))
@@ -1661,6 +1683,7 @@ final class MailboxModel: ObservableObject {
                     hasMore: page.hasMore
                 )
                 self.threadLoadedFor = threadId
+                Self.clearDelivered(messageIds: visible.map(\.id))
             } catch {
                 guard !Task.isCancelled, self.sessionIsLive else { return }
                 if !initial.isEmpty {
@@ -1872,6 +1895,7 @@ final class MailboxModel: ObservableObject {
     }
 
     func openMessage(_ id: String) {
+        Self.clearDelivered(messageIds: [id])
         if snapshotSeeded && threadLoadedFor == id { return }
         guard let token else {
             thread = ThreadState(error: String(localized: "Sign in again."))

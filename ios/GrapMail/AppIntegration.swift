@@ -685,8 +685,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         center.delegate = self
         center.setNotificationCategories([
             UNNotificationCategory(identifier: MailPoll.actionCategory, actions: [
-                UNNotificationAction(identifier: "reply", title: String(localized: "Reply", comment: "Mail notification action"),
-                                     options: [.foreground]),
+                // Inline reply, like Messages or Gmail: the text field is in the
+                // banner and the answer is sent from the delegate, without
+                // bringing the app forward. The delegate handles "reply.text".
+                UNTextInputNotificationAction(
+                    identifier: "reply.text",
+                    title: String(localized: "Reply", comment: "Mail notification action"),
+                    options: [],
+                    textInputButtonTitle: String(localized: "Send", comment: "Mail notification reply button"),
+                    textInputPlaceholder: String(localized: "Reply", comment: "Mail notification reply placeholder")),
             ] + Self.filingActions, intentIdentifiers: [], options: []),
             // A message with a one-time sign-in code (CodeFinder.swift): the
             // Notification Service Extension and `MailPoll.announce` stamp
