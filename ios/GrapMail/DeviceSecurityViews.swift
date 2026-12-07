@@ -919,7 +919,7 @@ struct TrustedDeviceRecoveryView: View {
             let verified = try await ApiClient.deviceVerify(
                 identifier: target, challengeId: challengeId, nonce: nonce,
                 installationId: DeviceId.value, signature: signature)
-            if verified.success, let freshGrant = verified.recoveryGrant.nilIfBlank() {
+            if verified.success, let freshGrant = verified.recoveryGrant?.nilIfBlank() {
                 grant = freshGrant
                 model.identifier = target
                 stage = .form

@@ -1770,7 +1770,7 @@ struct SupportView: View {
                         .padding(.vertical, 12)
                         .accessibilityIdentifier("gm-faq-item")
                     }
-                    AccountSectionLabel(text: String(localized: "Get help from GrapMail"))
+                    AccountSectionLabel(text: "Get help from GrapMail")
                     ForEach(supportLinks) { link in
                         Button { openExternal(link.url) } label: {
                             Text(link.label)
