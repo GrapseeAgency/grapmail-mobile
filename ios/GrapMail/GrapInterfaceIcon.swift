@@ -4,7 +4,11 @@ import SwiftUI
 /// controls whose meaning is specific to iOS.
 struct GrapInterfaceIcon: View {
     private let name: String
-    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat
+    // The default is required by the attribute form; the init below always
+    // assigns _size explicitly, so this value is never read. Every other
+    // @ScaledMetric in the app carries one, and without it the declaration is a
+    // compile error ("missing argument for parameter 'wrappedValue'").
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 19
     private let maximumSize: CGFloat
 
     init(_ name: String, size: CGFloat = 19, maximumSize: CGFloat = 30) {
