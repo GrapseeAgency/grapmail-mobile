@@ -33,7 +33,9 @@ struct CountBadge: View {
     var max: Int = 99
 
     var body: some View {
-        if let count {
+        // A zero is not a count, it is the absence of one, and a row of "0"
+        // pills pulls the eye to nothing. Only a positive number earns a badge.
+        if let count, count > 0 {
             Text(count > max ? "\(max)+" : "\(count)")
                 .gmFont(11, .semibold)
                 // Text on a soft fill: the text token, which lifts to the

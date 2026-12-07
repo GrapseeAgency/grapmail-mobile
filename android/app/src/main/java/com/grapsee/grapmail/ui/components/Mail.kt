@@ -103,7 +103,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun CountBadge(count: Int?, max: Int = 99, modifier: Modifier = Modifier) {
-    if (count == null) return
+    // A zero is not a count, it is the absence of one, and a row of "0" pills
+    // pulls the eye to nothing. Only a positive number earns a badge.
+    if (count == null || count <= 0) return
     val palette = LocalPalette.current
     val label = if (count > max) "$max+" else count.toString()
     Box(
