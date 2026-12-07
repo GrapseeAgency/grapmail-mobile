@@ -74,8 +74,6 @@ import com.grapsee.grapmail.data.SecurityOverviewResponse
 import com.grapsee.grapmail.data.SecurityTimelineEventDto
 import com.grapsee.grapmail.logic.ConnectedAccountsViewModel
 import com.grapsee.grapmail.logic.E2eViewModel
-import com.grapsee.grapmail.logic.FeatureTipId
-import com.grapsee.grapmail.logic.FeatureTipsStore
 import com.grapsee.grapmail.logic.MailboxViewModel
 import com.grapsee.grapmail.logic.ProfileViewModel
 import com.grapsee.grapmail.ui.components.MessageRow
@@ -123,8 +121,6 @@ class MarketingCaptureActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Suppress first-run feature tips so overlays never obscure marketing frames.
-        FeatureTipId.entries.forEach { FeatureTipsStore.dismiss(this, it) }
         val scene = intent?.getStringExtra("scene") ?: "inbox"
         setContent {
             GrapMailTheme {
