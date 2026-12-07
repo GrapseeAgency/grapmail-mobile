@@ -1205,7 +1205,11 @@ private fun AccountSwitcherPopup(
     val window = androidx.compose.ui.platform.LocalConfiguration.current
     val popupWidth = (window.screenWidthDp - 24).coerceIn(1, 330).dp
     val popupHeight = (window.screenHeightDp - 24).coerceIn(1, 510).dp
-    val anchorGap = with(LocalDensity.current) { 6.dp.roundToPx() }
+    // The anchor is the 48dp avatar button, so its visible photo already sits
+    // 6dp above the button's bottom edge. Any extra gap put the pointer about
+    // 12dp under the face, which read as detached. The pointer now touches the
+    // button's bounds, leaving only that built-in inset.
+    val anchorGap = 0
     // Sessions and the other accounts' unread counts load on entry, in the
     // background with a hard ceiling — a dead or slow session shows no pill
     // instead of holding the menu open.
@@ -1274,7 +1278,11 @@ private fun AccountSwitcherPopup(
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
     ) {
         Column(horizontalAlignment = Alignment.End) {
-            androidx.compose.foundation.Canvas(Modifier.padding(end = 17.dp).width(16.dp).height(8.dp)) {
+            // Centred under the avatar, not merely near it. The popup is
+            // right-aligned to the 48dp anchor, so the avatar's centre is
+            // 24dp from its right edge; a 16dp pointer needs 16dp of inset
+            // (24 - 16/2). The old 17dp was measured against nothing.
+            androidx.compose.foundation.Canvas(Modifier.padding(end = 16.dp).width(16.dp).height(8.dp)) {
                 val pointer = androidx.compose.ui.graphics.Path().apply {
                     moveTo(0f, size.height)
                     lineTo(size.width / 2f, 0f)
