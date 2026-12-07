@@ -115,6 +115,9 @@ struct BasicInfoView: View {
     let onBack: () -> Void
     var onSignIn: (() -> Void)? = nil
     let onNext: () -> Void
+    // `photoTitle` scales its two runs of text with this; without the
+    // declaration it did not compile.
+    @Environment(\.dynamicTypeSize) private var dts
 
     private enum BirthdayField: String {
         case month, day, year

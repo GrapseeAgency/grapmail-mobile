@@ -1895,7 +1895,11 @@ final class MailboxModel: ObservableObject {
                     self.threadLoadedFor = id
                     self.thread = ThreadState(messages: [m])
                     await MailStore.shared.patchFlags(id: m.id, read: true, generation: self.sessionGeneration)
-                    await MailStore.shared.saveNotificationMessage(m, payload: payload, generation: self.sessionGeneration)
+                    // saveNotificationMessage takes a real UUID; the session
+                    // generation is optional until a session starts.
+                    if let generation = self.sessionGeneration {
+                        await MailStore.shared.saveNotificationMessage(m, payload: payload, generation: generation)
+                    }
                 } else {
                     self.thread = ThreadState(error: String(localized: "This message could not be opened."))
                 }

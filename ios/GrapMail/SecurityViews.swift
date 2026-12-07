@@ -26,6 +26,16 @@ struct AccountSecurityView: View {
     /// Recovery Email row. GrapMail recovers by email only, so this replaced the
     /// phone row; `onPhone` stays for the legacy phone screens' callers.
     var onRecoveryEmail: () -> Void = {}
+    /// The hub's route into the Device & Security Center, nil while the
+    /// `security_center` flag is off. RootView already passes both of these;
+    /// the properties were missing, so the file did not compile.
+    var onSecurityCenter: (() -> Void)? = nil
+    /// A checklist row was opened from the safety header: its id, and whether
+    /// it was already done.
+    var onSafetyItem: ((SecChecklistID, Bool) -> Void)? = nil
+
+    /// The one overview every security surface reads (SecurityCenterView).
+    private let safetyStore = SecurityOverviewStore.shared
 
     private static var cachedVerdict: (generation: UUID, profile: ProfileDto)?
 
