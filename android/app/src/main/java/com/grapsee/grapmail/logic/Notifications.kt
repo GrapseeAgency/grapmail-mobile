@@ -350,7 +350,7 @@ object Notifications {
                         pendingReply(context, target, senderAddress, subject),
                     )
                         .addRemoteInput(
-                            android.app.RemoteInput.Builder(REPLY_INPUT)
+                            androidx.core.app.RemoteInput.Builder(REPLY_INPUT)
                                 .setLabel(CoreStrings.get(R.string.core_notif_action_reply) { "Reply" })
                                 .build(),
                         )
@@ -860,7 +860,7 @@ class MailNotificationActionReceiver : BroadcastReceiver() {
     private suspend fun replyFromNotification(
         app: Context, intent: Intent, target: Notifications.MailTarget, token: String,
     ) {
-        val text = android.app.RemoteInput.getResultsFromIntent(intent)
+        val text = androidx.core.app.RemoteInput.getResultsFromIntent(intent)
             ?.getCharSequence(Notifications.REPLY_INPUT)?.toString()
             ?.trim().orEmpty()
         if (text.isEmpty()) return
