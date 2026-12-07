@@ -171,7 +171,7 @@ class OutboxWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(CoreStrings.get(R.string.core_outbox_not_sent_title, subject) { "Not sent: $subject" })
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

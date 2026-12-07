@@ -307,7 +307,7 @@ object Notifications {
         val content = NotificationCompat.Builder(context, CHANNEL_NEW_MAIL)
             // The small icon is a monochrome alpha silhouette — the platform tints it;
             // the full-color mark only ever appears on the launcher and the splash.
-            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(compactText)
             .setSubText(account?.takeIf { !privateContent && it.isNotBlank() })
@@ -339,6 +339,24 @@ object Notifications {
                         0, CoreStrings.get(R.string.notif_rich_action_copy_code) { "Copy code" },
                         pendingCopy(context, message.id, code),
                     ).setAuthenticationRequired(true).build())
+                } else if (target != null && senderAddress != null) {
+                    // Inline reply, the way a messaging notification does it: the
+                    // action carries a text field and the answer goes straight to
+                    // /send from the receiver, without opening the app. It needs a
+                    // recipient, so an entry with no sender address keeps the
+                    // open-the-composer action below.
+                    addAction(NotificationCompat.Action.Builder(
+                        0, CoreStrings.get(R.string.core_notif_action_reply) { "Reply" },
+                        pendingReply(context, target, senderAddress, subject),
+                    )
+                        .addRemoteInput(
+                            android.app.RemoteInput.Builder(REPLY_INPUT)
+                                .setLabel(CoreStrings.get(R.string.core_notif_action_reply) { "Reply" })
+                                .build(),
+                        )
+                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                        .setAllowGeneratedReplies(true)
+                        .build())
                 } else if (target != null) {
                     addAction(NotificationCompat.Action.Builder(
                         0, CoreStrings.get(R.string.core_notif_action_reply) { "Reply" },
@@ -374,7 +392,7 @@ object Notifications {
         val group = groupKey(account)
         val tag = message?.id
         val content = NotificationCompat.Builder(context, CHANNEL_NEW_MAIL)
-            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("GrapMail")
             .setContentText(line)
             .setSubText(account?.takeIf { it.isNotBlank() })
@@ -547,7 +565,7 @@ object Notifications {
         children.take(SUMMARY_LINES).forEach { style.addLine(it.line) }
         if (shownAccount != null) style.setSummaryText(shownAccount)
         val summary = NotificationCompat.Builder(context, CHANNEL_NEW_MAIL)
-            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(shownAccount ?: children.first().line)
             .setSubText(shownAccount)
@@ -687,7 +705,7 @@ object Notifications {
         val shownTitle = title?.takeIf { it.isNotBlank() } ?: securityFallbackTitle(eventType)
         val shownBody = body?.takeIf { it.isNotBlank() } ?: CoreStrings.get(R.string.core_notif_security_body) { "Open GrapMail to review this security alert." }
         val content = NotificationCompat.Builder(context, CHANNEL_SECURITY)
-            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(shownTitle)
             .setContentText(shownBody)
             .setStyle(NotificationCompat.BigTextStyle().bigText(shownBody))
@@ -743,6 +761,32 @@ object Notifications {
             putExtra("mailAction", target.action)
         },
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * The inline reply's broadcast.
+     *
+     * MUTABLE on Android 12+, which RemoteInput requires: the system has to be
+     * able to put the typed text into the intent it sends. The intent is
+     * explicit and goes to this app's own non-exported receiver, so nothing
+     * outside can use the mutability to reach anything.
+     */
+    private fun pendingReply(
+        context: Context, target: MailTarget, address: String, subject: String,
+    ) = PendingIntent.getBroadcast(
+        context, (target.messageId + "|reply").hashCode(),
+        Intent(context, MailNotificationActionReceiver::class.java).apply {
+            action = OPEN_MAIL
+            data = android.net.Uri.Builder().scheme("grapmail").authority("notification")
+                .appendPath(target.messageId).appendPath("reply").build()
+            putExtra("messageId", target.messageId)
+            putExtra("sessionId", target.sessionId)
+            putExtra("mailAction", "reply.text")
+            putExtra("replyAddress", address)
+            putExtra("replySubject", subject)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0,
     )
 
     private fun pendingOpen(context: Context, target: MailTarget? = null) = PendingIntent.getActivity(

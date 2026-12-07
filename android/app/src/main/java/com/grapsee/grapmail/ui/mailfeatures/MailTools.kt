@@ -168,7 +168,7 @@ object SendLaterWatchdog {
             // The monochrome mark every other GrapMail notification uses. The
             // launcher icon is a full-colour adaptive icon, which the status
             // bar draws as a blank square (and some Android 8 builds refuse).
-            .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.mail_sendlater_title, whenText))
             .setContentText(subject.take(90))
             .setContentIntent(cancelIntent)

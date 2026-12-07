@@ -2572,6 +2572,9 @@ class MailboxViewModel @JvmOverloads constructor(
                     } else {
                         threadLoadedFor = threadId
                         _thread.value = ThreadState(messages = messages, nextCursor = page.nextCursor, hasMore = page.hasMore)
+                        // The conversation is open: every message in it has now
+                        // been seen, so each one's alert goes.
+                        messages.forEach { Notifications.dismiss(context, it.id) }
                     }
                 }
                 .onFailure { e ->
@@ -2764,6 +2767,11 @@ class MailboxViewModel @JvmOverloads constructor(
     }
 
     fun openMessage(id: String) {
+        // Opening a message is reading it, so its notification goes. This is
+        // what a mail app's shade does: the alert is for mail you have not
+        // looked at yet, and leaving it after you have read the message is a
+        // second, stale list of the same thing.
+        Notifications.dismiss(getApplication(), id)
         if (snapshotMode && threadLoadedFor == id) return
         loadReader(id, isThread = false) {
             val context = getApplication<Application>()
