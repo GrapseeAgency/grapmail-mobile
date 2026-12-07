@@ -2225,8 +2225,18 @@ internal fun PermanentDeleteContent(count: Int, cancel: () -> Unit, confirm: () 
     )
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        com.grapsee.grapmail.ui.components.OutlineButton(stringResource(R.string.mail_common_cancel), cancel)
-        com.grapsee.grapmail.ui.components.GradientButton(stringResource(R.string.mail_permanent_confirm), confirm)
+        // Both buttons default to fillMaxWidth, and inside a Row that measured
+        // the first one against the whole row and left the confirm button at
+        // zero width: the sheet showed only Cancel, so permanent deletion had
+        // no button at all. Weighted halves, with the outline no longer filling.
+        com.grapsee.grapmail.ui.components.OutlineButton(
+            stringResource(R.string.mail_common_cancel), cancel,
+            modifier = Modifier.weight(1f), fill = false,
+        )
+        com.grapsee.grapmail.ui.components.GradientButton(
+            stringResource(R.string.mail_permanent_confirm), confirm,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
