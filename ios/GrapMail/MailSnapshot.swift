@@ -788,7 +788,8 @@ struct MailSnapshotView: View {
         VStack(spacing: 0) {
             SelectionToolbar(count: 2, onClose: {}, onArchive: {}, onDelete: {},
                              onMove: {}, onLabel: {}, onMarkRead: {},
-                             onMarkUnread: {}, onMore: {})
+                             onMarkUnread: {}, onMore: {}, allSelected: false,
+                             onSelectAll: {})
             MessageRow(message: Self.rows[0], selecting: true, selected: true,
                        onSelect: {}, onOpen: {}, onStar: {})
             MessageRow(message: Self.rows[1], selecting: true, selected: true,

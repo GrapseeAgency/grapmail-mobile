@@ -876,6 +876,16 @@ fun SelectionToolbar(
      * actions the current box cannot use is a control aimed at nothing.
      */
     onSender: (() -> Unit)? = null,
+    /**
+     * Whether every row on screen is picked, and the one control that flips it.
+     *
+     * The model has had `selectAll()` all along with nothing calling it, so a
+     * person who wanted a whole folder - empty Trash above all - had to tap each
+     * row. The label follows the state rather than being two separate buttons:
+     * with everything picked the only useful action is to unpick it.
+     */
+    allSelected: Boolean = false,
+    onSelectAll: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
@@ -889,7 +899,14 @@ fun SelectionToolbar(
             Spacer(Modifier.width(4.dp))
             Text(pluralStringResource(R.plurals.mail_selection_count, count, count),
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onSelectAll) {
+                Text(
+                    stringResource(if (allSelected) R.string.mail_selection_deselect_all else R.string.mail_selection_select_all),
+                    fontSize = 14.sp, color = palette.primarySolid,
+                )
+            }
         }
         // Seven or eight actions do not fit a 320-360 dp phone (nor the list
         // pane of the tablet layout): without the sideways scroll the last

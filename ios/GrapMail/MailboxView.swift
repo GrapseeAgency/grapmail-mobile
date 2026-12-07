@@ -278,6 +278,14 @@ struct MailboxView: View {
                 onMarkRead: { vm.act(.read) },
                 onMarkUnread: { vm.act(.unread) },
                 onMore: { FeatureTips.used(.snooze); sheet = .snooze },
+                allSelected: !vm.state.rows.isEmpty && vm.state.selection.count >= vm.state.rows.count,
+                onSelectAll: {
+                    if !vm.state.rows.isEmpty && vm.state.selection.count >= vm.state.rows.count {
+                        vm.clearSelection()
+                    } else {
+                        vm.selectAll()
+                    }
+                },
                 // Only the queue offers this. Deciding a sender is a rule about
                 // their next message, which means nothing for a box whose mail
                 // already arrived. Last because Swift orders arguments the way the

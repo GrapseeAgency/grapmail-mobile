@@ -693,6 +693,11 @@ struct SelectionToolbar: View {
     let onMarkRead: () -> Void
     let onMarkUnread: () -> Void
     let onMore: () -> Void
+    /// Whether every row on screen is picked, and the control that flips it.
+    /// `MailboxModel.selectAll()` existed with no caller, so picking a whole
+    /// folder - empty Trash above all - meant tapping every row.
+    let allSelected: Bool
+    let onSelectAll: () -> Void
     /// The "Sender" action, offered only while the screener queue is open — the
     /// same rule Android applies in `Mail.kt`. Every other box's mail has already
     /// been delivered, so deciding its sender would be a rule about a message that
@@ -716,6 +721,12 @@ struct SelectionToolbar: View {
                     .gmFont(16, .semibold).foregroundColor(GM.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
+                Button(action: onSelectAll) {
+                    Text(allSelected ? "Deselect all" : "Select all")
+                        .gmFont(14, .semibold).foregroundColor(GM.primary)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
             }
             .padding(.horizontal, 6).padding(.vertical, 2)
 

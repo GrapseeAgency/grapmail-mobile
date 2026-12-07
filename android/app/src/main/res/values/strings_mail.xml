@@ -67,6 +67,8 @@
     <string name="mail_action_star">Star</string>
     <string name="mail_action_unstar">Unstar</string>
     <string name="mail_selection_close">Close selection</string>
+    <string name="mail_selection_select_all">Select all</string>
+    <string name="mail_selection_deselect_all">Deselect all</string>
     <plurals name="mail_selection_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>

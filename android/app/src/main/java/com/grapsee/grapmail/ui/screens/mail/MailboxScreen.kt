@@ -447,6 +447,11 @@ fun MailboxScreen(
                         // that opens an empty sheet.
                         onSender = if (state.box == com.grapsee.grapmail.data.MailBox.Screener)
                             ({ showSenderSheet = true }) else null,
+                        allSelected = state.rows.isNotEmpty() && state.selection.size >= state.rows.size,
+                        onSelectAll = {
+                            if (state.rows.isNotEmpty() && state.selection.size >= state.rows.size) vm.clearSelection()
+                            else vm.selectAll()
+                        },
                     )
                     }
                 } else {
