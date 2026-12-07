@@ -51,9 +51,11 @@ android {
         // internal/sideload test lineage, not store releases. Testers with a higher
         // sideloaded versionCode must uninstall it before installing 0.0.1; the
         // first Play upload used versionCode 1.
-        // Play refuses a versionCode it has already accepted. 3 was the first
-        // tester build; every later upload - the tester fixes now - must be
-        // higher, or the console answers "Version code 3 has already been used".
+        //
+        // 4, not 3: 3 was uploaded to the closed testing track. A version code is
+        // spent by an upload, so the build that carries the launch-routing fix
+        // needs the next one. versionName stays 0.0.1 - it is the marketing
+        // version, shared with iOS, and Play keys releases on versionCode.
         versionCode = 4
         versionName = "0.0.1"
         // Real account API â€” same contract the website uses.

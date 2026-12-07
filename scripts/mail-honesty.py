@@ -1082,6 +1082,22 @@ pin("Android signals a dead session on every authenticated 401",
         in code_only(android("data/SessionEvents.kt"))
     and "clearIfToken" in code_only(android("MainActivity.kt")))
 
+# A launcher tap is not a replay of wherever the task last was. A task restored
+# after an update brings its stored intent and back stack back; honouring them
+# again opened Scheduled instead of the mailbox, and the icon looked broken.
+# The reset must be a hard one (popUpTo(0)), and the stored intent must be
+# stripped so it cannot route on the next recreate.
+_MAIN_LAUNCH = android("MainActivity.kt")
+_launcher_effect = re.search(
+    r"LaunchedEffect\(launcherInbox, dest\) \{(.*?)\n    \}", _MAIN_LAUNCH, re.S)
+pin("a launcher tap always resets to the mailbox",
+    _launcher_effect is not None
+    and "nav.navigate(Routes.HOME)" in _launcher_effect.group(1)
+    and "popUpTo(0) { inclusive = true }" in _launcher_effect.group(1)
+    and "inboxRequest = true" in _launcher_effect.group(1)
+    and _MAIN_LAUNCH.count("intent?.action = null") >= 3
+    and _MAIN_LAUNCH.count("intent?.data = null") >= 2)
+
 # -- 16. the confirmation names the destination the tap will actually reach ----
 #
 # `List-Unsubscribe` is the sender's own text. A header of

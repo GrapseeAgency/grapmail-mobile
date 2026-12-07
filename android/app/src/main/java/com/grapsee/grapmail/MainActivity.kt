@@ -218,7 +218,14 @@ class MainActivity : FragmentActivity() {
             acceptLaunchIntent(intent)
         } else if (lastNonConfigurationInstance == null) {
             requestLauncherInbox()
+            // A task restored after process death replays the intent that last
+            // reached it. That intent is history, not a fresh tap: if it was the
+            // scheduled-sends shortcut or the send-later notification, honouring
+            // it again opened Scheduled instead of the mailbox every time the
+            // app came back. Strip it here as well as parking the inbox request.
             intent?.removeExtra(EXTRA_MAIL_ACTION)
+            intent?.action = null
+            intent?.data = null
         }
         lifecycleScope.launch {
             com.grapsee.grapmail.logic.AppUpdate.checkOnOpen(this@MainActivity)
@@ -386,7 +393,13 @@ class MainActivity : FragmentActivity() {
             (intent.action == null && intent.data == null && !intent.hasExtra(EXTRA_MAIL_ACTION))
         if (historical || ordinary) {
             requestLauncherInbox()
+            // Also clear the action and data, not just the extra: setIntent()
+            // stored this object, so anything left on it is what a later
+            // recreate (process death, an update) would replay. A launcher tap
+            // or a trip through Recents must leave nothing behind to replay.
             intent?.removeExtra(EXTRA_MAIL_ACTION)
+            intent?.action = null
+            intent?.data = null
             return
         }
         // A new explicit destination replaces any older pending one.
@@ -1036,7 +1049,15 @@ fun GrapMailNav(
         if (SessionStore.snapshot(ctx) != null) {
             com.grapsee.grapmail.logic.AppLock.awaitOpen()
             if (SessionStore.snapshot(ctx) != null) {
-                openDeepLink(com.grapsee.grapmail.logic.DeepLinks.Link.Inbox)
+                // A hard reset to HOME, not a pop. Tapping the app icon must
+                // always land in the mailbox; a restored or parked Scheduled
+                // stack must not survive underneath it. popUpTo(0) drops
+                // everything, including a destination restored from the task.
+                nav.navigate(Routes.HOME) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+                inboxRequest = true
             }
         } else if (runCatching { nav.getBackStackEntry(Routes.HOME) }.isSuccess) {
             nav.navigate(signedOutRoute(ctx, Routes.WELCOME)) { popUpTo(0) { inclusive = true } }
