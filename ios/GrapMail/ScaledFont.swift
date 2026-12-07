@@ -156,60 +156,20 @@ struct GMAdaptiveStack<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        GMFittingStack(
-            row: HStackLayout(alignment: verticalAlignment, spacing: spacing),
-            column: VStackLayout(alignment: horizontalAlignment, spacing: spacing),
-            stackForTextSize: dts.isAccessibilitySize
-        )(content: content)
-    }
-}
-
-private struct GMFittingStack: Layout {
-    let row: HStackLayout
-    let column: VStackLayout
-    let stackForTextSize: Bool
-
-    static var layoutProperties: LayoutProperties {
-        var properties = LayoutProperties()
-        // Existing callers use Spacer to separate horizontal content.
-        properties.stackOrientation = .horizontal
-        return properties
-    }
-
-    struct Cache {
-        var row: HStackLayout.Cache
-        var column: VStackLayout.Cache
-    }
-
-    func makeCache(subviews: Subviews) -> Cache {
-        Cache(row: row.makeCache(subviews: subviews), column: column.makeCache(subviews: subviews))
-    }
-
-    func updateCache(_ cache: inout Cache, subviews: Subviews) {
-        row.updateCache(&cache.row, subviews: subviews)
-        column.updateCache(&cache.column, subviews: subviews)
-    }
-
-    private func stacks(_ proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> Bool {
-        if stackForTextSize { return true }
-        guard let width = proposal.width, width.isFinite else { return false }
-        return row.sizeThatFits(proposal: .unspecified, subviews: subviews, cache: &cache.row).width > width
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-        if stacks(proposal, subviews: subviews, cache: &cache) {
-            let tight = ProposedViewSize(width: proposal.width, height: nil)
-            return column.sizeThatFits(proposal: tight, subviews: subviews, cache: &cache.column)
-        }
-        return row.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache.row)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        if stacks(proposal, subviews: subviews, cache: &cache) {
-            let tight = ProposedViewSize(width: proposal.width, height: nil)
-            column.placeSubviews(in: bounds, proposal: tight, subviews: subviews, cache: &cache.column)
+        // Accessibility text always stacks. Otherwise the row is offered first
+        // and the column is the fallback when its ideal width does not fit.
+        //
+        // This replaced a custom Layout that delegated to HStackLayout's cache
+        // methods. Those are not usable from outside SwiftUI (the concrete cache
+        // type is underscored, and the only public `makeCache` is the one
+        // constrained to `Cache == ()`), so the file never compiled.
+        if dts.isAccessibilitySize {
+            VStackLayout(alignment: horizontalAlignment, spacing: spacing) { content() }
         } else {
-            row.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache.row)
+            ViewThatFits(in: .horizontal) {
+                HStackLayout(alignment: verticalAlignment, spacing: spacing) { content() }
+                VStackLayout(alignment: horizontalAlignment, spacing: spacing) { content() }
+            }
         }
     }
 }

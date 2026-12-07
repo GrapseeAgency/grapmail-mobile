@@ -56,7 +56,9 @@ final class RemoteConfig: ObservableObject {
     func isPaused(_ feature: String) -> Bool { killSwitches[feature] == true }
     func flag(_ name: String, default value: Bool = false) -> Bool { flags[name] ?? value }
 
-    static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+    // nonisolated because the crash reporter's `base` builds its payload off the
+    // main actor, and this only reads the bundle.
+    nonisolated static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
 
     /// True when this version is older than the server's minimum: only the update screen shows.
     var updateRequired: Bool { Self.compare(Self.appVersion, minIOS) < 0 }
