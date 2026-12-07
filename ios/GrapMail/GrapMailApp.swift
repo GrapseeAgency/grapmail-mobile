@@ -22,9 +22,6 @@ struct GrapMailApp: App {
         Outbox.shared.start()
         // Crash, hang and session reports (RemoteConfig.swift).
         CrashReporter.shared.start()
-        // First-time feature tips: TipKit, iOS 17+, once per launch; skipped
-        // under -gmSnapshot / -gmNoTips (FeatureTips.swift).
-        FeatureTips.configure()
         CaretHeight.install()
     }
 

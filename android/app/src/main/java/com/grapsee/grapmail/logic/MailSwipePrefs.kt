@@ -16,10 +16,7 @@ import androidx.compose.runtime.setValue
  * gesture is learned by the hand, not by the reading direction.
  *
  * Defaults are the behaviour that shipped before the setting existed:
- * swipe right archives, swipe left moves to Trash — the same pair the
- * swipe feature tip (strings_tips.xml `tip_swipe_body`) describes. The tip
- * is retired the moment either side is changed (see [set]), so its text is
- * only ever shown while it is true.
+ * swipe right archives, swipe left moves to Trash.
  *
  * Snooze is offered on Android: the app has a snooze sheet (SnoozeContent in
  * MailboxScreen.kt) and the `snooze` action route, so a swipe opens that
@@ -86,6 +83,5 @@ object MailSwipePrefs {
         // The swipe tip says "right to archive, left to Trash". Once the pair
         // is the person's own, that sentence is no longer true, and they have
         // plainly found the gesture — so the tip is retired for good.
-        if (!isDefault) FeatureTipsStore.dismiss(context, FeatureTipId.Swipe)
     }
 }

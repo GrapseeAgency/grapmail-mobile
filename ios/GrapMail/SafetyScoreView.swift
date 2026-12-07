@@ -254,8 +254,6 @@ struct SafetyScoreHeader: View {
     let overview: SecurityOverviewResponse
     var celebrate = false
     var celebrateFrom: Int? = nil
-    /// Anchor the first-visit `safetyScore` tip on the ring (iOS 17+).
-    var tipAnchor = false
     /// A trailing "Open Devices & security" link (Account Security only).
     var onOpenCenter: (() -> Void)? = nil
     let onItem: (SecChecklistItem) -> Void
@@ -273,7 +271,6 @@ struct SafetyScoreHeader: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(secL("Account safety")))
                     .accessibilityValue(Text(SafetyCopy.ringLabelValue(overview.score)))
-                    .featureTip(.safetyScore, enabled: tipAnchor)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(secL("Account safety"))
                         .gmFont(.title)
@@ -325,7 +322,6 @@ struct SafetyScoreHeader: View {
                 ForEach(shown) { item in
                     SafetyChecklistRow(item: item) {
                         // Using a step is using the feature the tip describes.
-                        FeatureTips.used(.safetyScore)
                         onItem(item)
                     }
                     if item.id != shown.last?.id {

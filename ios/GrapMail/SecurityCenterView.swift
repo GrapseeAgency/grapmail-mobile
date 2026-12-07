@@ -506,7 +506,6 @@ struct SecurityCenterView: View {
             await model.load()
         }
         .onAppear {
-            FeatureTips.securityCenterAppeared()
             // Return from any child screen refetches (§3.7); the first
             // appearance is the `.task` above.
             if didAppear { Task { await model.load() } } else { didAppear = true }
@@ -648,7 +647,6 @@ struct SecurityCenterView: View {
                         SafetyScoreHeader(overview: overview,
                                           celebrate: model.celebrate,
                                           celebrateFrom: model.celebrateFrom,
-                                          tipAnchor: preview == nil,
                                           onItem: { handle($0) })
                         bannerSlot(overview)
                         if wide {

@@ -142,14 +142,6 @@ struct MailboxView: View {
         // and a bottom bar drawn under the indicator is a defect for a person,
         // not only for the test. The background may still bleed past it.
         .sheet(item: $sheet, onDismiss: releaseSwipeSelection) { which in sheetContent(which).grapMailSheetSurface() }
-        // First-time feature tips (FeatureTips.swift): this session's one tip is
-        // picked only after the list has loaded rows, and none shows while a
-        // sheet or the drawer is over the list.
-        .featureTipsSession(ready: !vm.state.loading && !vm.state.rows.isEmpty && vm.state.fatal == nil,
-                            overlayOpen: sheet != nil || drawerOpen)
-        .onChange(of: categoryFilter) { _ in
-            FeatureTips.used(.categories)
-        }
         .onChange(of: smartFeatures) { on in
             // Switched off: the chips are gone, so no category may keep
             // filtering the list, and the packages filter has nothing to count.
@@ -229,7 +221,6 @@ struct MailboxView: View {
                     if vm.state.box == .inbox {
                         if smartFeatures {
                             MailCategoryChipsRow(selected: $categoryFilter)
-                                .featureTip(.categories)
                         }
                     }
                 }
@@ -277,7 +268,7 @@ struct MailboxView: View {
                 onLabel: { vm.ensureAssignments(); sheet = .label },
                 onMarkRead: { vm.act(.read) },
                 onMarkUnread: { vm.act(.unread) },
-                onMore: { FeatureTips.used(.snooze); sheet = .snooze },
+                onMore: { sheet = .snooze },
                 allSelected: !vm.state.rows.isEmpty && vm.state.selection.count >= vm.state.rows.count,
                 onSelectAll: {
                     if !vm.state.rows.isEmpty && vm.state.selection.count >= vm.state.rows.count {
@@ -292,13 +283,12 @@ struct MailboxView: View {
                 // struct declares them, and `onSender` is the defaulted one.
                 onSender: vm.state.box == .screener ? { sheet = .sender } : nil
             )
-            .featureTip(.snooze)
         } else {
             MailHomeTopBar(
                 boxTitle: vm.state.box.title,
                 accountName: vm.state.accountName,
                 accountAddress: vm.state.accountAddress,
-                onMenu: { FeatureTips.used(.screener); toggleDrawer() },
+                onMenu: { toggleDrawer() },
                 onProfile: onProfile,
                 onSettings: onSettings,
                 onSignOut: onSignOut,
@@ -522,7 +512,7 @@ struct MailboxView: View {
 
     @ViewBuilder
     private func rowView(for row: MailMessage, prefetchIDs: Set<String>, showDivider: Bool,
-                         tipAnchor: Bool = false) -> some View {
+) -> some View {
         let box = vm.state.box
         let canSwipe = vm.state.selection.isEmpty
         // Settings → Swipe actions (SwipePreferences.swift); the defaults are
@@ -575,8 +565,6 @@ struct MailboxView: View {
         } preview: {
             MailRowPreview(message: row)
         }
-        // The swipe tip points at the first row only.
-        .featureTip(.swipe, enabled: tipAnchor)
         .overlay {
             if let openRowID, (row.threadId ?? row.id) == openRowID {
                 MailOpenRowHighlight()
@@ -624,13 +612,11 @@ struct MailboxView: View {
                 restoresToInbox: recovering,
                 kind: recovering ? .restore : .archive
             ) {
-                FeatureTips.used(.swipe)
                 fileRow(row.id, recovering ? .restore : .archive)
             }
         case .trash:
             guard !recovering else { return nil }
             return MailSwipeAction(title: String(localized: "Trash", comment: "Swipe action"), kind: .trash) {
-                FeatureTips.used(.swipe)
                 fileRow(row.id, .trash)
             }
         case .readToggle:
@@ -641,7 +627,6 @@ struct MailboxView: View {
                 kind: row.isRead ? .unread : .read,
                 removesRow: false
             ) {
-                FeatureTips.used(.swipe)
                 vm.actOn(row.id, action)
             }
         case .star:
@@ -653,21 +638,17 @@ struct MailboxView: View {
                 // Unstarring inside Starred takes the row out of the list.
                 removesRow: box == .starred && row.isStarred
             ) {
-                FeatureTips.used(.swipe)
                 vm.actOn(row.id, action)
             }
         case .snooze:
             guard !recovering, box != .snoozed, box != .drafts, box != .sent else { return nil }
             return MailSwipeAction(title: String(localized: "Snooze", comment: "Swipe action"),
                                    kind: .snooze, removesRow: false) {
-                FeatureTips.used(.swipe)
-                FeatureTips.used(.snooze)
                 openSwipeSnooze(row.id)
             }
         case .move:
             return MailSwipeAction(title: String(localized: "Move to…", comment: "Swipe action: opens the folder picker"),
                                    kind: .move, removesRow: false) {
-                FeatureTips.used(.swipe)
                 openRowSheet(row.id, .move)
             }
         }
@@ -798,7 +779,6 @@ struct MailboxView: View {
         let rows = shownRows()
         let prefetchIDs = Set(rows.suffix(4).map(\.id))
         let lastID = rows.last?.id
-        let firstID = rows.first?.id
         let list = List {
             // Round 8 — security center (SafetyNudgeCard.swift): the §3.6
             // "Finish securing your account" banner, or the §4.3 safety nudge.
@@ -817,8 +797,7 @@ struct MailboxView: View {
                     .listRowSeparator(.hidden)
             }
             ForEach(rows) { row in
-                rowView(for: row, prefetchIDs: prefetchIDs, showDivider: row.id != lastID,
-                        tipAnchor: row.id == firstID)
+                rowView(for: row, prefetchIDs: prefetchIDs, showDivider: row.id != lastID)
             }
             listFooter
             // Room for the bottom bar AND the compose button above it, so the

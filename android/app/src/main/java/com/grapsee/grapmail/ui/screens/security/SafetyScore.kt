@@ -70,13 +70,9 @@ import com.grapsee.grapmail.R
 import com.grapsee.grapmail.data.SafetyChecklistItemDto
 import com.grapsee.grapmail.data.SecurityOverviewCache
 import com.grapsee.grapmail.data.SecurityOverviewResponse
-import com.grapsee.grapmail.logic.FeatureTipId
-import com.grapsee.grapmail.logic.FeatureTipsStore
 import com.grapsee.grapmail.logic.GMHaptics
-import com.grapsee.grapmail.ui.components.FeatureTipAnchor
 import com.grapsee.grapmail.ui.components.GMMotion
 import com.grapsee.grapmail.ui.components.SkeletonBone
-import com.grapsee.grapmail.ui.components.rememberFeatureTipsAllowed
 import com.grapsee.grapmail.ui.components.rememberMotionReduced
 import com.grapsee.grapmail.ui.theme.BodyMedium
 import com.grapsee.grapmail.ui.theme.Caption
@@ -541,9 +537,6 @@ fun SafetyScoreHeader(
     onCelebrationShown: () -> Unit = {},
     /** The hub's compact form: no checklist, the whole card opens the center. */
     onOpen: (() -> Unit)? = null,
-    /** The Security Center's header: offers the one-time "safety score" tip on
-     *  the ring (round8-spec §4.5). False everywhere else. */
-    featureTip: Boolean = false,
 ) {
     val colors = secColors()
     val score = overview?.score
@@ -552,7 +545,6 @@ fun SafetyScoreHeader(
         return
     }
     val reduced = rememberMotionReduced()
-    if (featureTip) SafetyScoreTipEffect()
     val value = score.value.coerceIn(0, 100)
     val level = safetyLevelOf(score.level, value)
     val entries = remember(overview) { visibleChecklist(overview) }
@@ -601,15 +593,13 @@ fun SafetyScoreHeader(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.Center) {
-                FeatureTipAnchor(FeatureTipId.SafetyScore, enabled = featureTip) {
-                    SafetyRing(
-                        value = value,
-                        level = level,
-                        animateFrom = animateFrom,
-                        showCheck = showCheck,
-                        checkScale = checkScale.value,
-                    )
-                }
+                SafetyRing(
+                    value = value,
+                    level = level,
+                    animateFrom = animateFrom,
+                    showCheck = showCheck,
+                    checkScale = checkScale.value,
+                )
                 if (!reduced && confetti.value > 0f && confetti.value < 1f) {
                     ConfettiBurst(progress = confetti.value, colors = colors.confetti, ringSize = 96.dp)
                 }
@@ -648,23 +638,6 @@ fun SafetyScoreHeader(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(2f),
             )
         }
-    }
-}
-
-/**
- * round8-spec §4.5: the first Security Center visit offers the "Your account
- * safety score" tip on the ring (FeatureTipsStore enforces once-ever and
- * one-tip-per-session); leaving the screen closes it.
- */
-@Composable
-private fun SafetyScoreTipEffect() {
-    val context = LocalContext.current
-    val allowed = rememberFeatureTipsAllowed()
-    LaunchedEffect(allowed) {
-        if (allowed) FeatureTipsStore.onSecurityCenterVisited(context)
-    }
-    DisposableEffect(Unit) {
-        onDispose { FeatureTipsStore.closeIfShowing(FeatureTipId.SafetyScore) }
     }
 }
 

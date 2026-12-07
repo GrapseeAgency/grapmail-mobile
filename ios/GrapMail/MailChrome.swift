@@ -262,16 +262,13 @@ struct MailHomeTopBar<Search: View>: View {
                     GrapInterfaceIcon("line.3.horizontal", size: 19, maximumSize: 28)
                         .foregroundColor(GM.textPrimary)
                         .frame(width: 44, height: 44)
-                        // First-time tip (FeatureTips.swift): the Screener queue
-                        // lives in the drawer this button opens.
-                        .featureTip(.screener)
                 }
                 .accessibilityLabel("Open folders")
                 .accessibilityIdentifier("mail-menu")
 
                 search()
 
-                Button { FeatureTips.used(.accounts); accountOpen.toggle() } label: {
+                Button { accountOpen.toggle() } label: {
                     Group {
                         if accountPhoto != nil || accountName?.nilIfBlank() != nil || accountAddress?.nilIfBlank() != nil {
                             AccountAvatar(photo: accountPhoto, name: accountName ?? "",
@@ -282,9 +279,6 @@ struct MailHomeTopBar<Search: View>: View {
                         }
                     }
                     .frame(width: 44, height: 44)
-                    // First-time tip: switching and adding accounts. On the
-                    // label, so it never shares a view with the switcher popover.
-                    .featureTip(.accounts)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Account")

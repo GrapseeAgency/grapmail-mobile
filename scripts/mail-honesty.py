@@ -3420,13 +3420,17 @@ KT_BOX_UI = android("ui/screens/mail/MailboxScreen.kt")
 KT_SEC_UI = android("ui/screens/mail/MailSecondaryScreens.kt")
 SW_INT = ios("AppIntegration.swift")
 _android_mail_alert = body_of(code_only(KT_NOTIF), "suspend fun newMail(")
-pin("new mail alerts prioritize the conversation reply or code copy in three actions",
-    _android_mail_alert.count("addAction(") == 4
-    and 0 <= _android_mail_alert.find('pendingOpen(context, target.copy(action = "reply"))')
+pin("new mail alerts offer an inline reply, archive and mark read",
+    # copy code / inline reply / open-composer reply fallback / archive / read
+    _android_mail_alert.count("addAction(") == 5
+    and "pendingReply(context, target, senderAddress, subject)" in _android_mail_alert
+    and ".addRemoteInput(" in _android_mail_alert
+    and "androidx.core.app.RemoteInput.Builder(REPLY_INPUT)" in _android_mail_alert
+    and 0 <= _android_mail_alert.find("pendingCopy(context, message.id, code)")
+        < _android_mail_alert.find("pendingReply(")
         < _android_mail_alert.find('target.copy(action = "archive")')
-    and "pendingReply(" not in _android_mail_alert
-    and 'UNNotificationAction(identifier: "reply", title: String(localized: "Reply"' in code_only(SW_INT)
-    and "UNTextInputNotificationAction(" not in code_only(SW_INT)
+    and 'UNTextInputNotificationAction(' in code_only(SW_INT)
+    and 'identifier: "reply.text"' in code_only(SW_INT)
     and code_only(SW_INT).count("] + Self.filingActions") == 2)
 SW_APP = ios("GrapMailApp.swift")
 SW_ROOT = ios("RootView.swift")

@@ -599,7 +599,6 @@ private fun CenterContent(
             onItem = onItem,
             animateFrom = animateFrom,
             celebrate = celebrate,
-            featureTip = true,
         )
     }
     val banners: @Composable () -> Unit = {

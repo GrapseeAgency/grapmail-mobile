@@ -95,7 +95,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.layout.offset
 import com.grapsee.grapmail.logic.SwipeAction
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -113,12 +112,10 @@ import com.grapsee.grapmail.data.MailFilter
 import com.grapsee.grapmail.data.MailSort
 import com.grapsee.grapmail.data.isServerSide
 import com.grapsee.grapmail.data.title
-import com.grapsee.grapmail.logic.FeatureTipId
-import com.grapsee.grapmail.logic.FeatureTipsStore
+
 import com.grapsee.grapmail.logic.MailboxViewModel
 import com.grapsee.grapmail.ui.components.CountBadge
-import com.grapsee.grapmail.ui.components.FeatureTipAnchor
-import com.grapsee.grapmail.ui.components.FeatureTipsSessionEffect
+
 import com.grapsee.grapmail.ui.components.GrapMailLogo
 import com.grapsee.grapmail.ui.components.LabelChip
 import com.grapsee.grapmail.ui.components.MailFab
@@ -376,17 +373,6 @@ fun MailboxScreen(
     // session -- whether the refresh brought rows or an error.
     LaunchedEffect(state.settleGeneration) { if (state.settleGeneration > 0) refreshing = false }
 
-    // First-time feature tips (ui/components/FeatureTip.kt). This session's one
-    // tip is picked only after the list has loaded and settled, and every
-    // anchor stays quiet while the drawer, a sheet or the follow-up center is
-    // over the screen. Using the feature a tip describes dismisses it for good.
-    FeatureTipsSessionEffect(ready = !state.loading && state.hasRows && state.fatal == null)
-    val tipContext = androidx.compose.ui.platform.LocalContext.current
-    val tipsClear = drawer.isClosed && !drawer.isAnimationRunning &&
-        !showSortSheet && !showAdvSheet && !showMoveSheet && !showLabelSheet &&
-        !showSnoozeSheet && !showPermanentConfirm && !showSenderSheet && !showFollowUps
-    val tipListAtTop by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -415,7 +401,6 @@ fun MailboxScreen(
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
 
                 if (state.selecting) {
-                    FeatureTipAnchor(FeatureTipId.Snooze, enabled = tipsClear) {
                     SelectionToolbar(
                         count = state.selection.size,
                         onClose = vm::clearSelection,
@@ -436,10 +421,7 @@ fun MailboxScreen(
                         onLabel = { vm.ensureAssignments(); showLabelSheet = true },
                         onMarkRead = { vm.act(com.grapsee.grapmail.data.MailAction.Read) },
                         onMarkUnread = { vm.act(com.grapsee.grapmail.data.MailAction.Unread) },
-                        onMore = {
-                            FeatureTipsStore.dismiss(tipContext, FeatureTipId.Snooze)
-                            showSnoozeSheet = true
-                        },
+                        onMore = { showSnoozeSheet = true },
                         // Only the queue can decide a sender. Every other box's
                         // mail has already been delivered, so the sheet's four
                         // options would be rules about a message that needs no
@@ -453,7 +435,6 @@ fun MailboxScreen(
                             else vm.selectAll()
                         },
                     )
-                    }
                 } else {
                     MailTopBar(
                         onMenu = { scope.launch { drawer.open() } },
@@ -466,7 +447,6 @@ fun MailboxScreen(
                         loadUnreads = { vm.accountUnreads(it) },
                         onSwitchAccount = { vm.switchAccount(it, onAccountSwitched) },
                         onAddAccount = onAddAccount,
-                        tipsEnabled = tipsClear,
                     ) {
                         SearchField(
                             query = searchDraft,
@@ -540,16 +520,11 @@ fun MailboxScreen(
                         // F07 split inbox: the categories are read here, on the
                         // device, from each row's sender and subject — and the
                         // chips only ever filter what the list already holds.
-                        FeatureTipAnchor(FeatureTipId.Categories, enabled = tipsClear) {
                         com.grapsee.grapmail.ui.mailfeatures.MailCategoryChipsRow(
                             selected = selectedCategory,
-                            onSelect = {
-                                FeatureTipsStore.dismiss(tipContext, FeatureTipId.Categories)
-                                selectedCategory = it
-                            },
+                            onSelect = { selectedCategory = it },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                         )
-                        }
                     }
                 }
 
@@ -835,14 +810,10 @@ fun MailboxScreen(
                                     leadingGlyph = if (inTrashOrSpam) null else rightSwipe?.let { swipeGlyphFor(it, row) },
                                     trailingGlyph = if (inTrashOrSpam) null else leftSwipe?.let { swipeGlyphFor(it, row) },
                                     onLeading = {
-                                        FeatureTipsStore.dismiss(tipContext, FeatureTipId.Swipe)
                                         if (inTrashOrSpam) vm.actOn(row.id, com.grapsee.grapmail.data.MailAction.Restore)
                                         else rightSwipe?.let { runSwipe(it, row) }
                                     },
-                                    onTrailing = {
-                                        FeatureTipsStore.dismiss(tipContext, FeatureTipId.Swipe)
-                                        leftSwipe?.let { runSwipe(it, row) }
-                                    },
+                                    onTrailing = { leftSwipe?.let { runSwipe(it, row) } },
                                 ) {
                                     MessageRow(
                                         message = row,
@@ -898,22 +869,6 @@ fun MailboxScreen(
                             }
                         }
                     }
-                    // The swipe and long-press tips point at the first row: an
-                    // empty, touch-transparent box over it, so the rows
-                    // themselves (shared bounds, item animation) are untouched.
-                    FeatureTipAnchor(
-                        FeatureTipId.Swipe,
-                        // Keep the tip on the first row when the safety card is visible.
-                        modifier = Modifier.align(Alignment.TopCenter)
-                            .offset {
-                                androidx.compose.ui.unit.IntOffset(
-                                    0,
-                                    (if (safetySlot.visible) safetySlotPx else 0),
-                                )
-                            }
-                            .fillMaxWidth().height(76.dp),
-                        enabled = tipsClear && tipListAtTop && state.hasRows && !state.loading,
-                    )
                 }
             }
 
@@ -1087,45 +1042,32 @@ internal fun MailTopBar(
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
     accountPhoto: ByteArray? = null,
-    /** False while something covers the bar; the menu and avatar tips wait. */
-    tipsEnabled: Boolean = true,
     search: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     var accountOpen by remember { mutableStateOf(false) }
-    val tipContext = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.ui.layout.Layout(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         content = {
             Box {
-                FeatureTipAnchor(FeatureTipId.Screener, enabled = tipsEnabled) {
-                    androidx.compose.material3.IconButton(
-                        onClick = {
-                            FeatureTipsStore.dismiss(tipContext, FeatureTipId.Screener)
-                            onMenu()
-                        },
-                        modifier = Modifier.testTag("mail-menu"),
-                    ) {
-                        Icon(GrapGlyph.Menu.vector, stringResource(R.string.mail_box_open_folders), tint = palette.textPrimary)
-                    }
+                androidx.compose.material3.IconButton(
+                    onClick = onMenu,
+                    modifier = Modifier.testTag("mail-menu"),
+                ) {
+                    Icon(GrapGlyph.Menu.vector, stringResource(R.string.mail_box_open_folders), tint = palette.textPrimary)
                 }
             }
             Box { search() }
             Box {
                 val accountLabel = stringResource(R.string.mail_box_account)
-                FeatureTipAnchor(FeatureTipId.Accounts, enabled = tipsEnabled && !accountOpen) {
-                    androidx.compose.material3.IconButton(
-                        onClick = {
-                            FeatureTipsStore.dismiss(tipContext, FeatureTipId.Accounts)
-                            accountOpen = true
-                        },
-                        modifier = Modifier.semantics { contentDescription = accountLabel },
-                    ) {
-                        if (accountPhoto == null && accountName.isBlank() && accountAddress.isNullOrBlank()) {
-                            Icon(GrapGlyph.Account.vector, null, tint = palette.textSecondary)
-                        } else {
-                            AccountPhoto(accountPhoto, accountName, accountAddress, 36.dp)
-                        }
+                androidx.compose.material3.IconButton(
+                    onClick = { accountOpen = true },
+                    modifier = Modifier.semantics { contentDescription = accountLabel },
+                ) {
+                    if (accountPhoto == null && accountName.isBlank() && accountAddress.isNullOrBlank()) {
+                        Icon(GrapGlyph.Account.vector, null, tint = palette.textSecondary)
+                    } else {
+                        AccountPhoto(accountPhoto, accountName, accountAddress, 36.dp)
                     }
                 }
                 if (accountOpen) {
