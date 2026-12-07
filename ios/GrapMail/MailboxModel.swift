@@ -1175,7 +1175,8 @@ final class MailboxModel: ObservableObject {
     /// the one action that cannot be undone and therefore never rides along with a
     /// bulk "delete" — the reference's Delete button trashes; this is the second,
     /// explicit step the design's confirmation screen is for.
-    func deletePermanently(messageId: String? = nil, onResult: (String?) -> Void = { _ in }) {
+    // onResult escapes: it is called from the Task that performs the writes.
+    func deletePermanently(messageId: String? = nil, onResult: @escaping (String?) -> Void = { _ in }) {
         let ids = messageId.map { [$0] } ?? Array(state.selection)
         guard state.box == .trash, !ids.isEmpty else {
             let reason = String(localized: "That message could not be deleted.")
