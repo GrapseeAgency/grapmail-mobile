@@ -1,11 +1,15 @@
 package com.grapsee.grapmail.data
 
+import com.grapsee.grapmail.BuildConfig
 import com.grapsee.grapmail.R
+import com.grapsee.grapmail.logic.notifications.NotificationCapabilities
 import com.grapsee.grapmail.ui.i18n.CoreStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
@@ -68,6 +72,13 @@ internal class LaunchApi(
             put("token", pushToken)
             put("deviceId", deviceId)
             genericPreview?.let { put("preview", if (it) "generic" else "full") }
+            // What this installation is and can render: the server targets
+            // campaigns by app version and by capability, and a device that
+            // never reports a version is never treated as outdated.
+            put("appVersion", BuildConfig.VERSION_CODE)
+            put("appVersionName", BuildConfig.VERSION_NAME)
+            put("locale", java.util.Locale.getDefault().toLanguageTag())
+            put("capabilities", buildJsonArray { NotificationCapabilities.ALL.forEach { add(it) } })
         }.toString(),
     ) { status, text ->
         // The 201 body is the registration's whole record; `device.id` is the
@@ -86,6 +97,16 @@ internal class LaunchApi(
     suspend fun unregisterPush(token: String, pushToken: String): ActionResponse = send(
         "DELETE", "/grapsee/grapmail/push/register", token,
         buildJsonObject { put("token", pushToken) }.toString(),
+    )
+
+    /** Opened / dismissed / acknowledged, for the admin's delivery records.
+     *  Best-effort at the call site: the notification action already happened. */
+    suspend fun notificationReceipt(token: String, campaignId: String, event: String): ActionResponse = send(
+        "POST", "/grapsee/grapmail/notifications/receipts", token,
+        buildJsonObject {
+            put("campaignId", campaignId)
+            put("event", event)
+        }.toString(),
     )
 
     private suspend fun post(path: String, token: String, body: String): ActionResponse =

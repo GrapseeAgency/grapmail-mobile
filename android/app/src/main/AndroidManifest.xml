@@ -70,6 +70,7 @@
                 <action android:name="com.grapsee.grapmail.COMPOSE" />
                 <action android:name="com.grapsee.grapmail.SCHEDULED" />
                 <action android:name="com.grapsee.grapmail.SUBSCRIPTIONS" />
+                <action android:name="com.grapsee.grapmail.OPEN_SCREEN" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <!--
@@ -176,6 +177,17 @@
         -->
         <receiver
             android:name=".logic.SecurityNotificationActionReceiver"
+            android:exported="false" />
+
+        <!--
+            An official notification campaign's buttons (Update now, Open
+            settings, Archive on a mail notice...). Non-exported: the only
+            PendingIntents that can reach it are the ones CampaignNotifications
+            built, and the receiver rebuilds every destination from validated
+            values instead of trusting an extra.
+        -->
+        <receiver
+            android:name=".logic.notifications.CampaignActionReceiver"
             android:exported="false" />
 
         <!--

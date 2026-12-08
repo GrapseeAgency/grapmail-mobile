@@ -152,6 +152,8 @@ internal class GrapMailLaunchRequests : androidx.lifecycle.ViewModel() {
     val notification = mutableStateOf<com.grapsee.grapmail.logic.Notifications.MailTarget?>(null)
     val link = mutableStateOf<com.grapsee.grapmail.logic.DeepLinks.Link?>(null)
     val inbox = mutableStateOf(false)
+    /** A campaign notification's requested screen, by its wire name. */
+    val screen = mutableStateOf<String?>(null)
 
     fun clear() {
         compose.value = false
@@ -161,6 +163,7 @@ internal class GrapMailLaunchRequests : androidx.lifecycle.ViewModel() {
         notification.value = null
         link.value = null
         inbox.value = false
+        screen.value = null
     }
 }
 
@@ -199,6 +202,9 @@ class MainActivity : FragmentActivity() {
      *  is opened by the graph only once a session exists and the app lock's
      *  door is open, and cleared the moment it is opened. */
     private val deepLinkRequest get() = launchRequests.link
+    /** An official notification's "open this screen" request, parked like the
+     *  shortcuts: it is answered only once a session exists. */
+    private val openScreenRequest get() = launchRequests.screen
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The system splash, before the window content exists at all. The
@@ -311,6 +317,8 @@ class MainActivity : FragmentActivity() {
                             onNotificationConsumed = { notificationTarget.value = null },
                             deepLink = deepLinkRequest.value,
                             onDeepLinkConsumed = { deepLinkRequest.value = null },
+                            openScreen = openScreenRequest.value,
+                            onOpenScreenConsumed = { openScreenRequest.value = null },
                         )
 
                         // The Play-driven update overlay: drawn above whatever
@@ -432,6 +440,16 @@ class MainActivity : FragmentActivity() {
         if (intent?.action == com.grapsee.grapmail.logic.Notifications.OPEN_SECURITY) {
             openSecurityRequest.value = true
             intent.action = null
+        }
+        // An official notification's button names a screen from a closed list
+        // (logic/notifications/NotificationSpec.kt). Anything else is not a
+        // screen and is ignored, exactly like an unknown deep link.
+        if (intent?.action == OPEN_SCREEN) {
+            intent.getStringExtra(EXTRA_SCREEN)
+                ?.takeIf { name -> com.grapsee.grapmail.logic.notifications.NotificationScreen.entries.any { it.wire == name } }
+                ?.let { openScreenRequest.value = it }
+            intent.action = null
+            intent.removeExtra(EXTRA_SCREEN)
         }
         // The home-screen widget and the send-later notice name their
         // destination as an extra rather than minting an intent action per
@@ -678,6 +696,8 @@ fun GrapMailNav(
     onNotificationConsumed: () -> Unit = {},
     deepLink: com.grapsee.grapmail.logic.DeepLinks.Link? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    openScreen: String? = null,
+    onOpenScreenConsumed: () -> Unit = {},
     launcherInbox: Boolean = false,
     onLauncherInboxConsumed: () -> Unit = {},
 ) {
@@ -1142,6 +1162,34 @@ fun GrapMailNav(
             nav.navigate(Routes.SECURITY) { launchSingleTop = true }
         } else {
             nav.navigate(Routes.SIGN_IN) { popUpTo(Routes.WELCOME) }
+        }
+    }
+
+    // An official notification's screen request, held like the shortcuts: a
+    // cold start may be signed out, in which case sign-in consumes it through
+    // [signedIn] (openScreen stays set until the screen actually opens).
+    LaunchedEffect(openScreen, dest) {
+        val wire = openScreen ?: return@LaunchedEffect
+        val ctx = nav.context.applicationContext
+        val stored = SessionStore.snapshot(ctx)
+        val ready = stored?.unexpired == true ||
+            (stored != null && com.grapsee.grapmail.data.SessionRefresh.refresh(ctx))
+        if (!ready) {
+            nav.navigate(Routes.SIGN_IN) { popUpTo(Routes.WELCOME) }
+            return@LaunchedEffect
+        }
+        com.grapsee.grapmail.logic.AppLock.awaitOpen()
+        if (SessionStore.snapshot(ctx) == null) return@LaunchedEffect
+        onOpenScreenConsumed()
+        when (com.grapsee.grapmail.logic.notifications.NotificationScreen.fromWire(wire)) {
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.INBOX -> openDeepLink(com.grapsee.grapmail.logic.DeepLinks.Link.Inbox)
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.SCHEDULED -> openDeepLink(com.grapsee.grapmail.logic.DeepLinks.Link.Scheduled)
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.COMPOSE -> nav.navigate(Routes.mailCompose("", "reply"))
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.SUBSCRIPTIONS -> nav.navigate(Routes.MAIL_SUBSCRIPTIONS)
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.SECURITY -> nav.navigate(Routes.SECURITY) { launchSingleTop = true }
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.SETTINGS -> nav.navigate(Routes.MAIL_SETTINGS) { launchSingleTop = true }
+            com.grapsee.grapmail.logic.notifications.NotificationScreen.ACCOUNT -> nav.navigate(Routes.ACCOUNT_PROFILE) { launchSingleTop = true }
+            null -> Unit
         }
     }
 

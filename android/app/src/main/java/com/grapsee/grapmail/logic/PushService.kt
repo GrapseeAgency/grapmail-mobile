@@ -55,6 +55,13 @@ class PushService : FirebaseMessagingService() {
         // for it would run a mailbox refresh the alert did not ask for. The
         // server renders title/body when the payload carries a notification
         // block; a data-only alert falls back to the event type's own words.
+        // Official notification campaigns (server-driven design, rendered by the
+        // app). Data-only by construction, so this runs in the background too;
+        // the renderer verifies the envelope and owns every PendingIntent.
+        if (message.data["type"] == "grapmail.notification") {
+            com.grapsee.grapmail.logic.notifications.CampaignNotifications.handle(context, message.data)
+            return
+        }
         if (message.data["type"] == "security.alert") {
             Notifications.securityAlert(
                 context,

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Official notification campaigns (logic/notifications/CampaignNotifications.kt).
+  The channel names are the app's own words; the campaign's title and body come
+  from the signed server config and are localised there.
+-->
+<resources>
+    <string name="notif_campaign_channel">GrapMail announcements</string>
+    <string name="notif_campaign_channel_desc">Product news, feature introductions and service notices from GrapMail.</string>
+    <string name="notif_campaign_channel_urgent">Important GrapMail updates</string>
+    <string name="notif_campaign_channel_urgent_desc">Required app updates, security notices and maintenance that cannot wait.</string>
+    <string name="notif_campaign_channel_silent">Low-priority GrapMail announcements</string>
+    <string name="notif_campaign_channel_silent_desc">Informational notices that should not make a sound.</string>
+
+    <!--
+      The ECDSA P-256 public key (X.509 SPKI, base64) that verifies official
+      campaign payloads. "unconfigured" until the founder generates the keypair
+      (notification-admin.ts keys generate) and pastes the public half here in
+      the release that follows. With no key bundled, the FCM channel binding is
+      the authority: only Google's push infrastructure can reach the app's
+      non-exported messaging service.
+    -->
+    <string name="notification_authority_public_key" translatable="false">unconfigured</string>
+</resources>

@@ -1643,6 +1643,8 @@ object Api {
     suspend fun registerPush(token: String, pushToken: String, genericPreview: Boolean?): RegisterPushResponse =
         launchApi.registerPush(token, pushToken, genericPreview)
     suspend fun unregisterPush(token: String, pushToken: String) = launchApi.unregisterPush(token, pushToken)
+    suspend fun notificationReceipt(token: String, campaignId: String, event: String) =
+        launchApi.notificationReceipt(token, campaignId, event)
 
     /**
      * Rotate the pair with the stored refresh token.
