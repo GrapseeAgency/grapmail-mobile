@@ -96,7 +96,7 @@ class NotificationSpecTest {
             "version": 1, "type": "app_update", "authority": "grapmail_official",
             "presentation": { "title": "Update" },
             "actions": [
-              { "id": "bad", "label": "Launch", "action": { "kind": "launch_intent", "intent": "x" } },
+              { "id": "bad", "label": "Launch", "action": { "kind": "launch_intent" } },
               { "id": "good", "label": "Open", "action": { "kind": "open_screen", "screen": "settings" } }
             ]
         """))!!
@@ -106,16 +106,16 @@ class NotificationSpecTest {
 
     @Test
     fun `only https destinations on approved hosts survive`() {
-        fun action(kind: String, url: String): CampaignPayload? = parse(envelope(config = """
+        fun action(kind: String, url: String): CampaignPayload = parse(envelope(config = """
             "version": 1, "type": "campaign", "authority": "grapmail_official",
             "presentation": { "title": "Hello" },
             "actions": [ { "id": "a", "label": "Open", "action": { "kind": "$kind", "url": "$url" } } ]
-        """))
-        assertNull(action("open_url", "http://grapsee.com/help"))
-        assertNull(action("open_url", "https://evil.example/phish"))
-        assertNull(action("open_url", "https://grapsee.com.evil.example/phish"))
-        assertEquals(CampaignAction.OpenUrl("https://grapsee.com/help"), action("open_url", "https://grapsee.com/help")!!.actions[0].action)
-        assertEquals(CampaignAction.OpenUrl("https://play.google.com/store/apps/details?id=x"), action("open_url", "https://play.google.com/store/apps/details?id=x")!!.actions[0].action)
+        """))!!
+        assertTrue(action("open_url", "http://grapsee.com/help").actions.isEmpty())
+        assertTrue(action("open_url", "https://evil.example/phish").actions.isEmpty())
+        assertTrue(action("open_url", "https://grapsee.com.evil.example/phish").actions.isEmpty())
+        assertEquals(CampaignAction.OpenUrl("https://grapsee.com/help"), action("open_url", "https://grapsee.com/help").actions[0].action)
+        assertEquals(CampaignAction.OpenUrl("https://play.google.com/store/apps/details?id=x"), action("open_url", "https://play.google.com/store/apps/details?id=x").actions[0].action)
     }
 
     @Test
