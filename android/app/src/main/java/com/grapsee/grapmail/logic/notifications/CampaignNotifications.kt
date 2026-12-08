@@ -490,7 +490,7 @@ object CampaignNotifications {
 /** Token → ARGB, from the real palette, then a contrast guard: a config can
  *  ask for a colour combination that is unreadable, and the text falls back
  *  rather than the notification becoming a blank rectangle. */
-private class CampaignColours(dark: Boolean, payload: CampaignPayload) {
+private class CampaignColours(private val dark: Boolean, payload: CampaignPayload) {
     private val p = GrapMailColors()
 
     private fun token(name: String?): Int? = when (name) {

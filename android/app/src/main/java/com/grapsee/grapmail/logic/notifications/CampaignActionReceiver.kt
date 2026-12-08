@@ -57,33 +57,40 @@ class CampaignActionReceiver : BroadcastReceiver() {
                 open(app, screenIntent(app, screen))
                 receipt(app, campaignId, "opened")
             }
-            "open_mail" -> {
-                val id = intent.getStringExtra(EXTRA_MESSAGE_ID)?.takeIf { MAIL_ID.matches(it) }
-                val session = SessionStore.snapshot(app)
-                if (id != null && session != null) {
-                    open(app, mailIntent(app, id, session.id))
-                } else {
-                    open(app, screenIntent(app, NotificationScreen.INBOX))
-                }
-                receipt(app, campaignId, "opened")
-            }
-            "mail_action" -> {
+            // The two actions that need the stored bearer: SessionStore's
+            // snapshot is a suspend read, so the receiver keeps itself alive
+            // with goAsync while it resolves one.
+            "open_mail", "mail_action" -> {
+                val kind = intent.getStringExtra(EXTRA_KIND)
                 val id = intent.getStringExtra(EXTRA_MESSAGE_ID)?.takeIf { MAIL_ID.matches(it) }
                 val operation = intent.getStringExtra(EXTRA_OPERATION)
-                val session = SessionStore.snapshot(app)
-                if (id != null && operation != null && operation in setOf("archive", "read") && session != null) {
-                    // Exactly the mail notification's own explicit intent.
-                    app.sendBroadcast(Intent(app, com.grapsee.grapmail.logic.MailNotificationActionReceiver::class.java).apply {
-                        action = com.grapsee.grapmail.logic.Notifications.OPEN_MAIL
-                        data = Uri.Builder().scheme("grapmail").authority("notification")
-                            .appendPath(id).appendPath(operation).build()
-                        putExtra("messageId", id)
-                        putExtra("sessionId", session.id)
-                        putExtra("mailAction", operation)
-                    })
-                    NotificationManagerCompat.from(app).cancel(tag, NOTIFICATION_ID)
-                } else {
-                    open(app, screenIntent(app, NotificationScreen.INBOX))
+                val pending = goAsync()
+                PushSync.scope.launch {
+                    try {
+                        val session = SessionStore.snapshot(app)
+                        if (kind == "open_mail") {
+                            if (id != null && session != null) open(app, mailIntent(app, id, session.id))
+                            else open(app, screenIntent(app, NotificationScreen.INBOX))
+                        } else if (id != null && operation != null && operation in setOf("archive", "read") && session != null) {
+                            // Exactly the mail notification's own explicit intent.
+                            app.sendBroadcast(Intent(app, com.grapsee.grapmail.logic.MailNotificationActionReceiver::class.java).apply {
+                                action = com.grapsee.grapmail.logic.Notifications.OPEN_MAIL
+                                data = Uri.Builder().scheme("grapmail").authority("notification")
+                                    .appendPath(id).appendPath(operation).build()
+                                putExtra("messageId", id)
+                                putExtra("sessionId", session.id)
+                                putExtra("mailAction", operation)
+                            })
+                            NotificationManagerCompat.from(app).cancel(tag, NOTIFICATION_ID)
+                        } else {
+                            open(app, screenIntent(app, NotificationScreen.INBOX))
+                        }
+                        if (session != null) {
+                            runCatching { Api.notificationReceipt(session.token, campaignId, "opened") }
+                        }
+                    } finally {
+                        pending.finish()
+                    }
                 }
             }
             "acknowledge" -> {
@@ -109,8 +116,8 @@ class CampaignActionReceiver : BroadcastReceiver() {
     }
 
     private fun receipt(context: Context, campaignId: String, event: String) {
-        val session = SessionStore.snapshot(context) ?: return
         PushSync.scope.launch {
+            val session = SessionStore.snapshot(context) ?: return@launch
             runCatching { Api.notificationReceipt(session.token, campaignId, event) }
         }
     }
@@ -144,7 +151,7 @@ class CampaignActionReceiver : BroadcastReceiver() {
                     is CampaignAction.OpenPlayStore -> { putExtra(EXTRA_KIND, "open_play_store"); putExtra(EXTRA_PACKAGE, action.packageName) }
                     is CampaignAction.OpenScreen -> { putExtra(EXTRA_KIND, "open_screen"); putExtra(EXTRA_SCREEN, action.screen.wire) }
                     is CampaignAction.OpenMail -> { putExtra(EXTRA_KIND, "open_mail"); putExtra(EXTRA_MESSAGE_ID, action.messageId) }
-                    is CampaignAction.MailOperation -> {
+                    is CampaignAction.MailboxOperation -> {
                         putExtra(EXTRA_KIND, "mail_action")
                         putExtra(EXTRA_MESSAGE_ID, action.messageId)
                         putExtra(EXTRA_OPERATION, action.operation.wire)
@@ -199,8 +206,8 @@ class CampaignActionReceiver : BroadcastReceiver() {
     }
 }
 
-private val MailOperation.wire: String
+private val MailboxOperation.wire: String
     get() = when (this) {
-        MailOperation.ARCHIVE -> "archive"
-        MailOperation.READ -> "read"
+        MailboxOperation.ARCHIVE -> "archive"
+        MailboxOperation.READ -> "read"
     }

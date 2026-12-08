@@ -505,6 +505,11 @@ class MainActivity : FragmentActivity() {
          *  its surface outright, so no extra is required. */
         const val SCHEDULED_ACTION = "com.grapsee.grapmail.SCHEDULED"
         const val SUBSCRIPTIONS_ACTION = "com.grapsee.grapmail.SUBSCRIPTIONS"
+
+        /** A notification campaign's screen request; the screen is an extra from
+         *  the allowlist in logic/notifications/NotificationSpec.kt. */
+        const val OPEN_SCREEN = "com.grapsee.grapmail.OPEN_SCREEN"
+        const val EXTRA_SCREEN = "grapmail.screen"
     }
 }
 

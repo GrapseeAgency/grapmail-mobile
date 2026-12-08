@@ -209,8 +209,8 @@ object CampaignSpecParser {
                 ?.takeIf { MAIL_ID.matches(it) && mailboxAllowed }
                 ?.let { id ->
                     when (dto.action.operation) {
-                        "archive" -> CampaignAction.MailOperation(MailOperation.ARCHIVE, id)
-                        "read" -> CampaignAction.MailOperation(MailOperation.READ, id)
+                        "archive" -> CampaignAction.MailboxOperation(MailboxOperation.ARCHIVE, id)
+                        "read" -> CampaignAction.MailboxOperation(MailboxOperation.READ, id)
                         else -> null
                     }
                 }
@@ -315,10 +315,10 @@ sealed interface CampaignAction {
     data class OpenMail(val messageId: String) : CampaignAction
     data object Dismiss : CampaignAction
     data class Acknowledge(val eventId: String?) : CampaignAction
-    data class MailOperation(val operation: MailOperation, val messageId: String) : CampaignAction
+    data class MailboxOperation(val operation: MailboxOperation, val messageId: String) : CampaignAction
 }
 
-enum class MailOperation { ARCHIVE, READ }
+enum class MailboxOperation { ARCHIVE, READ }
 
 /** Screens an official notification may open. Each maps to an existing route
  *  in MainActivity; an unknown name is not a screen. */
