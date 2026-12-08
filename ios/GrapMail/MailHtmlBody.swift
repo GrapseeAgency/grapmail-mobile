@@ -249,6 +249,13 @@ struct ReaderFold {
     let open: Bool
 }
 
+/// The generated media block, as the backend serializes it. Matched by the
+/// attribute the backend writes, never by arbitrary sender markup: the
+/// sanitizer has already removed every style element the sender wrote.
+let mediaStylePattern = try! NSRegularExpression(
+    pattern: #"<style\b[^>]*\bdata-gm-media\b[^>]*>[\s\S]*?</style>"#,
+    options: [.caseInsensitive])
+
 private let mailColourPattern = try! NSRegularExpression(
     pattern: #"\sbgcolor="[^"]+"|<font\b[^>]*\scolor="[^"]+"|"# +
         #"\sstyle="(?:[^"]*;)?\s*(?:color|background(?:-color)?)\s*:"# +
@@ -304,15 +311,27 @@ func mailDocument(html: String, allowImages: Bool, traits: UITraitCollection,
         "font:500 13px -apple-system,'Helvetica Neue',sans-serif;cursor:pointer;}" +
         ".gm-quote-dots{font-weight:700;font-size:15px;margin-right:8px;letter-spacing:1px;}" +
         ".gm-quote{margin-top:8px;}"
-    let isRichLayout = html.range(of: "<table", options: .caseInsensitive) != nil ||
-        html.range(of: "width=", options: .caseInsensitive) != nil ||
-        html.range(of: "max-width", options: .caseInsensitive) != nil
+    // The server's validated media rules arrive as a style element inside the
+    // fragment. Gmail ignores a style element in the body and Outlook only
+    // honours one declared before its rules, so the client - which owns the
+    // final document - moves them into the head, ahead of the app's own style
+    // so the app's dark-mode overrides still come last.
+    let htmlRange = NSRange(html.startIndex..., in: html)
+    let mediaStyles = mediaStylePattern.matches(in: html, range: htmlRange)
+        .compactMap { Range($0.range, in: html) }.map { String(html[$0]) }.joined()
+    let bodyHtml = mediaStyles.isEmpty
+        ? html
+        : mediaStylePattern.stringByReplacingMatches(in: html, range: htmlRange, withTemplate: "")
+    let isRichLayout = bodyHtml.range(of: "<table", options: .caseInsensitive) != nil ||
+        bodyHtml.range(of: "width=", options: .caseInsensitive) != nil ||
+        bodyHtml.range(of: "max-width", options: .caseInsensitive) != nil
     let richZoomCss = isRichLayout ? "body{zoom:0.82;}" : ""
     return "<!DOCTYPE html><html\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src \(imageSources); style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
+        mediaStyles +
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:\(canvas);}" +
         "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:13px;line-height:1.45;color:" + text + ";" +
@@ -336,7 +355,7 @@ func mailDocument(html: String, allowImages: Bool, traits: UITraitCollection,
         layoutCSS +
         quoteCSS +
         textSizeCSS +
-        "</style></head><body>" + html + "</body></html>"
+        "</style></head><body>" + bodyHtml + "</body></html>"
 }
 
 /// The body text style's scale at `size`, in percent (100 at the default

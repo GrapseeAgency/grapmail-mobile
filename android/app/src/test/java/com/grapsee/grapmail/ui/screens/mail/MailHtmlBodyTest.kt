@@ -64,6 +64,16 @@ class MailHtmlBodyTest {
     }
 
     @Test
+    fun generatedMediaRulesMoveIntoTheHead() {
+        val doc = document(html = "<style data-gm-media>@media (max-width:600px){.x{color:#123}}</style><p>x</p>")
+        val head = doc.substringBefore("</head>")
+        val body = doc.substringAfter("<body")
+        assertTrue(head.contains("@media (max-width:600px){.x{color:#123}}"))
+        assertFalse(body.contains("<style data-gm-media>"))
+        assertTrue(body.contains("<p>x</p>"))
+    }
+
+    @Test
     fun textZoomIsClamped() {
         assertEquals(100, mailTextZoom(1f))
         assertEquals(200, mailTextZoom(2.5f))

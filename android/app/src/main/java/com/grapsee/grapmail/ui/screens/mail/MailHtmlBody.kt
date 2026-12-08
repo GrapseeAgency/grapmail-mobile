@@ -100,6 +100,13 @@ private fun hex(c: androidx.compose.ui.graphics.Color): String =
 internal fun mailTextZoom(fontScale: Float): Int =
     (fontScale * 100f).roundToInt().coerceIn(50, 200)
 
+/**
+ * The generated media block, as the backend serializes it. Matched by the
+ * attribute the backend writes, never by arbitrary sender markup: the
+ * sanitizer has already removed every style element the sender wrote.
+ */
+private val MEDIA_STYLE = Regex("""<style\b[^>]*\bdata-gm-media\b[^>]*>[\s\S]*?</style>""", RegexOption.IGNORE_CASE)
+
 private val mailColourPattern = Regex(
     """\sbgcolor="[^"]+"|<font\b[^>]*\scolor="[^"]+"|""" +
         """\sstyle="(?:[^"]*;)?\s*(?:color|background(?:-color)?)\s*:""" +
@@ -136,15 +143,23 @@ internal fun mailDocument(
     val linkColor = link
     val mutedColor = muted
     val chipColor = chip
-    val isRichLayout = html.contains("<table", ignoreCase = true) ||
-        html.contains("width=", ignoreCase = true) ||
-        html.contains("max-width", ignoreCase = true)
+    // The server's validated media rules arrive as a style element inside the
+    // fragment. Gmail ignores a style element in the body and Outlook only
+    // honours one declared before its rules, so the client - which owns the
+    // final document - moves them into the head, ahead of the app's own style
+    // so the app's dark-mode overrides still come last.
+    val mediaStyles = MEDIA_STYLE.findAll(html).joinToString("") { it.value }
+    val bodyHtml = if (mediaStyles.isEmpty()) html else MEDIA_STYLE.replace(html, "")
+    val isRichLayout = bodyHtml.contains("<table", ignoreCase = true) ||
+        bodyHtml.contains("width=", ignoreCase = true) ||
+        bodyHtml.contains("max-width", ignoreCase = true)
     val richZoomCss = if (isRichLayout) "#gm-own-x{zoom:0.82;}" else ""
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
         "img-src $imageSources; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
+        mediaStyles +
         "<style data-gm-own>" +
         "html,body{margin:0;padding:0;background:$canvas;}" +
         "html{overflow-x:hidden;}" +
@@ -171,7 +186,7 @@ internal fun mailDocument(
         // deliberate-looking chip instead of a broken-image glyph.
         "img[data-blocked-src]:not([src]),img[data-grapmail-blocked-src]:not([src]),img[data-cid-src]:not([src]){display:inline-block;min-height:16px;padding:4px 10px;" +
         "border:1px dashed " + border + ";border-radius:8px;background:" + chipColor + ";color:" + mutedColor + ";font-size:12px;}" +
-        "</style></head><body><div id=\"gm-own-x\">" + html + "</div></body></html>"
+        "</style></head><body><div id=\"gm-own-x\">" + bodyHtml + "</div></body></html>"
 }
 
 @Composable

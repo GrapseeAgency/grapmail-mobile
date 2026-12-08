@@ -50,6 +50,15 @@ final class MailHtmlBodyTests: XCTestCase {
         XCTAssertTrue(document(textScale: 160).contains("-webkit-text-size-adjust:160%!important;"))
     }
 
+    func testGeneratedMediaRulesMoveIntoTheHead() {
+        let doc = document("<style data-gm-media>@media (max-width:600px){.x{color:#123}}</style><p>x</p>")
+        let head = doc.components(separatedBy: "</head>").first ?? ""
+        let body = doc.components(separatedBy: "<body").last ?? ""
+        XCTAssertTrue(head.contains("@media (max-width:600px){.x{color:#123}}"))
+        XCTAssertFalse(body.contains("<style data-gm-media>"))
+        XCTAssertTrue(body.contains("<p>x</p>"))
+    }
+
     func testDarkModeAdaptationIsPresent() {
         XCTAssertTrue(document().contains("@media (prefers-color-scheme: dark)"))
     }
