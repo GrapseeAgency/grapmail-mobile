@@ -837,6 +837,50 @@ private fun apiErrorMessage(status: Int, code: String?): String = when (code) {
     val code: String? = null,
 )
 
+// ── Hardware-backed device credential ───────────────────────────────────────
+//
+// x-device-id says WHICH installation is calling; these two calls prove it.
+// The server registers the platform key's public half, sends a single-use
+// nonce, and verifies a SHA256withECDSA signature over the nonce TEXT. The
+// private half stays in AndroidKeyStore (DeviceKeyManager) and is never a
+// field on this wire.
+
+/**
+ * POST /grapsee/auth/devices/credential/challenge. No defaults on the request
+ * fields: the encoder omits defaulted values, and both keys are required.
+ */
+@Serializable data class DeviceCredentialChallengeRequest(
+    val installationId: String,
+    /** Base64 SPKI DER of the EC P-256 key. */
+    val publicKey: String,
+)
+
+@Serializable data class DeviceCredentialChallengeResponse(
+    val success: Boolean = false,
+    val challengeId: String? = null,
+    /** Base64 text. The signature covers THIS STRING's UTF-8 bytes. */
+    val nonce: String? = null,
+    val expiresAt: String? = null,
+    val error: String? = null,
+    val code: String? = null,
+)
+
+/** POST /grapsee/auth/devices/credential/verify. */
+@Serializable data class DeviceCredentialVerifyRequest(
+    val challengeId: String,
+    /** Base64 of the DER ECDSA signature SHA256withECDSA produced. */
+    val signature: String,
+)
+
+@Serializable data class DeviceCredentialVerifyResponse(
+    val success: Boolean = false,
+    /** True only when the server actually verified the signature. */
+    val verified: Boolean = false,
+    val credentialId: String? = null,
+    val error: String? = null,
+    val code: String? = null,
+)
+
 // ── Passkeys (WebAuthn) ─────────────────────────────────────────────────────
 //
 // Mounted under $AUTH like every account route. The `options` object of both
@@ -2066,6 +2110,37 @@ object Api {
         if (status >= 400) fail(status, body)
         return decodeResponse<DeviceAttestResponse>(body)
     }
+
+    /**
+     * POST /devices/credential/challenge — bind this installation to the
+     * hardware key's public half and receive a single-use nonce to sign.
+     * Authenticated: a credential can only be registered for the account the
+     * caller proved a session for.
+     */
+    suspend fun deviceCredentialChallenge(
+        token: String,
+        req: DeviceCredentialChallengeRequest,
+    ): DeviceCredentialChallengeResponse =
+        read(
+            authed("$AUTH/devices/credential/challenge", token)
+                .post(postBody(json.encodeToString(DeviceCredentialChallengeRequest.serializer(), req)))
+                .build(),
+        ) { decodeResponse<DeviceCredentialChallengeResponse>(it) }
+
+    /**
+     * POST /devices/credential/verify — hand back the signature over the
+     * nonce TEXT. The server spends the challenge exactly once; a replay of
+     * this call can never verify twice.
+     */
+    suspend fun deviceCredentialVerify(
+        token: String,
+        req: DeviceCredentialVerifyRequest,
+    ): DeviceCredentialVerifyResponse =
+        read(
+            authed("$AUTH/devices/credential/verify", token)
+                .post(postBody(json.encodeToString(DeviceCredentialVerifyRequest.serializer(), req)))
+                .build(),
+        ) { decodeResponse<DeviceCredentialVerifyResponse>(it) }
 
     /** GET /security/events — the account's security trail, newest first. */
     suspend fun securityEvents(token: String): SecurityEventsResponse =

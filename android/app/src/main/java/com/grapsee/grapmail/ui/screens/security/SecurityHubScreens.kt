@@ -39,6 +39,7 @@ import com.grapsee.grapmail.data.ProfileDto
 import com.grapsee.grapmail.data.SecurityProfileCache
 import com.grapsee.grapmail.data.SessionStore
 import com.grapsee.grapmail.data.TrustedDeviceDto
+import com.grapsee.grapmail.findActivity
 import com.grapsee.grapmail.security.TrustedDeviceManager
 import com.grapsee.grapmail.ui.components.AccountLink
 import com.grapsee.grapmail.ui.components.AccountScreen
@@ -1133,7 +1134,14 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
             error = null
             try {
                 val active = SessionStore.snapshot(context) ?: throw IllegalStateException(context.getString(R.string.acct_sign_in_again))
-                TrustedDeviceManager.enroll(context, active.token, active.address)
+                // The host Activity lets a biometric-gated key be released for
+                // the credential proof the enrollment runs afterwards.
+                TrustedDeviceManager.enroll(
+                    context,
+                    active.token,
+                    active.address,
+                    context.findActivity() as? androidx.fragment.app.FragmentActivity,
+                )
                 load()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

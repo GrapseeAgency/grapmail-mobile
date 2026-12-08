@@ -122,6 +122,7 @@ final class TrustedDeviceManager {
             guard response.success, let device = response.device else { return }
             recordInLedger(email: email, device: device)
             attestAfterEnrollment(token: bearer, deviceId: device.id)
+            proveCredential(token: bearer)
         } catch let error as ApiError {
             // A conflict for this installation id means the server's stored
             // public half cannot verify this device's signatures: rotate the
@@ -140,6 +141,7 @@ final class TrustedDeviceManager {
                 guard retried.success, let device = retried.device else { return }
                 recordInLedger(email: email, device: device)
                 attestAfterEnrollment(token: bearer, deviceId: device.id)
+                proveCredential(token: bearer)
             } catch {
                 // Still refused after rotation: leave it to the next sign-in.
             }
@@ -159,6 +161,29 @@ final class TrustedDeviceManager {
         guard AppAttestClient.isSupported else { return }
         Task {
             _ = await AppAttestClient.attestForDevice(token: token, deviceId: deviceId)
+        }
+    }
+
+    /// Bind the just-enrolled installation to the Secure Enclave key: ask for a
+    /// nonce, sign its TEXT, let the server verify. Best-effort by design — a
+    /// dismissed biometric prompt, a Simulator without an enclave, or a
+    /// network failure must leave the trusted-device row exactly as enrolled;
+    /// the next sign-in retries.
+    private func proveCredential(token: String) {
+        Task {
+            guard let publicKey = DeviceCredentialKey.publicKeySPKIBase64() else { return }
+            do {
+                let challenge = try await ApiClient.deviceCredentialChallenge(
+                    token: token, installationId: DeviceId.value, publicKey: publicKey)
+                guard challenge.success, let challengeId = challenge.challengeId,
+                      let nonce = challenge.nonce,
+                      let signature = await DeviceCredentialKey.sign(Data(nonce.utf8)) else { return }
+                _ = try await ApiClient.deviceCredentialVerify(
+                    token: token, challengeId: challengeId,
+                    signature: signature.base64EncodedString())
+            } catch {
+                // Recognition is a proof, never a gate on enrollment.
+            }
         }
     }
 

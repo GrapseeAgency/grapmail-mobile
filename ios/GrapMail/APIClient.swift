@@ -1174,6 +1174,67 @@ struct DeviceAttestResponse: Decodable {
     }
 }
 
+// ── Hardware-backed device credential ──────────────────────────────────────
+//
+// x-device-id says WHICH installation is calling; these two calls prove it.
+// The server registers the P-256 public half (Secure Enclave), sends a
+// single-use nonce, and verifies SHA256withECDSA over the nonce TEXT. The
+// private half never crosses this wire.
+
+/// `POST /grapsee/auth/devices/credential/challenge`.
+struct DeviceCredentialChallengeRequest: Encodable {
+    let installationId: String
+    /// Base64 SPKI DER of the P-256 public key.
+    let publicKey: String
+}
+
+struct DeviceCredentialChallengeResponse: Decodable {
+    var success = false
+    var challengeId: String?
+    /// Base64 text. The signature covers THIS STRING's UTF-8 bytes.
+    var nonce: String?
+    var expiresAt: String?
+    var error: String?
+    var code: String?
+
+    private enum CodingKeys: String, CodingKey { case success, challengeId, nonce, expiresAt, error, code }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        success = c.lenient(.success, false)
+        challengeId = c.lenientOpt(.challengeId)
+        nonce = c.lenientOpt(.nonce)
+        expiresAt = c.lenientOpt(.expiresAt)
+        error = c.lenientOpt(.error)
+        code = c.lenientOpt(.code)
+    }
+}
+
+/// `POST /grapsee/auth/devices/credential/verify`.
+struct DeviceCredentialVerifyRequest: Encodable {
+    let challengeId: String
+    /// Base64 DER ECDSA signature produced by SHA256withECDSA.
+    let signature: String
+}
+
+struct DeviceCredentialVerifyResponse: Decodable {
+    var success = false
+    /// True only when the server actually verified the signature.
+    var verified = false
+    var credentialId: String?
+    var error: String?
+    var code: String?
+
+    private enum CodingKeys: String, CodingKey { case success, verified, credentialId, error, code }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        success = c.lenient(.success, false)
+        verified = c.lenient(.verified, false)
+        credentialId = c.lenientOpt(.credentialId)
+        error = c.lenientOpt(.error)
+        code = c.lenientOpt(.code)
+    }
+}
+
 /// One row of `GET /grapsee/auth/security/events` — the per-event record the
 /// security push notifications point back to. `riskScore` is the server's own
 /// 0-100 verdict and stays optional: an absent score is unknown, not zero, and
@@ -2732,6 +2793,25 @@ struct ApiClient {
             body: encoder.encode(Body(attestationLevel: level, stage: stage, keyId: keyId,
                                       attestation: attestation, assertion: assertion,
                                       prevAuthData: prevAuthData)), bearer: token)
+    }
+
+    /// Register this installation's hardware public key (first sight) and ask
+    /// for a single-use nonce. Authenticated: the bearer is the account the
+    /// credential is bound to.
+    static func deviceCredentialChallenge(token: String, installationId: String, publicKey: String) async throws -> DeviceCredentialChallengeResponse {
+        try await request(
+            "/grapsee/auth/devices/credential/challenge", method: "POST",
+            body: encoder.encode(DeviceCredentialChallengeRequest(installationId: installationId, publicKey: publicKey)),
+            bearer: token)
+    }
+
+    /// Answer the nonce with a signature over the nonce TEXT (UTF-8). The
+    /// server spends the challenge exactly once; a replay is refused.
+    static func deviceCredentialVerify(token: String, challengeId: String, signature: String) async throws -> DeviceCredentialVerifyResponse {
+        try await request(
+            "/grapsee/auth/devices/credential/verify", method: "POST",
+            body: encoder.encode(DeviceCredentialVerifyRequest(challengeId: challengeId, signature: signature)),
+            bearer: token)
     }
 
     /// The security trail the push notifications belong to: one row per

@@ -1,6 +1,7 @@
 package com.grapsee.grapmail.security
 
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
 import com.grapsee.grapmail.R
 import com.grapsee.grapmail.ui.i18n.CoreStrings
 import com.grapsee.grapmail.data.Api
@@ -91,8 +92,13 @@ object TrustedDeviceManager {
     /**
      * The upsert itself, guarded so a double fire (sign-in + a fast refresh)
      * cannot send two enroll bodies for the same account in one instant.
+     *
+     * [activity] is optional: background sign-in enrollment has no prompt to
+     * show, while the trusted-devices screen passes its host so a
+     * biometric-gated key can actually be released for the credential proof
+     * that follows the enroll.
      */
-    suspend fun enroll(context: Context, token: String, address: String) {
+    suspend fun enroll(context: Context, token: String, address: String, activity: FragmentActivity? = null) {
         enrollLock.withLock {
             val preferences = prefs(context)
             if (preferences.getBoolean(enrolledKey(address), false)) return@withLock
@@ -119,6 +125,12 @@ object TrustedDeviceManager {
             // deployment is configured for it; unconfigured, this is a quiet
             // no-op — the same discipline as push without its Firebase config.
             IntegrityClient.attestAfterEnrollmentAsync(context, token, response.device?.id)
+            // The enroll row names this installation; the credential proof
+            // binds it to the hardware key. Best-effort: a failure here must
+            // not undo a successful enrollment (the next sign-in or the
+            // devices screen retries), and a gated key without an Activity
+            // simply answers false instead of prompting from the background.
+            runCatching { DeviceCredentialManager.prove(context, token, activity) }
         }
     }
 

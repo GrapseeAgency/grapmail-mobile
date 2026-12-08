@@ -110,6 +110,41 @@ class ApiTest {
     }
 
     @Test
+    fun deviceCredentialProofCarriesTheInstallationIdAndSignsTheNonceText() = runBlocking {
+        server.enqueue(json(200, """{"success":true,"challengeId":"11111111-1111-4111-8111-111111111111","nonce":"bm9uY2U=","expiresAt":"2026-12-09T10:10:00.000Z"}"""))
+        server.enqueue(json(200, """{"success":true,"verified":true,"credentialId":"22222222-2222-4222-8222-222222222222"}"""))
+
+        val challenge = Api.deviceCredentialChallenge(
+            "tok-1",
+            DeviceCredentialChallengeRequest(installationId = "install-1", publicKey = "a".repeat(120)),
+        )
+        assertEquals("11111111-1111-4111-8111-111111111111", challenge.challengeId)
+        assertEquals("bm9uY2U=", challenge.nonce)
+
+        val sent = server.takeRequest()
+        assertEquals("POST", sent.method)
+        assertEquals("/api/grapsee/auth/devices/credential/challenge", sent.path)
+        assertEquals("Bearer tok-1", sent.getHeader("Authorization"))
+        assertEquals("x-device-id stays the identifier", "test-device-id", sent.getHeader("x-device-id"))
+        val challengeBody = Json.parseToJsonElement(sent.body.readUtf8()).jsonObject
+        assertEquals(setOf("installationId", "publicKey"), challengeBody.keys)
+        assertEquals("install-1", challengeBody["installationId"]!!.jsonPrimitive.content)
+        assertEquals("a".repeat(120), challengeBody["publicKey"]!!.jsonPrimitive.content)
+
+        val verify = Api.deviceCredentialVerify(
+            "tok-1",
+            DeviceCredentialVerifyRequest(challengeId = challenge.challengeId!!, signature = "c2ln"),
+        )
+        assertTrue(verify.verified)
+        val sentVerify = server.takeRequest()
+        assertEquals("/api/grapsee/auth/devices/credential/verify", sentVerify.path)
+        assertEquals("test-device-id", sentVerify.getHeader("x-device-id"))
+        val verifyBody = Json.parseToJsonElement(sentVerify.body.readUtf8()).jsonObject
+        assertEquals(setOf("challengeId", "signature"), verifyBody.keys)
+        assertEquals("c2ln", verifyBody["signature"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun notificationSettingsAreSentWholeInsideASparsePatch() = runBlocking {
         server.enqueue(json(200, """{"success":true}"""))
         Api.patchProfile("t", ProfilePatch(settings = ProfileSettingsPatch(notifications = NotificationSettingsDto(mode = "none"))))
