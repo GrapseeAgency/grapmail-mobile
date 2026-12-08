@@ -247,9 +247,12 @@ struct MailAttachment: Codable, Identifiable {
     var createdAt: String?
     /// Set for an image placed inside the message body; the HTML refers to it as `cid:<id>`.
     var contentId: String?
+    /// The server's classification: an image the body actually draws. Inline
+    /// rows are part of the message, not files in the attachment strip.
+    var inline = false
 
     private enum CodingKeys: String, CodingKey {
-        case id, messageId, name, mimeType, sizeBytes, createdAt, contentId
+        case id, messageId, name, mimeType, sizeBytes, createdAt, contentId, inline
     }
     private enum LegacyKeys: String, CodingKey { case size }
     init(from decoder: Decoder) throws {
@@ -262,6 +265,7 @@ struct MailAttachment: Codable, Identifiable {
         sizeBytes = c.lenientOpt(.sizeBytes) ?? legacy.lenientOpt(.size)
         createdAt = c.lenientOpt(.createdAt)
         contentId = c.lenientOpt(.contentId)
+        inline = c.lenient(.inline, false)
     }
 }
 

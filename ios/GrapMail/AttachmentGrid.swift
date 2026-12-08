@@ -258,8 +258,11 @@ struct ReaderAttachmentsView: View {
     @Environment(\.dynamicTypeSize) private var dts
 
     private var encrypted: Bool { message.isE2eEncrypted || message.e2eEnvelope != nil }
-    private var images: [MailAttachment] { message.attachments.filter { AttachmentKind.of($0) == .image } }
-    private var files: [MailAttachment] { message.attachments.filter { AttachmentKind.of($0) != .image } }
+    // Inline images are drawn by the body (the server classifies them), so
+    // they are neither a picture card nor a file here.
+    private var listed: [MailAttachment] { message.attachments.filter { !$0.inline } }
+    private var images: [MailAttachment] { listed.filter { AttachmentKind.of($0) == .image } }
+    private var files: [MailAttachment] { listed.filter { AttachmentKind.of($0) != .image } }
     /// PDFs this device already holds (≤ 10 MB): drawn as a first-page tile too.
     private var localPdfs: [MailAttachment] {
         guard !encrypted else { return [] }
@@ -273,14 +276,14 @@ struct ReaderAttachmentsView: View {
     private var gallery: [MailAttachment] { images + localPdfs }
 
     var body: some View {
-        if !message.attachments.isEmpty {
+        if !listed.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Text(String(localized: "\(message.attachments.count) attachments", table: "Reader"))
+                    Text(String(localized: "\(listed.count) attachments", table: "Reader"))
                         .gmFont(12, .semibold)
                         .foregroundColor(GM.textSecondary)
                     Spacer(minLength: 0)
-                    if message.attachments.count >= 2 { saveAllButton }
+                    if listed.count >= 2 { saveAllButton }
                 }
                 if let note = notes["all"] {
                     Text(note).gmFont(12).foregroundColor(GM.textSecondary)
@@ -456,7 +459,7 @@ struct ReaderAttachmentsView: View {
     private var saveAllButton: some View {
         let working = busy.contains("all")
         return Button {
-            shareFiles(message.attachments, key: "all", noteKey: "all")
+            shareFiles(listed, key: "all", noteKey: "all")
         } label: {
             Text(working ? String(localized: "Preparing…", table: "Reader")
                          : String(localized: "Save all", table: "Reader"))

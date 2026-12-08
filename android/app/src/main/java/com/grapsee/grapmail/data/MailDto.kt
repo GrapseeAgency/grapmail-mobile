@@ -239,6 +239,13 @@ data class MailAttachmentDto(
     val createdAt: String? = null,
     /** Set for an image placed inside the message body; the HTML refers to it as `cid:<id>`. */
     val contentId: String? = null,
+    /**
+     * The server's classification: this row is an image the body actually
+     * draws. Inline rows belong to the message, not to the attachment strip -
+     * the same rule Gmail applies - and this is decided on the backend so
+     * every client hides the same ones.
+     */
+    val inline: Boolean = false,
 )
 
 /** `GET /grapmail/inbox` — `grapmail.ts:729-737`. */

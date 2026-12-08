@@ -947,9 +947,14 @@ private fun ThreadMessageCard(
             }
         }
 
-        if (message.attachments.isNotEmpty()) {
+        // Inline images are drawn by the body itself (the server classifies
+        // them), so they are not files to download and do not get a strip of
+        // their own. A Content-ID the HTML never referenced is not inline and
+        // stays here.
+        val files = message.attachments.filter { !it.inline }
+        if (files.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            Text(pluralStringResource(R.plurals.mail_thread_attachment_count, message.attachments.size, message.attachments.size),
+            Text(pluralStringResource(R.plurals.mail_thread_attachment_count, files.size, files.size),
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
             Spacer(Modifier.height(8.dp))
             // One column on a phone, more as the card widens (tablet, desktop
@@ -958,7 +963,7 @@ private fun ThreadMessageCard(
                 val columns = attachmentGridColumns(maxWidth, LocalDensity.current.fontScale)
                 AttachmentGrid(columns = columns, modifier = Modifier.fillMaxWidth(),
                     horizontalGap = 8.dp, verticalGap = 6.dp) {
-                    message.attachments.forEach { a ->
+                    files.forEach { a ->
                         androidx.compose.runtime.key(a.id) {
                             AttachmentRow(vm, a, busy = downloading[a.id] == true, notice = notice[a.id], onDownload = { onDownload(a) })
                         }
