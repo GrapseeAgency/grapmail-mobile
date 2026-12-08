@@ -114,7 +114,7 @@ internal fun mailHasAuthoredColours(html: String): Boolean = mailColourPattern.c
  * for the palette colours interpolated into it — this is the island's own
  * typography, not something a sender styled.
  */
-private fun mailDocument(
+internal fun mailDocument(
     html: String,
     allowImages: Boolean,
     text: String,
@@ -157,7 +157,7 @@ private fun mailDocument(
         "overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;}" +
         richZoomCss +
         "a{color:$linkColor;}" +
-        "img,video,svg{max-width:100%!important;height:auto;}" +
+        "img,video,svg{max-width:100%!important;height:auto!important;}" +
         "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
         "pre,code{font-family:monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;}" +
         "blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid " + border + ";color:" + mutedColor + ";}" +

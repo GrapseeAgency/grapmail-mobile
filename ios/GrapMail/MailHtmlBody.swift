@@ -243,7 +243,7 @@ private final class ReaderScriptHandler: NSObject, WKScriptMessageHandler {
 // MARK: - the document around the sanitized fragment
 
 /// What the reader script is told about the quoted-history fold.
-private struct ReaderFold {
+struct ReaderFold {
     let enabled: Bool
     let forwarded: Bool
     let open: Bool
@@ -262,7 +262,7 @@ func mailHasAuthoredColours(_ html: String) -> Bool {
 
 /// App-authored, constant except for the palette colours interpolated into it —
 /// this is the island's own typography, not something a sender styled.
-private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollection,
+func mailDocument(html: String, allowImages: Bool, traits: UITraitCollection,
                           textScale: Int, fold: ReaderFold) -> String {
     // https only: the server upgrades http images, and a cleartext request
     // would show the network what was opened.
@@ -318,7 +318,7 @@ private func mailDocument(html: String, allowImages: Bool, traits: UITraitCollec
         "body{font-family:-apple-system,'Helvetica Neue',sans-serif;font-size:13px;line-height:1.45;color:" + text + ";" +
         "word-wrap:break-word;overflow-wrap:break-word;}" +
         "a{color:" + link + ";}" +
-        "img,video,svg{max-width:100%!important;height:auto;}" +
+        "img,video,svg{max-width:100%!important;height:auto!important;}" +
         "td,th,p,li,span,div{overflow-wrap:break-word;word-wrap:break-word;}" +
         richZoomCss +
         "@media (prefers-color-scheme: dark){" +
