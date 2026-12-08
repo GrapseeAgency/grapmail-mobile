@@ -1,32 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The Google Play mark, transparent background, used as the large icon of an
-  app-update campaign (and available to any campaign that names the bundled
+  The Google Play 2022 icon, transparent background, used as the large icon of
+  an app-update campaign (and available to any campaign that names the bundled
   "play_store" asset). Android tints only the SMALL icon, so this full-colour
   mark is legal exactly where it is used: large icon / RemoteViews image.
-  The Play name and logo are Google's; it is used to mean "open Play", which
-  is the use the Play brand guidelines allow.
+  The Play name and logo are Google's, used to mean "open Play", which is the
+  use the Play brand guidelines allow.
+  Geometry from the official mark (Wikimedia Commons, File:Google Play 2022 icon.svg).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:width="29dp"
+    android:height="32dp"
+    android:viewportWidth="28.99"
+    android:viewportHeight="31.99">
 
-    <!-- Left face (blue) -->
-    <path
-        android:fillColor="#00A0FF"
-        android:pathData="M3.6,1.8 L13.4,12 L3.6,22.2 C3.2,21.9 3,21.4 3,20.8 L3,3.2 C3,2.6 3.2,2.1 3.6,1.8 Z" />
-    <!-- Top wedge (green) -->
-    <path
-        android:fillColor="#00E676"
-        android:pathData="M3.6,1.8 C4,1.5 4.6,1.4 5.2,1.7 L17.3,8.9 L13.4,12 Z" />
-    <!-- Tip (yellow) -->
-    <path
-        android:fillColor="#FFCE00"
-        android:pathData="M13.4,12 L17.3,8.9 L20.6,10.9 C21.4,11.4 21.4,12.6 20.6,13.1 L17.3,15.1 Z" />
     <!-- Bottom wedge (red) -->
     <path
-        android:fillColor="#FF3A44"
-        android:pathData="M13.4,12 L17.3,15.1 L5.2,22.3 C4.6,22.6 4,22.5 3.6,22.2 Z" />
+        android:fillColor="#EA4335"
+        android:pathData="M13.54,15.28 L0.12,29.34 A3.66,3.66 0 0,0 5.45,31.5 L20.55,22.9 Z" />
+    <!-- Right wedge (yellow) -->
+    <path
+        android:fillColor="#FBBC04"
+        android:pathData="M27.11,12.89 L20.58,9.15 L13.23,15.6 L20.61,22.88 L27.09,19.18 A3.54,3.54 0 0,0 28.59,14.39 A3.62,3.62 0 0,0 27.11,12.89 Z" />
+    <!-- Left edge (blue) -->
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M0.12,2.66 A3.57,3.57 0 0,0 0,3.58 L0,28.42 A3.57,3.57 0 0,0 0.12,29.34 L14,15.64 Z" />
+    <!-- Top wedge (green) -->
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M13.64,16 L20.58,9.15 L5.5,0.51 A3.73,3.73 0 0,0 3.63,0 A3.64,3.64 0 0,0 0.12,2.65 Z" />
 </vector>
