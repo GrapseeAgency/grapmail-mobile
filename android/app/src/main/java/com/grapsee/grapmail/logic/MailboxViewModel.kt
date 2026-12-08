@@ -98,6 +98,10 @@ data class MailStep(val id: String, val isThread: Boolean, val messageId: String
  * the flag until this line. Eight Android runs photographed the Pixel launcher
  * before this was readable from a log.
  */
+/** A preview reads this much at most, and draws no larger than this. */
+private const val PREVIEW_BYTE_LIMIT = 12 * 1024 * 1024
+private const val PREVIEW_MAX_PX = 2048
+
 class MailboxViewModel @JvmOverloads constructor(
     app: Application,
     private val snapshotMode: Boolean = false,
@@ -2280,6 +2284,44 @@ class MailboxViewModel @JvmOverloads constructor(
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     then((e as? ApiException)?.message ?: CoreStrings.get(R.string.core_attachment_download_failed) { "This attachment could not be downloaded." })
                 }
+        }
+    }
+
+    /**
+     * Decode a raster image attachment for the in-app preview.
+     *
+     * Only the four types [isPreviewableImage] names ever reach the decoder; an
+     * SVG is not one of them. The bytes are bounded before decoding and the
+     * bitmap is sampled down, because a 40-megapixel JPEG decodes to ~160 MB and
+     * would take the process with it - a preview is not worth an OOM kill. The
+     * callback receives (bitmap, error); exactly one is non-null.
+     */
+    fun previewAttachment(a: MailAttachmentDto, then: (android.graphics.Bitmap?, String?) -> Unit) {
+        if (!com.grapsee.grapmail.data.isPreviewableImage(a.mimeType)) {
+            then(null, CoreStrings.get(R.string.core_attachment_preview_unsupported) { "This file cannot be previewed here." })
+            return
+        }
+        viewModelScope.launch {
+            val app = getApplication<android.app.Application>()
+            val session = SessionStore.snapshot(app) ?: run {
+                then(null, CoreStrings.get(R.string.core_sign_in_to_open) { "Sign in again to open this." })
+                return@launch
+            }
+            val outcome = runCatching {
+                val bytes = Api.mailAttachmentBytes(session.token, a.id)
+                if (!SessionStore.isCurrent(app, session.id)) return@runCatching null
+                if (bytes.size > PREVIEW_BYTE_LIMIT) return@runCatching null
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > PREVIEW_MAX_PX) sample *= 2
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                        android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+            }
+            val bitmap = outcome.getOrNull()
+            then(bitmap, if (bitmap == null) CoreStrings.get(R.string.core_attachment_preview_failed) { "This image could not be shown." } else null)
         }
     }
 

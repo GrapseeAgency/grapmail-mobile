@@ -290,6 +290,8 @@
     <string name="core_attachment_account_changed_save">The account changed before this file could be saved.</string>
     <string name="core_attachment_saved_to">Saved to %1$s</string>
     <string name="core_attachment_download_failed">This attachment could not be downloaded.</string>
+    <string name="core_attachment_preview_failed">This image could not be shown.</string>
+    <string name="core_attachment_preview_unsupported">This file cannot be previewed here.</string>
     <string name="core_sign_in_to_open">Sign in again to open this.</string>
     <string name="core_attachment_account_changed_open">The account changed before this file could be opened.</string>
     <string name="core_attachment_opened">Opened.</string>

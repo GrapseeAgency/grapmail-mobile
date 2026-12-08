@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -607,6 +608,12 @@ private fun ThreadMessageCard(
 ) {
     val palette = LocalPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    // The in-app picture preview: which attachment is decoded, the bitmap
+    // itself, and the last refusal. Keyed on the message for the same reason
+    // the notes below are - the reader can step to another message in place.
+    var preview by remember(message.id) { mutableStateOf<Pair<MailAttachmentDto, android.graphics.Bitmap>?>(null) }
+    val previewing = remember(message.id) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    var previewError by remember(message.id) { mutableStateOf<String?>(null) }
     var showUnsub by androidx.compose.runtime.remember { mutableStateOf(false) }
     // Keyed on the message, because the reader can now step to a neighbouring
     // message without leaving this composition: a note that belonged to the
@@ -965,7 +972,56 @@ private fun ThreadMessageCard(
                     horizontalGap = 8.dp, verticalGap = 6.dp) {
                     files.forEach { a ->
                         androidx.compose.runtime.key(a.id) {
-                            AttachmentRow(vm, a, busy = downloading[a.id] == true, notice = notice[a.id], onDownload = { onDownload(a) })
+                            AttachmentRow(
+                                vm, a,
+                                busy = downloading[a.id] == true,
+                                notice = notice[a.id],
+                                onDownload = { onDownload(a) },
+                                onPreview = if (com.grapsee.grapmail.data.isPreviewableImage(a.mimeType)) { {
+                                    previewing[a.id] = true
+                                    vm.previewAttachment(a) { bitmap, error ->
+                                        previewing.remove(a.id)
+                                        if (bitmap != null) preview = a to bitmap else previewError = error
+                                    }
+                                } } else null,
+                                previewing = previewing[a.id] == true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        previewError?.let {
+            Text(it, fontSize = 11.sp, color = palette.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+
+        // The in-app picture: the bytes are the message's own attachment, drawn
+        // as a bitmap. SVG and anything else non-raster never reaches here
+        // (AttachmentKind), so nothing sender-authored is ever rendered as a
+        // document. Saving is still one tap away.
+        preview?.let { (a, bitmap) ->
+            androidx.compose.ui.window.Dialog(onDismissRequest = { preview = null }) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(palette.card).padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(a.name ?: stringResource(R.string.mail_attachment), fontSize = 14.sp,
+                            color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { preview = null }) {
+                            Text(stringResource(R.string.mail_common_close))
+                        }
+                    }
+                    androidx.compose.foundation.Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = a.name,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        androidx.compose.material3.TextButton(onClick = { preview = null; onDownload(a) }) {
+                            Text(stringResource(R.string.mail_attachment_download))
                         }
                     }
                 }
@@ -1107,6 +1163,9 @@ private fun AttachmentRow(
     busy: Boolean,
     notice: String?,
     onDownload: () -> Unit,
+    /** Set for raster images: tapping the row shows them in the app. */
+    onPreview: (() -> Unit)? = null,
+    previewing: Boolean = false,
 ) {
     val palette = LocalPalette.current
     // Fetched into the preview cache when the expanded message shows the row
@@ -1118,6 +1177,7 @@ private fun AttachmentRow(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.card)
                 .border(1.dp, palette.border, RoundedCornerShape(12.dp))
                 .attachmentDragSource(a, dragFile)
+                .then(if (onPreview != null) Modifier.clickable(onClick = onPreview) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1136,6 +1196,8 @@ private fun AttachmentRow(
             }
             if (busy) {
                 Text(stringResource(R.string.mail_common_saving), fontSize = 12.sp, color = palette.textTertiary)
+            } else if (previewing) {
+                Text(stringResource(R.string.mail_common_loading), fontSize = 12.sp, color = palette.textTertiary)
             } else {
                 Icon(GrapGlyph.Download.vector, stringResource(R.string.mail_attachment_download), tint = palette.primarySolid,
                     modifier = Modifier.size(20.dp).clip(CircleShape).clickable(onClick = onDownload).padding(2.dp))
