@@ -209,8 +209,8 @@ object CampaignSpecParser {
                 ?.takeIf { MAIL_ID.matches(it) && mailboxAllowed }
                 ?.let { id ->
                     when (dto.action.operation) {
-                        "archive" -> CampaignAction.MailboxOperation(MailboxOperation.ARCHIVE, id)
-                        "read" -> CampaignAction.MailboxOperation(MailboxOperation.READ, id)
+                        "archive" -> CampaignAction.MailboxAction(MailboxOperation.ARCHIVE, id)
+                        "read" -> CampaignAction.MailboxAction(MailboxOperation.READ, id)
                         else -> null
                     }
                 }
@@ -315,7 +315,7 @@ sealed interface CampaignAction {
     data class OpenMail(val messageId: String) : CampaignAction
     data object Dismiss : CampaignAction
     data class Acknowledge(val eventId: String?) : CampaignAction
-    data class MailboxOperation(val operation: MailboxOperation, val messageId: String) : CampaignAction
+    data class MailboxAction(val operation: MailboxOperation, val messageId: String) : CampaignAction
 }
 
 enum class MailboxOperation { ARCHIVE, READ }

@@ -151,7 +151,7 @@ class CampaignActionReceiver : BroadcastReceiver() {
                     is CampaignAction.OpenPlayStore -> { putExtra(EXTRA_KIND, "open_play_store"); putExtra(EXTRA_PACKAGE, action.packageName) }
                     is CampaignAction.OpenScreen -> { putExtra(EXTRA_KIND, "open_screen"); putExtra(EXTRA_SCREEN, action.screen.wire) }
                     is CampaignAction.OpenMail -> { putExtra(EXTRA_KIND, "open_mail"); putExtra(EXTRA_MESSAGE_ID, action.messageId) }
-                    is CampaignAction.MailboxOperation -> {
+                    is CampaignAction.MailboxAction -> {
                         putExtra(EXTRA_KIND, "mail_action")
                         putExtra(EXTRA_MESSAGE_ID, action.messageId)
                         putExtra(EXTRA_OPERATION, action.operation.wire)
