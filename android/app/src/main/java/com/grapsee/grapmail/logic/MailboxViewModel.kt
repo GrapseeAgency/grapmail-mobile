@@ -2528,6 +2528,8 @@ class MailboxViewModel @JvmOverloads constructor(
         val allowImages: Boolean = false,
         val loading: Boolean = false,
         val error: String? = null,
+        /** Gmail would clip this message; the reader says so instead of pretending. */
+        val gmailClipped: Boolean = false,
     )
 
     private val formattedBodyCache = android.util.LruCache<String, BodyRender>(24)
@@ -2557,6 +2559,7 @@ class MailboxViewModel @JvmOverloads constructor(
                 bodyText = response.bodyText,
                 blockedImages = response.blockedImages,
                 allowImages = allowImages,
+                gmailClipped = response.gmailClipped,
                 error = if (response.hasHtml && response.bodyHtml.isNullOrBlank() && response.bodyText.isNullOrBlank())
                     CoreStrings.get(R.string.core_reader_formatted_empty) { "The formatted body was empty." } else null,
             )

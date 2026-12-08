@@ -360,9 +360,14 @@ struct MailBodyResponse: Decodable {
     var bodyText: String?
     var blockedImages = 0
     var hasHtml = false
+    /// UTF-8 bytes of the HTML part, the figure Gmail measures.
+    var sizeBytes = 0
+    /// The backend's verdict: Gmail would clip this message at ~102 KB.
+    var gmailClipped = false
 
     private enum CodingKeys: String, CodingKey {
         case draftHtml, success, bodyHtml, html, bodyText, text, blockedImages, remoteImageCount, hasHtml
+        case sizeBytes, gmailClipped
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -372,6 +377,8 @@ struct MailBodyResponse: Decodable {
         bodyText = c.lenientOpt(.bodyText) ?? c.lenientOpt(.text)
         blockedImages = c.lenientOpt(.blockedImages) ?? c.lenient(.remoteImageCount, 0)
         hasHtml = c.lenient(.hasHtml, !(bodyHtml?.isEmpty ?? true))
+        sizeBytes = c.lenientOpt(.sizeBytes) ?? 0
+        gmailClipped = c.lenient(.gmailClipped, false)
     }
 }
 

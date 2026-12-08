@@ -922,6 +922,11 @@ private fun ThreadMessageCard(
                 }
                 Spacer(Modifier.height(10.dp))
             }
+            if (formatted?.gmailClipped == true) {
+                Text(stringResource(R.string.mail_thread_large_message_note),
+                    fontSize = 11.sp, color = palette.textSecondary)
+                Spacer(Modifier.height(8.dp))
+            }
             if (formatted?.html != null) {
                 HtmlMailBody(
                     html = formatted.html,

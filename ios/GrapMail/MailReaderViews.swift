@@ -1105,6 +1105,13 @@ private struct ThreadMessageCard: View {
     }
 
     @ViewBuilder private var imagesGate: some View {
+        if let render = formattedBody, render.gmailClipped {
+            Text("This message is very large and may be clipped by Gmail. The full message is still stored here.")
+                .gmFont(11).foregroundColor(GM.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 6)
+                .accessibilityIdentifier("mail-gmail-clipped-note")
+        }
         if let render = formattedBody, render.blockedImages > 0, !render.allowImages {
             // The button moves under the sentence at the accessibility sizes.
             GMAdaptiveStack(spacing: 8) {

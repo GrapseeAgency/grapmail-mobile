@@ -328,6 +328,10 @@ data class MailBodyResponse(
     @kotlinx.serialization.json.JsonNames("blockedImages", "remoteImageCount")
     val blockedImages: Int = 0,
     val hasHtml: Boolean = !bodyHtml.isNullOrBlank(),
+    /** UTF-8 bytes of the HTML part, the figure Gmail measures. */
+    val sizeBytes: Long = 0,
+    /** The backend's verdict: Gmail would clip this message at ~102 KB. */
+    val gmailClipped: Boolean = false,
 )
 
 /**

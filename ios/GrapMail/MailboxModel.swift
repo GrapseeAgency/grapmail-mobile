@@ -1951,6 +1951,8 @@ final class MailboxModel: ObservableObject {
         let blockedImages: Int
         let allowImages: Bool
         let error: String?
+        /// Gmail would clip this message; the reader says so instead of pretending.
+        var gmailClipped = false
     }
 
     private final class CachedBody {
@@ -1981,7 +1983,8 @@ final class MailboxModel: ObservableObject {
             let missingFormattedBody = response.hasHtml && html == nil && response.bodyText?.nilIfBlank() == nil
             let render = BodyRender(html: html, bodyText: response.bodyText,
                                     blockedImages: response.blockedImages,
-                                    allowImages: allowImages, error: missingFormattedBody ? String(localized: "The formatted body was empty.") : nil)
+                                    allowImages: allowImages, error: missingFormattedBody ? String(localized: "The formatted body was empty.") : nil,
+                                    gmailClipped: response.gmailClipped)
             if !allowImages, render.error == nil {
                 let length = (html?.utf16.count ?? 0) + (response.bodyText?.utf16.count ?? 0)
                 if length <= 262_144 {

@@ -472,6 +472,7 @@
     <string name="mail_e2e_notice_title">End-to-end encrypted</string>
     <string name="mail_e2e_notice_body">Only you and the sender can read this. The server holds the sealed envelope and cannot open it. Unlocking this device\'s key opens the body below — a wrong passphrase and a message not sealed to this key each say so, and the ciphertext is never shown as a body.</string>
     <string name="mail_attachment">Attachment</string>
+    <string name="mail_thread_large_message_note">This message is very large and may be clipped by Gmail. The full message is still stored here.</string>
     <string name="mail_attachment_type_unknown">Type not recorded</string>
     <string name="mail_attachment_download">Download</string>
     <string name="mail_unsub_host_fallback">the sender\'s server</string>
