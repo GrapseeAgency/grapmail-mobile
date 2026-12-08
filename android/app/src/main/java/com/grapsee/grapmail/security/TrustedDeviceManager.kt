@@ -105,8 +105,10 @@ object TrustedDeviceManager {
                 token,
                 DeviceEnrollRequest(
                     installationId = com.grapsee.grapmail.data.DeviceId.value,
+                    platform = "android",
                     publicKey = publicKey,
                     displayName = DeviceKeyManager.deviceDisplayName(),
+                    keyAlgorithm = DeviceKeyManager.KEY_ALGORITHM,
                 ),
             )
             preferences.edit()

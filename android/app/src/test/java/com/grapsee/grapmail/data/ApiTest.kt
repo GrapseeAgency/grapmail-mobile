@@ -87,6 +87,29 @@ class ApiTest {
     }
 
     @Test
+    fun deviceEnrollmentSendsTheFieldsTheServerRequiresEvenAtTheirDefaults() = runBlocking {
+        // The encoder omits defaulted fields. `platform` and `keyAlgorithm`
+        // used to have Kotlin defaults, so they never reached the server:
+        // enrollment answered 400 "platform must be android or ios", and the
+        // stored key algorithm fell back to the server's ed25519 default,
+        // which cannot verify this device's EC key. This pins both on the wire.
+        server.enqueue(json(200, """{"success":true,"device":{"id":"dev-1"}}"""))
+        Api.enrollDevice(
+            "t",
+            DeviceEnrollRequest(
+                installationId = "install-1",
+                platform = "android",
+                publicKey = "a".repeat(120),
+                displayName = "Pixel",
+                keyAlgorithm = "es256",
+            ),
+        )
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("android", sent["platform"]!!.jsonPrimitive.content)
+        assertEquals("es256", sent["keyAlgorithm"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun notificationSettingsAreSentWholeInsideASparsePatch() = runBlocking {
         server.enqueue(json(200, """{"success":true}"""))
         Api.patchProfile("t", ProfilePatch(settings = ProfileSettingsPatch(notifications = NotificationSettingsDto(mode = "none"))))

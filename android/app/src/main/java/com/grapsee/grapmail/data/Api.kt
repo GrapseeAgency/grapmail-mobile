@@ -765,14 +765,24 @@ private fun apiErrorMessage(status: Int, code: String?): String = when (code) {
 // must use, and `installationId` is the same x-device-id value every call here
 // already carries as a header.
 
-/** POST /grapsee/auth/devices/enroll — the enroll body, an upsert keyed on installationId. */
+/**
+ * POST /grapsee/auth/devices/enroll — the enroll body, an upsert keyed on installationId.
+ *
+ * Every field is REQUIRED and has no Kotlin default on purpose. The JSON
+ * encoder ([Api.json]) runs with `encodeDefaults = false`, so a defaulted
+ * field is omitted from the wire entirely: `platform` never reached the
+ * server (which answered 400 "platform must be android or ios"), and
+ * `keyAlgorithm` fell back to the server's `ed25519` default, which cannot
+ * verify this device's EC P-256 signatures. Passing them explicitly is what
+ * makes them travel.
+ */
 @Serializable data class DeviceEnrollRequest(
     val installationId: String,
-    val platform: String = "android",
+    val platform: String,
     /** Base64 SPKI DER. The PRIVATE half has no field to travel in, by construction. */
     val publicKey: String,
     val displayName: String,
-    val keyAlgorithm: String = "es256",
+    val keyAlgorithm: String,
 )
 
 /** One row of GET /grapsee/auth/devices. `trustState` is the server's own verdict. */
