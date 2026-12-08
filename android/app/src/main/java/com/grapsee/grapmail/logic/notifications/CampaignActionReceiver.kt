@@ -95,7 +95,18 @@ class CampaignActionReceiver : BroadcastReceiver() {
             }
             "acknowledge" -> {
                 NotificationManagerCompat.from(app).cancel(tag, NOTIFICATION_ID)
-                receipt(app, campaignId, "acknowledged")
+                val eventId = intent.getStringExtra(EXTRA_EVENT_ID)?.takeIf { SAFE_ID.matches(it) }
+                if (eventId != null) {
+                    // The same endpoint the security hub and the security
+                    // notification's "This was me" use; the receipt follows it.
+                    PushSync.scope.launch {
+                        val session = SessionStore.snapshot(app) ?: return@launch
+                        runCatching { Api.acknowledgeSecurityEvent(session.token, eventId) }
+                        runCatching { Api.notificationReceipt(session.token, campaignId, "acknowledged") }
+                    }
+                } else {
+                    receipt(app, campaignId, "acknowledged")
+                }
             }
             "dismiss" -> {
                 NotificationManagerCompat.from(app).cancel(tag, NOTIFICATION_ID)
@@ -132,6 +143,7 @@ class CampaignActionReceiver : BroadcastReceiver() {
         private const val EXTRA_SCREEN = "grapmail.screen"
         private const val EXTRA_MESSAGE_ID = "grapmail.messageId"
         private const val EXTRA_OPERATION = "grapmail.operation"
+        private const val EXTRA_EVENT_ID = "grapmail.eventId"
         private const val EXTRA_TAG = "grapmail.tag"
         private const val NOTIFICATION_ID = 4400
         private val SAFE_ID = Regex("^[A-Za-z0-9_.:-]{1,64}$")
@@ -156,7 +168,10 @@ class CampaignActionReceiver : BroadcastReceiver() {
                         putExtra(EXTRA_MESSAGE_ID, action.messageId)
                         putExtra(EXTRA_OPERATION, action.operation.wire)
                     }
-                    is CampaignAction.Acknowledge -> putExtra(EXTRA_KIND, "acknowledge")
+                    is CampaignAction.Acknowledge -> {
+                        putExtra(EXTRA_KIND, "acknowledge")
+                        putExtra(EXTRA_EVENT_ID, action.eventId)
+                    }
                     CampaignAction.Dismiss -> putExtra(EXTRA_KIND, "dismiss")
                 }
             }
