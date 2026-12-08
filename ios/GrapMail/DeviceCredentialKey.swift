@@ -97,8 +97,9 @@ enum DeviceCredentialKey {
         if let cached { return cached }
 
         var item: CFTypeRef?
-        if SecItemCopyMatching(baseQuery() as CFDictionary, &item) == errSecSuccess,
-           let existing = item as? SecKey {
+        if SecItemCopyMatching(baseQuery() as CFDictionary, &item) == errSecSuccess, let item {
+            // The query asks for a key ref, so the CFTypeRef is a SecKey.
+            let existing = item as! SecKey
             cached = existing
             return existing
         }
