@@ -25,7 +25,7 @@ final class DeviceCredentialTests: XCTestCase {
                        kSecAttrKeyTypeECSECPrimeRandom as String)
         XCTAssertEqual(attributes[kSecAttrKeySizeInBits as String] as? Int, 256)
 
-        let privateAttributes = try XCTUnwrap(attributes[kSecAttrPrivateKeyAttrs as String] as? [String: Any])
+        let privateAttributes = try XCTUnwrap(attributes[kSecPrivateKeyAttrs as String] as? [String: Any])
         XCTAssertNotNil(privateAttributes[kSecAttrAccessControl as String],
                         "the biometric access control is attached to the private key")
         XCTAssertEqual(privateAttributes[kSecAttrIsPermanent as String] as? Bool, true)
@@ -37,7 +37,7 @@ final class DeviceCredentialTests: XCTestCase {
         let attributes = DeviceCredentialKey.generationAttributes(
             accessControl: nil, secureEnclave: false)
         XCTAssertNil(attributes[kSecAttrTokenID as String])
-        let privateAttributes = attributes[kSecAttrPrivateKeyAttrs as String] as? [String: Any]
+        let privateAttributes = attributes[kSecPrivateKeyAttrs as String] as? [String: Any]
         XCTAssertEqual(privateAttributes?[kSecAttrAccessible as String] as? String,
                        kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
         XCTAssertNil(privateAttributes?[kSecAttrAccessControl as String])
