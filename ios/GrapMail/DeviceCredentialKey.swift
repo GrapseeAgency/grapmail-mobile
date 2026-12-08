@@ -145,7 +145,7 @@ enum DeviceCredentialKey {
     /// until the person answers, and blocking the main thread there would
     /// freeze the very UI that shows the prompt.
     static func sign(_ data: Data) async -> Data? {
-        await withCheckedContinuation { continuation in
+        await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
             DispatchQueue.global(qos: .userInitiated).async {
                 guard let key = privateKey() else {
                     continuation.resume(returning: nil)

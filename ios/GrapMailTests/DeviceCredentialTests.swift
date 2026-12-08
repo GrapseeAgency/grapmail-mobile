@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import Security
 @testable import GrapMail
 
 /// The hardware-backed device credential's contract, pinned without needing
