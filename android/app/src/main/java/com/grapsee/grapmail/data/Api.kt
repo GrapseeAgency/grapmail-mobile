@@ -1923,7 +1923,7 @@ object Api {
     }
 
     suspend fun deleteAvatar(token: String): AvatarResponse {
-        val req = authed("$AVATAR_AUTH/account/avatar", token).delete().build()
+        val req = authed("$AVATAR_AUTH/account/avatar", token).delete().header("Content-Type", "application/json").build()
         return read(req) { decodeResponse<AvatarResponse>(it) }
     }
 
@@ -2030,7 +2030,7 @@ object Api {
 
     suspend fun revokeSession(token: String, id: String): ProfileResponse {
         val url = "$AUTH/account/sessions?id=" + URLEncoder.encode(id, "UTF-8")
-        val response = read(authed(url, token).delete().build()) { decodeResponse<ProfileResponse>(it) }
+        val response = read(authed(url, token).delete().header("Content-Type", "application/json").build()) { decodeResponse<ProfileResponse>(it) }
         if (!response.success) throw ApiException(200, response.code, response.error ?: response.message
             ?: CoreStrings.get(R.string.seccenter_remove_failed) { "Could not remove this device." })
         return response
@@ -2384,7 +2384,7 @@ object Api {
 
     /** DELETE /passkeys/:id — one credential leaves the account's list. */
     suspend fun deletePasskey(token: String, id: String): PasskeyDeleteResponse {
-        val request = authed("$AUTH/passkeys/${enc(id)}", token).delete().build()
+        val request = authed("$AUTH/passkeys/${enc(id)}", token).delete().header("Content-Type", "application/json").build()
         val (status, body) = execute(request)
         if (status >= 400) fail(status, body)
         return decodeResponse<PasskeyDeleteResponse>(body)
@@ -2526,7 +2526,7 @@ object Api {
 
     /** `DELETE /grapmail/e2e-recovery`. */
     suspend fun e2eRecoveryRemove(token: String): E2eRecoveryResponse =
-        read(authed("$MAIL/e2e-recovery", token).delete().build()) { decodeResponse(it) }
+        read(authed("$MAIL/e2e-recovery", token).delete().header("Content-Type", "application/json").build()) { decodeResponse(it) }
 
     /** The latest import from another provider, or null (backend lib/imap-import/job.ts). */
     suspend fun importStatus(token: String): ImportJobResponse =
@@ -2652,14 +2652,18 @@ object Api {
     }
 
     /** Permanent destruction. Valid only from Trash — see [MailAction]. */
+    // DELETE carries the JSON media type even with no body. The gateway's
+    // form-CSRF rule treats a bodyless request without a content type as a
+    // text/plain form post and refuses it with 403; a JSON type states what
+    // this is - an API call - and is the fix that does not need a deploy.
     suspend fun mailDeletePermanent(token: String, id: String) {
-        val (status, body) = execute(authed("$MAIL/message/${enc(id)}", token).delete().build())
+        val (status, body) = execute(authed("$MAIL/message/${enc(id)}", token).delete().header("Content-Type", "application/json").build())
         if (status >= 400 || !decodeResponse<MailMessageResponse>(body).success) fail(status, body)
     }
 
     /** Remove the saved draft after the server accepts its replacement. */
     suspend fun mailDeleteMessage(token: String, id: String) {
-        val (status, body) = execute(authed("$MAIL/message/${enc(id)}?draft=1", token).delete().build())
+        val (status, body) = execute(authed("$MAIL/message/${enc(id)}?draft=1", token).delete().header("Content-Type", "application/json").build())
         if (status >= 400 || !decodeResponse<MailMessageResponse>(body).success) fail(status, body)
     }
 
@@ -2678,7 +2682,7 @@ object Api {
      * `scheduled_at` and the row stops being mail the worker will deliver.
      */
     suspend fun mailScheduledCancel(token: String, id: String) {
-        val (status, body) = execute(authed("$MAIL/scheduled/${enc(id)}", token).delete().build())
+        val (status, body) = execute(authed("$MAIL/scheduled/${enc(id)}", token).delete().header("Content-Type", "application/json").build())
         if (status >= 400 || !decodeResponse<MailScheduledResponse>(body).success) fail(status, body)
     }
 
@@ -2816,7 +2820,7 @@ object Api {
     }
 
     suspend fun mailDeleteLabel(token: String, id: String) {
-        executeVoid(authed("$MAIL/labels/${enc(id)}", token).delete().build())
+        executeVoid(authed("$MAIL/labels/${enc(id)}", token).delete().header("Content-Type", "application/json").build())
     }
 
     /**
@@ -2837,7 +2841,7 @@ object Api {
 
     suspend fun mailLabelDetach(token: String, messageId: String, labelId: String) {
         executeVoid(authed("$MAIL/labels/message/${enc(messageId)}/${enc(labelId)}", token)
-            .delete().build())
+            .delete().header("Content-Type", "application/json").build())
     }
 
     suspend fun mailAliases(token: String): MailAliasesResponse =
@@ -2868,7 +2872,7 @@ object Api {
      * and the server decodes it back and lower-cases it before the delete.
      */
     suspend fun mailDeleteAlias(token: String, address: String): MailAliasDeleteResponse {
-        val req = authed("$MAIL/aliases/${enc(address)}", token).delete().build()
+        val req = authed("$MAIL/aliases/${enc(address)}", token).delete().header("Content-Type", "application/json").build()
         return read(req) { decodeResponse(it) }
     }
 
@@ -2878,7 +2882,7 @@ object Api {
      * caller's own rows, so this can only ever be one of the account's files.
      */
     suspend fun mailDeleteAttachment(token: String, id: String): MailAttachmentDeleteResponse {
-        val req = authed("$MAIL/attachments/${enc(id)}", token).delete().build()
+        val req = authed("$MAIL/attachments/${enc(id)}", token).delete().header("Content-Type", "application/json").build()
         return read(req) { decodeResponse(it) }
     }
 
@@ -2910,7 +2914,7 @@ object Api {
     }
 
     suspend fun mailE2eUnpublish(token: String): MailE2eUnpublishResponse {
-        val req = authed("$MAIL/e2e/keys", token).delete().build()
+        val req = authed("$MAIL/e2e/keys", token).delete().header("Content-Type", "application/json").build()
         return read(req) { decodeResponse(it) }
     }
 
@@ -3102,7 +3106,7 @@ object Api {
         token: String, sender: String, scope: MailSenderScope,
     ): MailScreenerDecisionResponse {
         val url = "$MAIL/screener/decision?scope=${enc(scope.apiValue)}&sender=${enc(sender)}"
-        return read(authed(url, token).delete().build()) { decodeResponse(it) }
+        return read(authed(url, token).delete().header("Content-Type", "application/json").build()) { decodeResponse(it) }
     }
 }
 
