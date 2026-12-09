@@ -2048,3 +2048,5 @@
 "Not selected" = "Not selected";
 "We couldn't check this sign-in just now." = "We couldn't check this sign-in just now.";
 "We couldn't check that device just now. Try again, or change your password to end any other session." = "We couldn't check that device just now. Try again, or change your password to end any other session.";
+"An alias delivers into the same mailbox under a second address. Mail you send from this app still goes out from your main address." = "An alias delivers into the same mailbox under a second address. Mail you send from this app still goes out from your main address.";
+"An alias delivers into the same mailbox under a second address. It is for incoming mail; this app sends from your main address." = "An alias delivers into the same mailbox under a second address. It is for incoming mail; this app sends from your main address.";

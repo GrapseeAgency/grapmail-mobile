@@ -843,7 +843,7 @@ struct AddressesView: View {
                         .background(RoundedRectangle(cornerRadius: 10).fill(GM.bgTinted))
                         .accessibilityIdentifier("gm-primary-address")
                     AccountSectionLabel(text: "Email aliases")
-                    Text("An alias delivers into the same mailbox under a second address, and you can choose it as the sender.")
+                    Text("An alias delivers into the same mailbox under a second address. Mail you send from this app still goes out from your main address.")
                         .gmFont(12).foregroundColor(GM.textTertiary)
                     AccountAddRow(hint: "A label — business, family…", value: $label,
                                   busy: vm.state.busy, marker: "gm-add-alias") {
@@ -1738,7 +1738,7 @@ struct SupportView: View {
         (String(localized: "Why can I not create an account for someone under 13?"),
          String(localized: "GrapMail holds an address that can receive mail from anyone, so the account requires an age of at least 13. The birthday you enter is checked against that rule.")),
         (String(localized: "What is an alias for?"),
-         String(localized: "An alias delivers into the same mailbox under a second address, and can be chosen as the sender. Useful when you want to write as “business” without a second account.")),
+         String(localized: "An alias delivers into the same mailbox under a second address. It is for incoming mail; this app sends from your main address.")),
         (String(localized: "Mail I was expecting never arrived."),
          String(localized: "In order: check the sending address was spelled exactly, look in Spam and Trash under “Others”, then check that the sender is not on the suppression list because they unsubscribed earlier. If the mailbox is connected and the message is still missing, the mail server has to be involved. That is a support matter.")),
     ]
