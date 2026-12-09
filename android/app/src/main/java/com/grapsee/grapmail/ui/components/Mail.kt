@@ -531,27 +531,22 @@ fun MessageRow(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(sender, fontSize = 15.sp, fontWeight = senderWeight, color = palette.textPrimary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(message.subjectOrNone, fontSize = 14.sp, fontWeight = subjectWeight, color = palette.textPrimary,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-
+                    // Subject and snippet share one line, the way a mail list
+                    // reads: two lines of text per row, never three. The
+                    // subject keeps its weight and colour and the snippet its
+                    // muted one, and each is ellipsized rather than wrapped.
                     val snippet = message.snippet?.takeIf { !compact && it.isNotBlank() }
-                    if (stacked) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(message.subjectOrNone, fontSize = 14.sp, fontWeight = subjectWeight,
+                            color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
                         if (snippet != null) {
-                            Text(snippet, fontSize = 13.sp, color = palette.textSecondary,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(snippet, fontSize = 13.sp, color = palette.textSecondary, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
                         status()
-                        if (chipCode != null) SignInCodeChip(chipCode, Modifier.padding(top = 4.dp))
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (snippet != null) {
-                                Text(snippet, fontSize = 13.sp, color = palette.textSecondary, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            }
-                            status()
-                            if (chipCode != null) SignInCodeChip(chipCode)
-                        }
+                        if (chipCode != null) SignInCodeChip(chipCode)
                     }
                 }
             }
