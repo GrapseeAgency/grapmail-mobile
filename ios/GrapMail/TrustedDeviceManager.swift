@@ -68,6 +68,8 @@ final class TrustedDeviceManager {
     }
 
     private static let ledgerKey = "grapmail.trusted-devices.enrolled"
+    /// One credential proof at a time (see `enroll`).
+    private var provingCredential = false
     /// Session-change observer, installed once from the app delegate.
     private var observer: NSObjectProtocol?
 
@@ -115,7 +117,13 @@ final class TrustedDeviceManager {
             // The trusted row exists; only the hardware proof is outstanding.
             // Retrying it here is the promise the dismiss path makes, and
             // re-enrolling would rewrite the row and log another
-            // device_enrolled event for nothing.
+            // device_enrolled event for nothing. One proof at a time: the
+            // launch pass and a sign-in notification can race, and two
+            // biometric prompts for one fact would be worse than a skipped one
+            // (the next trigger retries).
+            guard !provingCredential else { return }
+            provingCredential = true
+            defer { provingCredential = false }
             guard let bearer = await ApiClient.pushBearer(for: email) else { return }
             await proveCredential(account: email, token: bearer)
         case .enroll:
