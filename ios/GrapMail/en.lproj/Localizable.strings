@@ -2010,3 +2010,36 @@
 /* MARK: Round 8 — B (compose recipient label) */
 /* Compose: the label before the recipients field, as in "To: someone@example.com". Not the "to" of a time range (quiet hours keep the "To" key). */
 "compose.to" = "To";
+
+/* MARK: - Localisation audit: literals used in Swift that had no English entry here.
+   Added without touching any existing key; the other locales keep falling back to English. */
+"Attach an image" = "Attach an image";
+"Bring in messages from another mailbox" = "Bring in messages from another mailbox";
+"Browse GrapMail help" = "Browse GrapMail help";
+"Cc and Bcc" = "Cc and Bcc";
+"Choose whether to hold mail from unfamiliar senders" = "Choose whether to hold mail from unfamiliar senders";
+"Collapsed" = "Collapsed";
+"Expanded" = "Expanded";
+"Flag tracking pixels and hold remote images unless you’ve chosen to load them automatically." = "Flag tracking pixels and hold remote images unless you’ve chosen to load them automatically.";
+"GrapMail could not confirm the send. Check Sent or Scheduled before retrying." = "GrapMail could not confirm the send. Check Sent or Scheduled before retrying.";
+"GrapMail uses your account and mailbox data to operate the service. Read about account data, notifications, remote images and deletion in the Privacy Policy." = "GrapMail uses your account and mailbox data to operate the service. Read about account data, notifications, remote images and deletion in the Privacy Policy.";
+"I agree to the Terms of Service and Privacy Policy" = "I agree to the Terms of Service and Privacy Policy";
+"Import progress could not be refreshed." = "Import progress could not be refreshed.";
+"Messages you’ve set to send later" = "Messages you’ve set to send later";
+"Open a support case" = "Open a support case";
+"Read mail from other email accounts" = "Read mail from other email accounts";
+"Review new senders" = "Review new senders";
+"Set up private, end-to-end encrypted mail" = "Set up private, end-to-end encrypted mail";
+"Signatures, automatic replies and inbox display" = "Signatures, automatic replies and inbox display";
+"That message could not be deleted." = "That message could not be deleted.";
+"The change could not be saved. Try again." = "The change could not be saved. Try again.";
+"The draft files were not saved." = "The draft files were not saved.";
+"The draft was not saved." = "The draft was not saved.";
+"The import could not be stopped." = "The import could not be stopped.";
+"This cannot be undone." = "This cannot be undone.";
+"This mailbox has no extra addresses." = "This mailbox has no extra addresses.";
+"This message is very large and may be clipped by Gmail. The full message is still stored here." = "This message is very large and may be clipped by Gmail. The full message is still stored here.";
+"Track a support case" = "Track a support case";
+"Write your message" = "Write your message";
+"Writing & inbox" = "Writing & inbox";
+"Your main address and any extras" = "Your main address and any extras";
