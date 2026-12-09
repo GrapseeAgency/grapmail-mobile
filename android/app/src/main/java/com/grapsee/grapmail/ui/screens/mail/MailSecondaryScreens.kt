@@ -765,6 +765,12 @@ fun MailSettingsScreen(
                     account.second ?: stringResource(R.string.mail_settings_not_reported), palette)
                 SettingRow(GrapGlyph.Clock.vector, stringResource(R.string.mail_settings_member_since),
                     account.third ?: stringResource(R.string.mail_settings_not_reported), palette)
+                // Which build is installed, visible on the phone. Without it a
+                // tester cannot tell a sideloaded new APK from the Play one
+                // that predates it, and "nothing changed" is unanswerable.
+                SettingRow(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_version),
+                    com.grapsee.grapmail.BuildConfig.VERSION_NAME + " (" + com.grapsee.grapmail.BuildConfig.VERSION_CODE + ")",
+                    palette)
                 SectionLabel(stringResource(R.string.mail_settings_sending), palette)
                 when {
                     aliases.read == com.grapsee.grapmail.data.AssignmentsRead.Reading ||
