@@ -341,7 +341,7 @@ struct MailboxView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Clear search", tableName: "R9Mailbox",
+                .accessibilityLabel(Text("Clear search",
                                          comment: "VoiceOver label of the button that empties the mailbox search field"))
                 .accessibilityIdentifier("mail-search-clear")
             }

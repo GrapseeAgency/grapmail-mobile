@@ -394,9 +394,9 @@ struct MessageRow: View, Equatable {
 
                 // Spoken as a state, not as "checkmark square fill".
                 .accessibilityLabel(selected
-                    ? Text("Selected", tableName: "R9Mailbox",
+                    ? Text("Selected",
                            comment: "VoiceOver: this message is picked in multi-select")
-                    : Text("Not selected", tableName: "R9Mailbox",
+                    : Text("Not selected",
                            comment: "VoiceOver: this message is not picked in multi-select"))
         }
     }
