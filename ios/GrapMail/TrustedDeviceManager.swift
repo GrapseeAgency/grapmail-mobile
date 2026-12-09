@@ -39,9 +39,32 @@ final class TrustedDeviceManager {
     static let shared = TrustedDeviceManager()
 
     /// Ledger: account email (lowercased) → what was enrolled from this install.
+    /// `credentialProven` is optional so a ledger written by an older build
+    /// still decodes; nil means "not proven" (the safe reading).
     private struct Enrollment: Codable {
         let deviceId: String
         let installationId: String
+        var credentialProven: Bool?
+    }
+
+    /// What the ledger says is left to do for one account.
+    enum TrustedDeviceStep: Equatable {
+        case enroll
+        /// The server row exists; the hardware credential has not been proven
+        /// yet (a dismissed prompt, an offline challenge). Retried on its own.
+        case proveCredential
+        case done
+    }
+
+    /// The ledger is a memory of TWO facts: the row was enrolled from this
+    /// install, and the installation's hardware credential was proven against
+    /// it. Skipping on the first fact alone meant one dismissed biometric
+    /// prompt ended the proof for good, even though the comment promised the
+    /// next sign-in would retry. A missing flag (an older ledger) is not proof.
+    static func nextStep(ledgerInstallationId: String?, ledgerCredentialProven: Bool?,
+                         installationId: String) -> TrustedDeviceStep {
+        guard ledgerInstallationId == installationId else { return .enroll }
+        return ledgerCredentialProven == true ? .done : .proveCredential
     }
 
     private static let ledgerKey = "grapmail.trusted-devices.enrolled"
@@ -79,13 +102,28 @@ final class TrustedDeviceManager {
     /// ledger write after whichever lands makes every later pass a no-op.
     func enroll(account email: String) async {
         guard !email.isEmpty else { return }
-        if let done = Self.readLedger()?[email], done.installationId == DeviceId.value {
-            return  // already enrolled from this install
+        // The ledger is keyed by the lowercased address; one spelling here
+        // keeps a mixed-case caller from re-enrolling on every pass.
+        let email = email.lowercased()
+        let ledger = Self.readLedger()?[email]
+        switch Self.nextStep(ledgerInstallationId: ledger?.installationId,
+                             ledgerCredentialProven: ledger?.credentialProven,
+                             installationId: DeviceId.value) {
+        case .done:
+            return
+        case .proveCredential:
+            // The trusted row exists; only the hardware proof is outstanding.
+            // Retrying it here is the promise the dismiss path makes, and
+            // re-enrolling would rewrite the row and log another
+            // device_enrolled event for nothing.
+            guard let bearer = await ApiClient.pushBearer(for: email) else { return }
+            await proveCredential(account: email, token: bearer)
+        case .enroll:
+            // A ledger row from a previous install (Keychain/UserDefaults
+            // carried across a device migration) does not match the
+            // installation id the server saw — enroll again under this one.
+            await performEnroll(account: email)
         }
-        // A ledger row from a previous install (Keychain/UserDefaults carried
-        // across a device migration) does not match the installation id the
-        // server saw — enroll again under the current one.
-        await performEnroll(account: email)
     }
 
     /// Drop one account's ledger row. Nothing calls it today; a future
@@ -131,7 +169,7 @@ final class TrustedDeviceManager {
             guard response.success, let device = response.device else { return }
             recordInLedger(email: email, device: device)
             attestAfterEnrollment(token: bearer, deviceId: device.id)
-            proveCredential(token: bearer)
+            await proveCredential(account: email, token: bearer)
         } catch let error as ApiError {
             // A conflict for this installation id means the server's stored
             // public half cannot verify this device's signatures: rotate the
@@ -150,7 +188,7 @@ final class TrustedDeviceManager {
                 guard retried.success, let device = retried.device else { return }
                 recordInLedger(email: email, device: device)
                 attestAfterEnrollment(token: bearer, deviceId: device.id)
-                proveCredential(token: bearer)
+                await proveCredential(account: email, token: bearer)
             } catch {
                 // Still refused after rotation: leave it to the next sign-in.
             }
@@ -174,31 +212,48 @@ final class TrustedDeviceManager {
     }
 
     /// Bind the just-enrolled installation to the Secure Enclave key: ask for a
-    /// nonce, sign its TEXT, let the server verify. Best-effort by design — a
-    /// dismissed biometric prompt, a Simulator without an enclave, or a
-    /// network failure must leave the trusted-device row exactly as enrolled;
-    /// the next sign-in retries.
-    private func proveCredential(token: String) {
-        Task {
-            guard let publicKey = DeviceCredentialKey.publicKeySPKIBase64() else { return }
-            do {
-                let challenge = try await ApiClient.deviceCredentialChallenge(
-                    token: token, installationId: DeviceId.value, publicKey: publicKey)
-                guard challenge.success, let challengeId = challenge.challengeId,
-                      let nonce = challenge.nonce,
-                      let signature = await DeviceCredentialKey.sign(Data(nonce.utf8)) else { return }
-                _ = try await ApiClient.deviceCredentialVerify(
-                    token: token, challengeId: challengeId,
-                    signature: signature.base64EncodedString())
-            } catch {
-                // Recognition is a proof, never a gate on enrollment.
-            }
+    /// nonce, sign its TEXT, let the server verify, and only then record the
+    /// proof in the ledger. Best-effort by design — a dismissed biometric
+    /// prompt, a Simulator without an enclave, or a network failure must leave
+    /// the trusted-device row exactly as enrolled; the next sign-in retries
+    /// (the ledger keeps the proof outstanding until this succeeds).
+    private func proveCredential(account email: String, token: String) async {
+        guard let publicKey = DeviceCredentialKey.publicKeySPKIBase64() else { return }
+        do {
+            let challenge = try await ApiClient.deviceCredentialChallenge(
+                token: token, installationId: DeviceId.value, publicKey: publicKey)
+            guard challenge.success, let challengeId = challenge.challengeId,
+                  let nonce = challenge.nonce,
+                  let signature = await DeviceCredentialKey.sign(Data(nonce.utf8)) else { return }
+            let verified = try await ApiClient.deviceCredentialVerify(
+                token: token, challengeId: challengeId,
+                signature: signature.base64EncodedString())
+            guard verified.success, verified.verified else { return }
+            markCredentialProven(account: email)
+        } catch {
+            // Recognition is a proof, never a gate on enrollment.
         }
     }
 
     private func recordInLedger(email: String, device: TrustedDeviceDto) {
         var ledger = Self.readLedger() ?? [:]
-        ledger[email.lowercased()] = Enrollment(deviceId: device.id, installationId: DeviceId.value)
+        // A re-enroll after a key rotation invalidates any earlier proof: the
+        // credential row is bound to the installation, and the proof is only
+        // recorded again by the call that follows this one.
+        ledger[email.lowercased()] = Enrollment(deviceId: device.id, installationId: DeviceId.value,
+                                               credentialProven: false)
+        writeLedger(ledger)
+    }
+
+    /// The one fact the retry path reads: this install's credential was
+    /// verified against its trusted row.
+    private func markCredentialProven(account email: String) {
+        var ledger = Self.readLedger() ?? [:]
+        guard var entry = ledger[email.lowercased()],
+              entry.installationId == DeviceId.value,
+              entry.credentialProven != true else { return }
+        entry.credentialProven = true
+        ledger[email.lowercased()] = entry
         writeLedger(ledger)
     }
 

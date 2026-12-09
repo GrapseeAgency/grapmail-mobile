@@ -2046,3 +2046,5 @@
 "Clear search" = "Clear search";
 "Selected" = "Selected";
 "Not selected" = "Not selected";
+"We couldn't check this sign-in just now." = "We couldn't check this sign-in just now.";
+"We couldn't check that device just now. Try again, or change your password to end any other session." = "We couldn't check that device just now. Try again, or change your password to end any other session.";

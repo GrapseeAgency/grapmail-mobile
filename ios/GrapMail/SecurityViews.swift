@@ -1652,6 +1652,11 @@ struct SuspiciousSignInAlertView: View {
 
     @State private var event: ActivityDto?
     @State private var loaded = false
+    /// The activity read failed. A failed read is not "no event": the details
+    /// below would print "Not recorded" over fields nobody asked the server for.
+    @State private var loadFailed = false
+    /// Bumped by Try again; drives the `.task(id:)` read.
+    @State private var reload = 0
     @State private var ackError: String?
 
     var body: some View {
@@ -1669,6 +1674,14 @@ struct SuspiciousSignInAlertView: View {
                     .foregroundColor(GM.textPrimary)
                 if !loaded {
                     Text("Checking your account\u{2026}").gmFont(13).foregroundColor(GM.textSecondary)
+                } else if loadFailed {
+                    // The honest answer when the read died: nothing is known,
+                    // so nothing is claimed. "Not recorded" would say the
+                    // server answered and had no value.
+                    Text("We couldn't check this sign-in just now.")
+                        .gmFont(13).foregroundColor(GM.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    AccountLink(title: String(localized: "Try again", comment: "Link-style button (suspicious sign in alert screen)"), action: { reload += 1 })
                 } else {
                     // Never a guess: with no event the honest answer is "not
                     // recorded" / "not available", not "Just now", which could push
@@ -1706,11 +1719,17 @@ struct SuspiciousSignInAlertView: View {
                 }
             }
         }
-        .task {
+        .task(id: reload) {
+            loaded = false
+            loadFailed = false
             guard let token = SessionStore.token else { loaded = true; return }
             // The server already picked the suspicious sign-in; read that, not a
             // re-filter of the whole trail.
-            event = (try? await ApiClient.activity(token: token))?.suspiciousEvent
+            do {
+                event = try await ApiClient.activity(token: token).suspiciousEvent
+            } catch {
+                loadFailed = true
+            }
             loaded = true
         }
     }
@@ -1729,6 +1748,28 @@ struct SuspiciousSignInAlertView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 4)
     }
+}
+
+/// What the Secure My Account footer may claim once the session list and the
+/// activity read settle.
+///
+/// `couldNotCheck` is the case the screen used to be missing: both reads went
+/// through `try?`, so a failed request left an empty list and the screen said
+/// "That device is already signed out" — a statement about the account made
+/// from no answer at all. The Android twin had the same defect and was fixed
+/// in the same shape.
+enum SecureAccountFooter: Equatable {
+    case revoke
+    case checking
+    case alreadySignedOut
+    case couldNotCheck
+}
+
+func secureAccountFooter(checking: Bool, checkFailed: Bool, hasFlaggedSession: Bool) -> SecureAccountFooter {
+    // A live session is actionable even while the other read is still out.
+    if hasFlaggedSession { return .revoke }
+    if checking { return .checking }
+    return checkFailed ? .couldNotCheck : .alreadySignedOut
 }
 
 /// 20 — Secure My Account, per the reference: the suspicious sign-in spelled out
@@ -1751,8 +1792,16 @@ struct SecureMyAccountView: View {
     @State private var revokeError: String?
     @State private var sessionsLoaded = false
     @State private var alertKnown = false
+    /// One of the two reads failed. An empty list from a dead request is not
+    /// evidence the flagged device is gone, so the footer must not say it is.
+    @State private var checkFailed = false
 
     private var checking: Bool { !sessionsLoaded || !alertKnown }
+
+    private var footerState: SecureAccountFooter {
+        secureAccountFooter(checking: checking, checkFailed: checkFailed,
+                            hasFlaggedSession: flaggedSession != nil)
+    }
 
     // The live session on the flagged device, if any: what makes "Revoke This
     // Session" cut the intruder off now rather than being a second route to the list.
@@ -1763,16 +1812,18 @@ struct SecureMyAccountView: View {
 
     private func load() async {
         guard let token = SessionStore.token else { return }
-        if let list = try? await ApiClient.sessions(token: token) {
-            sessions = list.sessions
-        }
+        checkFailed = false
+        // Each read answers or fails on its own: a refused session list must
+        // not hide a live alert, and a refused activity read must not turn an
+        // unknown device into "already signed out".
+        do { sessions = try await ApiClient.sessions(token: token).sessions }
+        catch { checkFailed = true }
         // Settled either way. Inside the `if let`, a failed call left the flag
         // false forever and the screen sat on "Checking your account…" with no
-        // retry and no error — the rows below already answer a missing value
-        // honestly ("Not recorded" / "Not available"), so a failed fetch must
-        // land there, not on a spinner that never ends.
+        // retry and no error.
         sessionsLoaded = true
-        if let activity = try? await ApiClient.activity(token: token) {
+        do {
+            let activity = try await ApiClient.activity(token: token)
             // The server names the open alert; re-filtering would flag a dismissed
             // or stale sign-in as a break-in.
             let alert = activity.suspiciousEvent
@@ -1780,7 +1831,7 @@ struct SecureMyAccountView: View {
             alertDevice = alert?.device ?? ""
             alertIp = alert?.ip ?? ""
             flaggedDeviceId = alert?.deviceId ?? ""
-        }
+        } catch { checkFailed = true }
         alertKnown = true
     }
 
@@ -1824,17 +1875,30 @@ struct SecureMyAccountView: View {
             }
         } footer: {
             VStack(spacing: 6) {
-                if flaggedSession != nil {
+                switch footerState {
+                case .revoke:
                     GradientButton(title: String(localized: "Revoke This Session", comment: "Button title (secure my account screen)"), busy: revokeBusy, action: revokeFlagged)
                     if let revokeError {
                         Text(revokeError).gmFont(12).foregroundColor(GM.error)
                     }
                     OutlineActionButton(title: String(localized: "Change Password", comment: "Button title (secure my account screen)"), action: onChangePassword)
-                } else if !checking {
+                case .checking:
+                    EmptyView()
+                case .alreadySignedOut:
                     Text("That device is already signed out. Change your password to end any other session.")
                         .gmFont(12)
                         .foregroundColor(GM.textSecondary)
                         .multilineTextAlignment(.center)
+                    GradientButton(title: String(localized: "Change Password", comment: "Button title (secure my account screen)"), action: onChangePassword)
+                case .couldNotCheck:
+                    // The list came back empty because the read failed, not
+                    // because the device has no session. Say which one it is.
+                    Text("We couldn't check that device just now. Try again, or change your password to end any other session.")
+                        .gmFont(12)
+                        .foregroundColor(GM.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    AccountLink(title: String(localized: "Try again", comment: "Link-style button (secure my account screen)"), action: { Task { await load() } })
                     GradientButton(title: String(localized: "Change Password", comment: "Button title (secure my account screen)"), action: onChangePassword)
                 }
                 AccountLink(title: String(localized: "Back to Security Activity", comment: "Link-style button (secure my account screen)"), action: onBackToActivity)
