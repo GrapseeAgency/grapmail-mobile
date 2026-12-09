@@ -44,4 +44,30 @@ class DeviceTrustRulesTest {
         assertFalse(shouldAttemptEnrollment(alreadyEnrolled = true, explicit = false))
         assertTrue(shouldAttemptEnrollment(alreadyEnrolled = false, explicit = false))
     }
+
+    /**
+     * The action used to hide as soon as the enroll upsert wrote its ledger
+     * entry - even when the credential proof that follows it failed because a
+     * gated key had no Activity to prompt from. Nothing retried after that, so
+     * the proof could never land on a biometric device.
+     */
+    @Test
+    fun theTrustActionStaysUntilTheCredentialIsActuallyProven() {
+        assertTrue(
+            "an enrolled row whose proof never verified still needs the action",
+            trustActionNeeded(hasLocalKey = true, ownRowPresent = true, proofVerified = false),
+        )
+        assertFalse(
+            "a proven key with a live row has nothing left to do",
+            trustActionNeeded(hasLocalKey = true, ownRowPresent = true, proofVerified = true),
+        )
+        assertTrue(
+            "a vanished local key can be re-created by the same action",
+            trustActionNeeded(hasLocalKey = false, ownRowPresent = true, proofVerified = true),
+        )
+        assertTrue(
+            "a revoked or vanished server row reopens the action",
+            trustActionNeeded(hasLocalKey = true, ownRowPresent = false, proofVerified = true),
+        )
+    }
 }

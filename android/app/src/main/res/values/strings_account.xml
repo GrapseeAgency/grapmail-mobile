@@ -715,6 +715,8 @@
     <string name="acct_trusted_devices_body">Devices whose hardware-backed key can prove this account and unlock password recovery.</string>
     <string name="acct_trusted_devices_no_biometric_suffix">" Device key (no biometric lock)."</string>
     <string name="acct_trust_this_device">Trust this device</string>
+    <string name="acct_confirm_this_device">Confirm this device</string>
+    <string name="acct_device_not_confirmed">This device is listed, but it could not confirm itself. Try again.</string>
     <string name="acct_no_trusted_devices_yet_this_device">No trusted devices yet. This device enrolls itself the next time you sign in.</string>
     <string name="acct_what_trusted_means">What trusted means</string>
     <string name="acct_a_trusted_device_can_prove_itself">A trusted device can prove itself with a key stored in its hardware — it never sends the key, only a signature. Revoke a device the moment you stop holding it.</string>

@@ -41,6 +41,29 @@ object TrustedDeviceManager {
     private const val PREFS = "grapmail-trusted-device"
     private const val KEY_ENROLLED_PREFIX = "enrolled."
     private const val KEY_DEVICE_ID_PREFIX = "deviceRow."
+    private const val KEY_PROVEN_PREFIX = "credentialProven."
+
+    /**
+     * What one [enroll] attempt achieved.
+     *
+     * The enrollment ledger and the credential proof are two different facts:
+     * the first says the server was told about this install's key, the second
+     * says the install actually signed a challenge with it. Only the second
+     * needs the biometric prompt, and only the second can fail silently in the
+     * background (a gated key with no Activity cannot be released). Reporting
+     * them apart is what lets the devices screen offer the proof again instead
+     * of hiding its action behind a ledger entry that was already set.
+     */
+    enum class EnrollOutcome {
+        /** The ledger said this account was already enrolled and nothing was asked. */
+        Skipped,
+
+        /** The server holds the key, but the credential proof did not verify. */
+        EnrolledUnproven,
+
+        /** The server holds the key and the hardware credential proved it. */
+        EnrolledAndProven,
+    }
 
     /** Application-lifetime, shared with the push sync: enrollment outlives the screen. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -54,10 +77,22 @@ object TrustedDeviceManager {
 
     private fun deviceIdKey(address: String) = KEY_DEVICE_ID_PREFIX + address.lowercase()
 
+    private fun provenKey(address: String) = KEY_PROVEN_PREFIX + address.lowercase()
+
     /** The server-side device row id this enrollment produced, if known. The
      *  trusted-devices screen reads it to mark "This device" on the list. */
     fun enrolledDeviceRowId(context: Context, address: String): String? =
         prefs(context).getString(deviceIdKey(address), null)?.takeIf(String::isNotBlank)
+
+    /**
+     * Whether this install's hardware credential was last proven for the
+     * account. The ledger above only records that the server was told about
+     * the key; a gated key cannot be released without an Activity, so the
+     * background enrollment can succeed while the proof does not. The devices
+     * screen reads this to keep its action until the proof actually lands.
+     */
+    fun credentialProven(context: Context, address: String): Boolean =
+        prefs(context).getBoolean(provenKey(address), false)
 
     /**
      * Fire-and-forget entry for the sign-in doors. One completed sign-in, one
@@ -110,11 +145,11 @@ object TrustedDeviceManager {
         address: String,
         activity: FragmentActivity? = null,
         explicit: Boolean = false,
-    ) {
+    ): EnrollOutcome {
         enrollLock.withLock {
             val preferences = prefs(context)
             if (!shouldAttemptEnrollment(preferences.getBoolean(enrolledKey(address), false), explicit)) {
-                return@withLock
+                return@withLock EnrollOutcome.Skipped
             }
             // The context decides the key's biometric gate at generation time:
             // a device with strong biometrics gets a per-operation-gated key,
@@ -140,11 +175,15 @@ object TrustedDeviceManager {
             // no-op — the same discipline as push without its Firebase config.
             IntegrityClient.attestAfterEnrollmentAsync(context, token, response.device?.id)
             // The enroll row names this installation; the credential proof
-            // binds it to the hardware key. Best-effort: a failure here must
-            // not undo a successful enrollment (the next sign-in or the
-            // devices screen retries), and a gated key without an Activity
-            // simply answers false instead of prompting from the background.
-            runCatching { DeviceCredentialManager.prove(context, token, activity) }
+            // binds it to the hardware key. A failed proof must not undo a
+            // successful enrollment, but it must not be forgotten either: a
+            // gated key without an Activity answers false instead of prompting
+            // from the background, so the outcome is recorded and the devices
+            // screen offers the proof again where a prompt can actually run.
+            val proven = runCatching { DeviceCredentialManager.prove(context, token, activity) }
+                .getOrDefault(false)
+            preferences.edit().putBoolean(provenKey(address), proven).apply()
+            if (proven) EnrollOutcome.EnrolledAndProven else EnrollOutcome.EnrolledUnproven
         }
     }
 
@@ -157,6 +196,7 @@ object TrustedDeviceManager {
         prefs(context).edit()
             .putBoolean(enrolledKey(address), false)
             .remove(deviceIdKey(address))
+            .putBoolean(provenKey(address), false)
             .apply()
     }
 }
@@ -171,3 +211,23 @@ object TrustedDeviceManager {
  */
 internal fun shouldAttemptEnrollment(alreadyEnrolled: Boolean, explicit: Boolean): Boolean =
     explicit || !alreadyEnrolled
+
+/**
+ * Whether the trusted-devices screen must still offer its trust action.
+ *
+ * Three independent reasons remain even after a successful enrollment:
+ *  - the hardware key is gone (a lock-screen change can invalidate it), so the
+ *    server's row names a key this install no longer holds;
+ *  - the server row vanished or was revoked, so there is nothing to trust;
+ *  - the credential proof never verified (a gated key cannot be released in
+ *    the background), so the row exists but this device never confirmed it.
+ *
+ * The last one is the case a single "enrolled" ledger entry used to hide
+ * forever: the action disappeared after the upsert even when the proof that
+ * follows it had failed, and nothing ever retried.
+ */
+internal fun trustActionNeeded(
+    hasLocalKey: Boolean,
+    ownRowPresent: Boolean,
+    proofVerified: Boolean,
+): Boolean = !hasLocalKey || !ownRowPresent || !proofVerified

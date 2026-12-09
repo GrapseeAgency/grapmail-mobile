@@ -41,6 +41,7 @@ import com.grapsee.grapmail.data.SessionStore
 import com.grapsee.grapmail.data.TrustedDeviceDto
 import com.grapsee.grapmail.findActivity
 import com.grapsee.grapmail.security.TrustedDeviceManager
+import com.grapsee.grapmail.security.trustActionNeeded
 import com.grapsee.grapmail.ui.components.AccountLink
 import com.grapsee.grapmail.ui.components.AccountScreen
 import com.grapsee.grapmail.ui.components.ChipTone
@@ -1079,6 +1080,11 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
     // generated on a device without strong biometrics, or minted before the
     // gate existed. Surfaced below: security never silently weakens.
     var keyWithoutBiometricLock by remember { mutableStateOf(false) }
+    // Whether the hardware credential was actually proven for this account.
+    // Enrollment alone is not proof: a gated key cannot be released without an
+    // Activity, so the background attempt can upsert the row and still fail
+    // the signature. The action below stays offered until this is true.
+    var proofVerified by remember { mutableStateOf(false) }
 
     suspend fun load() {
         val session = SessionStore.snapshot(context) ?: run {
@@ -1090,6 +1096,7 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
         ownRowId = TrustedDeviceManager.enrolledDeviceRowId(context, session.address)
         hasLocalKey = com.grapsee.grapmail.security.DeviceKeyManager.hasKey()
         keyWithoutBiometricLock = com.grapsee.grapmail.security.DeviceKeyManager.isUnlockedKey()
+        proofVerified = TrustedDeviceManager.credentialProven(context, session.address)
         try {
             val resp = Api.listDevices(session.token)
             if (!SessionStore.isCurrent(context, session.id)) return
@@ -1124,8 +1131,9 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
                 if (device.id == ownRowId) {
                     // Revoked ourselves: drop the local enrollment record, or
                     // the next sign-in would assume the server still trusts a
-                    // row it just removed.
+                    // row it just removed. The proof goes with it.
                     TrustedDeviceManager.requestReEnroll(context, active.address)
+                    proofVerified = false
                 }
                 devices = devices?.filterNot { it.id == device.id }
                 revokeTarget = null
@@ -1145,7 +1153,7 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
                 val active = SessionStore.snapshot(context) ?: throw IllegalStateException(context.getString(R.string.acct_sign_in_again))
                 // The host Activity lets a biometric-gated key be released for
                 // the credential proof the enrollment runs afterwards.
-                TrustedDeviceManager.enroll(
+                val outcome = TrustedDeviceManager.enroll(
                     context,
                     active.token,
                     active.address,
@@ -1154,6 +1162,12 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
                     // the ledger still says this install enrolled earlier.
                     explicit = true,
                 )
+                // The row is written before the proof runs, so a cancelled
+                // prompt or a refused challenge would otherwise look like
+                // success. Say it plainly and keep the action offered.
+                if (outcome == TrustedDeviceManager.EnrollOutcome.EnrolledUnproven) {
+                    error = context.getString(R.string.acct_device_not_confirmed)
+                }
                 load()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1174,9 +1188,23 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
             if (keyWithoutBiometricLock) stringResource(R.string.acct_trusted_devices_no_biometric_suffix) else "",
         footer = {
             Column {
-                if (hasLocalKey && devices != null && devices?.none { it.id == ownRowId } == true) {
+                // Offered while any half of trust is missing: no key to sign
+                // with, no server row, or a row whose credential proof never
+                // verified. Enrollment alone is not proof, and the ledger it
+                // sets used to hide this action forever after a background
+                // attempt that could not prompt.
+                val ownRow = devices?.firstOrNull { it.id == ownRowId }
+                val needsTrust = devices != null && trustActionNeeded(
+                    hasLocalKey = hasLocalKey,
+                    ownRowPresent = ownRow != null,
+                    proofVerified = proofVerified,
+                )
+                if (needsTrust) {
                     GradientButton(
-                        stringResource(R.string.acct_trust_this_device),
+                        stringResource(
+                            if (ownRow != null && hasLocalKey) R.string.acct_confirm_this_device
+                            else R.string.acct_trust_this_device,
+                        ),
                         onClick = { reEnroll() },
                         busy = enrolling,
                     )
