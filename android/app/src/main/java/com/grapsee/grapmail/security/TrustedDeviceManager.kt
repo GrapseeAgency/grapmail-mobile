@@ -146,10 +146,11 @@ object TrustedDeviceManager {
         activity: FragmentActivity? = null,
         explicit: Boolean = false,
     ): EnrollOutcome {
+        var outcome = EnrollOutcome.Skipped
         enrollLock.withLock {
             val preferences = prefs(context)
             if (!shouldAttemptEnrollment(preferences.getBoolean(enrolledKey(address), false), explicit)) {
-                return@withLock EnrollOutcome.Skipped
+                return@withLock
             }
             // The context decides the key's biometric gate at generation time:
             // a device with strong biometrics gets a per-operation-gated key,
@@ -183,8 +184,9 @@ object TrustedDeviceManager {
             val proven = runCatching { DeviceCredentialManager.prove(context, token, activity) }
                 .getOrDefault(false)
             preferences.edit().putBoolean(provenKey(address), proven).apply()
-            if (proven) EnrollOutcome.EnrolledAndProven else EnrollOutcome.EnrolledUnproven
+            outcome = if (proven) EnrollOutcome.EnrolledAndProven else EnrollOutcome.EnrolledUnproven
         }
+        return outcome
     }
 
     /**
