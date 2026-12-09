@@ -79,12 +79,17 @@ final class TrustedDeviceManager {
             forName: .gmSessionChanged, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                await self?.enrollSignedInAccounts()
+                // A fresh sign-in is the moment the dismiss path promised to
+                // retry the credential proof.
+                await self?.enrollSignedInAccounts(retryProof: true)
             }
         }
         // A restored session at cold launch posts nothing, so the first
         // launch after install enrolls here too. The guard inside makes a
-        // no-op out of it whenever there is nothing to enroll.
+        // no-op out of it whenever there is nothing to enroll. The proof is
+        // NOT retried here: a launch already has the app lock's own prompt
+        // ahead of it, and two biometric sheets for one launch is worse than
+        // waiting for the next sign-in.
         Task { await enrollSignedInAccounts() }
     }
 
@@ -92,9 +97,9 @@ final class TrustedDeviceManager {
     /// ledger. The active account enrolls first; parked accounts follow, so a
     /// device is a trusted recovery path for each of them, not only the last
     /// one to sign in.
-    func enrollSignedInAccounts() async {
+    func enrollSignedInAccounts(retryProof: Bool = false) async {
         for account in SessionStore.accounts() where !account.address.isEmpty {
-            await enroll(account: account.address.lowercased())
+            await enroll(account: account.address.lowercased(), retryProof: retryProof)
         }
     }
 
@@ -102,7 +107,7 @@ final class TrustedDeviceManager {
     /// launch task and a sign-in notification) would both POST, which the
     /// route's upsert tolerates — the loser rewrites the same row, and the
     /// ledger write after whichever lands makes every later pass a no-op.
-    func enroll(account email: String) async {
+    func enroll(account email: String, retryProof: Bool = false) async {
         guard !email.isEmpty else { return }
         // The ledger is keyed by the lowercased address; one spelling here
         // keeps a mixed-case caller from re-enrolling on every pass.
@@ -114,13 +119,10 @@ final class TrustedDeviceManager {
         case .done:
             return
         case .proveCredential:
-            // The trusted row exists; only the hardware proof is outstanding.
-            // Retrying it here is the promise the dismiss path makes, and
-            // re-enrolling would rewrite the row and log another
-            // device_enrolled event for nothing. One proof at a time: the
-            // launch pass and a sign-in notification can race, and two
-            // biometric prompts for one fact would be worse than a skipped one
-            // (the next trigger retries).
+            // Only a sign-in retries the proof (see observeSessions): a
+            // cold launch must not stack a second biometric sheet on the app
+            // lock's own.
+            guard retryProof else { return }
             guard !provingCredential else { return }
             provingCredential = true
             defer { provingCredential = false }
