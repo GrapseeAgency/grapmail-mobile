@@ -89,6 +89,10 @@ final class ShortcutRouter: ObservableObject {
         let more: Bool
     }
     @Published var pendingMail: MailTarget?
+    /// An official campaign's "open this screen" request, parked like a
+    /// shortcut: RootView answers it only once a session exists and the app
+    /// lock's door is open.
+    @Published var pendingScreen: NotificationScreen?
 
     func receive(_ type: String) -> Bool {
         guard type == ShortcutRouter.composeType else { return false }
@@ -683,7 +687,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([
+        let baseCategories: Set<UNNotificationCategory> = [
             UNNotificationCategory(identifier: MailPoll.actionCategory, actions: [
                 // Inline reply, like Messages or Gmail: the text field is in the
                 // banner and the answer is sent from the delegate, without
@@ -707,11 +711,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             ] + Self.filingActions, intentIdentifiers: [], options: []),
             // Security alerts are their own category: the OS renders "This was
             // me" / "Secure account" from it, and the response handler below
-            // routes by it. setNotificationCategories REPLACES the set, so both
-            // categories live in this one call — registering the security one
-            // separately would wipe the mail actions.
+            // routes by it.
             SecurityPush.registeredCategory,
-        ])
+        ]
+        // Campaign categories are dynamic (one per action set) and may have
+        // been registered by the notification service extension while this app
+        // was not running. `setNotificationCategories` REPLACES the set, so the
+        // launch registration must union with what is already there instead of
+        // wiping a campaign's buttons.
+        center.getNotificationCategories { existing in
+            center.setNotificationCategories(existing.union(baseCategories))
+        }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: MailPoll.refreshIdentifier, using: .main) { task in
             guard let refresh = task as? BGAppRefreshTask else { task.setTaskCompleted(success: false); return }
             MailPoll.scheduleNext()
@@ -763,6 +773,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        // An official notification campaign is not mail: verify and render it,
+        // never touch the mail baseline. When APNs already drew the server's
+        // preview alert, the campaign is recorded without a second banner;
+        // a silent copy is posted from the signed config.
+        if CampaignNotifications.isCampaign(userInfo) {
+            let hasAlert = (userInfo["aps"] as? [String: Any])?["alert"] != nil
+            Task {
+                await CampaignNotifications.receive(userInfo, alertAlreadyPresented: hasAlert)
+                completionHandler(.newData)
+            }
+            return
+        }
         // A security alert is not mail: APNs has already presented it, the app
         // holds nothing to cache for it, and the mail baseline must not move
         // because of it. The wake carries no work — complete without touching
@@ -794,6 +816,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let request = notification.request
         let info = request.content.userInfo
+        // A campaign in the foreground is drawn by the signed config, not by
+        // the server's generic preview: suppress the APNs alert and post the
+        // rendered local copy (stamped so it presents instead of recursing).
+        if CampaignNotifications.isCampaign(info)
+            || info[CampaignNotificationContent.userInfoCampaign] != nil {
+            if info[CampaignNotificationContent.userInfoRendered] as? String == "1" {
+                completionHandler([.banner, .sound, .badge])
+            } else {
+                completionHandler([])
+                Task { await CampaignNotifications.receive(info, alertAlreadyPresented: false) }
+            }
+            return
+        }
         let account = info["mailbox"] as? String ?? info["account"] as? String
         guard account.map({ SessionStore.account($0) != nil }) ?? (SessionStore.token != nil) else {
             completionHandler([])
@@ -813,6 +848,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let request = response.notification.request
         let info = request.content.userInfo
+        // Campaigns route by their own category/marker before the mail guard:
+        // their userInfo carries neither a mailbox nor a messageId, so the
+        // mail path would drop the tap silently.
+        if CampaignNotifications.isCampaign(info)
+            || CampaignNotificationContent.isCampaignCategory(request.content.categoryIdentifier) {
+            CampaignNotifications.handle(response: response) { completionHandler() }
+            return
+        }
         // Security alerts route by their own category before the mail guard:
         // the payload carries no mailbox or messageId, so the mail path would
         // drop it silently and both buttons would do nothing.

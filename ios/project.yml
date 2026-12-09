@@ -36,6 +36,13 @@ settings:
     # value never carries the team id and nothing local signs by accident.
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
+    # The ECDSA P-256 public key (X.509 SPKI, base64) that verifies official
+    # notification campaigns. "unconfigured" until the founder provisions the
+    # keypair - exactly the placeholder the Android resource
+    # `notification_authority_public_key` carries. With no key bundled, the
+    # APNs channel binding is the authority (NotificationAuthority.swift
+    # documents it); once a real key is here, an unsigned campaign is dropped.
+    NOTIFICATION_AUTHORITY_PUBLIC_KEY: unconfigured
 targets:
   GrapMail:
     type: application
@@ -113,6 +120,9 @@ targets:
       path: GrapMail/Info.plist
       properties:
         PreviewTeamIdentifier: $(DEVELOPMENT_TEAM)
+        # The campaign verifier's public half (NotificationAuthority.swift),
+        # read from the bundle by both the app and this extension.
+        GrapMailNotificationAuthorityPublicKey: $(NOTIFICATION_AUTHORITY_PUBLIC_KEY)
         # Languages the app ships; lets Settings > GrapMail > Language list them.
         CFBundleLocalizations:
           - en
@@ -210,6 +220,7 @@ targets:
       path: NotificationService/Info.plist
       properties:
         PreviewTeamIdentifier: $(DEVELOPMENT_TEAM)
+        GrapMailNotificationAuthorityPublicKey: $(NOTIFICATION_AUTHORITY_PUBLIC_KEY)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService

@@ -351,19 +351,23 @@ struct RootView: View {
             // asked for. Signed out, the honest route to writing a mail is
             // sign-in, not a composer whose every send would fail.
             .onChange(of: shortcuts.pendingMail) { _ in openNotificationMail() }
+            .onChange(of: shortcuts.pendingScreen) { _ in openCampaignScreen() }
             .onChange(of: restoredSession) { _ in
                 openNotificationMail()
+                openCampaignScreen()
                 openPendingLink()
                 routeSignedOutLink()
             }
             .onChange(of: renewingSession) { _ in
                 openNotificationMail()
+                openCampaignScreen()
                 openPendingLink()
             }
             // The unlock is the moment a parked notification tap or link may
             // finally open; nothing behind the cover moves before it.
             .onChange(of: appLock.locked) { _ in
                 openNotificationMail()
+                openCampaignScreen()
                 openPendingLink()
             }
             .onChange(of: shortcuts.pendingCompose) { pending in
@@ -483,6 +487,40 @@ struct RootView: View {
         } else {
             path = [.home, .mailThread(id: target.threadId ?? target.messageId, isThread: target.threadId != nil,
                                        focus: target.messageId, more: target.more, openReply: target.reply)]
+        }
+    }
+
+    /// An official campaign's requested screen (CampaignNotifications.swift
+    /// parses the closed enum; nothing else can arrive here). The same parking
+    /// rules as a notification tap: a session and an unlocked app first, and a
+    /// signed-out launch goes to sign-in while the request stays pending.
+    private func openCampaignScreen() {
+        if shortcuts.pendingScreen != nil, scenePhase != .active { appLock.checkOnActive() }
+        guard restoredSession, !renewingSession, !appLock.locked,
+              let screen = shortcuts.pendingScreen else { return }
+        guard SessionStore.token != nil else {
+            path = [signInRoute()]
+            return
+        }
+        shortcuts.pendingScreen = nil
+        if path.last != .home { path = [.home] }
+        switch screen {
+        case .inbox:
+            inlineMail = nil
+            mail.clearSelection()
+            mail.open(.inbox)
+        case .scheduled:
+            path.append(.mailScheduled)
+        case .subscriptions:
+            path.append(.mailSubscriptions)
+        case .compose:
+            path.append(.mailCompose(reply: "", mode: "reply"))
+        case .security:
+            if path.contains(.security) { backToSecurity() } else { path.append(.security) }
+        case .settings:
+            path.append(.mailSettings)
+        case .account:
+            path.append(.accountProfile)
         }
     }
 

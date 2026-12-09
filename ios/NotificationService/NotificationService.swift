@@ -19,6 +19,13 @@ final class NotificationService: UNNotificationServiceExtension {
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         let original = request.content
+        // An official campaign is rendered from its signed config, not from
+        // the server's generic preview (CampaignPushRenderer in
+        // NotificationShared, compiled into this extension and the app).
+        if CampaignPayloadReader.isCampaign(original.userInfo) {
+            CampaignPushRenderer.render(request: request, contentHandler: contentHandler)
+            return
+        }
         if original.userInfo["encrypted"] as? String == "1",
            let encrypted = original.mutableCopy() as? UNMutableNotificationContent {
             encrypted.title = "GrapMail"

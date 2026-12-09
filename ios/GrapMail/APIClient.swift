@@ -2303,6 +2303,7 @@ struct ApiClient {
             let platform: String
             let deviceId: String
             let preview: String?
+            let capabilities: [String]
         }
         struct Registration: Decodable {
             let success: Bool
@@ -2314,7 +2315,8 @@ struct ApiClient {
         let response: Registration = try await request(
             "/grapsee/grapmail/push/register", method: "POST",
             body: encoder.encode(Body(token: pushToken, platform: "ios", deviceId: DeviceId.value,
-                                      preview: genericPreview.map { $0 ? "generic" : "full" })),
+                                      preview: genericPreview.map { $0 ? "generic" : "full" },
+                                      capabilities: CampaignNotificationCapabilities.all)),
             bearer: token)
         guard response.success else {
             throw ApiError.http(status: 200, code: nil,
@@ -2826,6 +2828,18 @@ struct ApiClient {
     static func acknowledgeSecurityEvent(token: String, id: String) async throws -> SecurityEventAckResponse {
         let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id
         return try await request("/grapsee/auth/security/events/\(encoded)/ack", method: "POST", bearer: token)
+    }
+
+    /// POST /grapsee/grapmail/notifications/receipts - the campaign delivery
+    /// row's opened / dismissed / acknowledged timestamp. The route answers
+    /// 204, so a decoding failure is the success case (the same contract the
+    /// Android LaunchApi encodes); a refused write is not reported anywhere,
+    /// because there is no screen to report it to from a notification action.
+    static func notificationReceipt(token: String, campaignId: String, event: String) async {
+        struct Body: Encodable { let campaignId: String; let event: String }
+        let _: AccountActionResponse? = try? await request(
+            "/grapsee/grapmail/notifications/receipts", method: "POST",
+            body: encoder.encode(Body(campaignId: campaignId, event: event)), bearer: token)
     }
 
     /// Ten one-time recovery codes, hashed server-side the moment they land.
