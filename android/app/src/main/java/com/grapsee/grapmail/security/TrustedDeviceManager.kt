@@ -97,11 +97,25 @@ object TrustedDeviceManager {
      * show, while the trusted-devices screen passes its host so a
      * biometric-gated key can actually be released for the credential proof
      * that follows the enroll.
+     *
+     * [explicit] is the person's own tap ("Trust this device"): it overrides
+     * the once-per-account ledger, because that ledger records what this
+     * install already told the server, not what the server still trusts. A
+     * revoke elsewhere leaves the ledger set, so without the override the
+     * button would do nothing at all.
      */
-    suspend fun enroll(context: Context, token: String, address: String, activity: FragmentActivity? = null) {
+    suspend fun enroll(
+        context: Context,
+        token: String,
+        address: String,
+        activity: FragmentActivity? = null,
+        explicit: Boolean = false,
+    ) {
         enrollLock.withLock {
             val preferences = prefs(context)
-            if (preferences.getBoolean(enrolledKey(address), false)) return@withLock
+            if (!shouldAttemptEnrollment(preferences.getBoolean(enrolledKey(address), false), explicit)) {
+                return@withLock
+            }
             // The context decides the key's biometric gate at generation time:
             // a device with strong biometrics gets a per-operation-gated key,
             // everything else the declared no-biometric fallback.
@@ -146,3 +160,14 @@ object TrustedDeviceManager {
             .apply()
     }
 }
+
+/**
+ * Whether one enrollment attempt should run.
+ *
+ * The automatic paths (sign-in, launch) skip an account the ledger says the
+ * server was already told about. An explicit tap always attempts: the ledger
+ * records what this install sent, not what the server still trusts, and a
+ * revoke from another surface leaves it set.
+ */
+internal fun shouldAttemptEnrollment(alreadyEnrolled: Boolean, explicit: Boolean): Boolean =
+    explicit || !alreadyEnrolled

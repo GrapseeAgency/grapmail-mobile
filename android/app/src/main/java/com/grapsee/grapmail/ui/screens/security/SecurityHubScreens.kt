@@ -1094,6 +1094,15 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
             val resp = Api.listDevices(session.token)
             if (!SessionStore.isCurrent(context, session.id)) return
             devices = resp.devices
+            // A revoked (or vanished) row is not trust. Keeping the ledger
+            // entry would hide the "Trust this device" action below AND make
+            // the next sign-in skip enrollment, so a revoke from another
+            // surface would strand this install untrusted forever.
+            val own = resp.devices.firstOrNull { it.id == ownRowId }
+            if (ownRowId != null && (own == null || own.isRevoked || own.trustState == "revoked")) {
+                TrustedDeviceManager.requestReEnroll(context, session.address)
+                ownRowId = null
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1141,6 +1150,9 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
                     active.token,
                     active.address,
                     context.findActivity() as? androidx.fragment.app.FragmentActivity,
+                    // The person tapped "Trust this device": attempt even when
+                    // the ledger still says this install enrolled earlier.
+                    explicit = true,
                 )
                 load()
             } catch (e: kotlinx.coroutines.CancellationException) {

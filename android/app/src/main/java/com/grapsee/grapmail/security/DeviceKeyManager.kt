@@ -218,15 +218,41 @@ object DeviceKeyManager {
                 override fun onAuthenticationFailed() = Unit
             },
         )
-        val info = BiometricPrompt.PromptInfo.Builder()
+        val options = deviceKeyPromptOptions(
+            CoreStrings.get(R.string.core_applock_prompt_cancel) { "Cancel" },
+        )
+        val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(CoreStrings.get(R.string.core_devicekey_prompt_title) { "Confirm to sign the recovery challenge" })
             .setSubtitle(CoreStrings.get(R.string.core_devicekey_prompt_subtitle) { "GrapMail uses this device's key to prove it is trusted" })
+            .setAllowedAuthenticators(options.allowedAuthenticators)
+        // BIOMETRIC_STRONG alone is a "biometric only" prompt, and
+        // PromptInfo.build() throws unless such a prompt carries a negative
+        // button (only DEVICE_CREDENTIAL replaces it). Without this line the
+        // prompt never appeared: build() threw inside the caller's coroutine,
+        // which read as "the key could not sign".
+        options.negativeButtonText?.let { builder.setNegativeButtonText(it) }
+        prompt.authenticate(builder.build(), BiometricPrompt.CryptoObject(signature))
+    }
+
+    /**
+     * The prompt's two contract-bearing options, split from the platform
+     * builder so the one rule with no visible failure is unit-testable:
+     * a prompt that allows biometrics only MUST set a negative button, or
+     * `PromptInfo.build()` throws before the prompt is ever shown.
+     * DEVICE_CREDENTIAL, when allowed, replaces that button instead.
+     */
+    internal data class PromptOptions(
+        val allowedAuthenticators: Int,
+        val negativeButtonText: String?,
+    )
+
+    internal fun deviceKeyPromptOptions(cancelLabel: String): PromptOptions =
+        PromptOptions(
             // The key is AUTH_BIOMETRIC_STRONG-gated: only a strong biometric
             // can release it, so the prompt must not offer anything else.
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .build()
-        prompt.authenticate(info, BiometricPrompt.CryptoObject(signature))
-    }
+            allowedAuthenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG,
+            negativeButtonText = cancelLabel.ifBlank { "Cancel" },
+        )
 
     /**
      * Sign without a prompt — only meaningful on an unlocked key. On a gated

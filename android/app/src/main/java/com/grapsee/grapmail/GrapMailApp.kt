@@ -41,6 +41,12 @@ class GrapMailApp : Application() {
         Handler(Looper.getMainLooper()).postDelayed({
             Notifications.ensureChannel(this)
             PushSync.registerAsync(this)
+            // Trusted-device enrollment for a session restored from disk: a
+            // cold launch posts no sign-in, so without this an install that
+            // was already signed in when the feature arrived could never
+            // enroll (the devices screen hides its button until a key exists).
+            // The per-account ledger makes a repeat launch a no-op.
+            com.grapsee.grapmail.security.TrustedDeviceManager.enrollAfterSignInAsync(this)
             PushSync.scope.launch {
                 SessionStore.sessionIds(this@GrapMailApp).collect {
                     MailWidgetState.refresh(this@GrapMailApp)

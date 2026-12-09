@@ -106,6 +106,15 @@ final class TrustedDeviceManager {
         Self.readLedger()?[email.lowercased()]?.deviceId
     }
 
+    /// Whether a ledger entry still names a live, trusted server row. A row
+    /// revoked from another surface is not trust: keeping the entry would skip
+    /// every future enrollment (the ledger is checked before each one, a fresh
+    /// sign-in included) with no way back from the app.
+    static func enrollmentIsLive(deviceId: String, devices: [TrustedDeviceDto]) -> Bool {
+        guard let row = devices.first(where: { $0.id == deviceId }) else { return false }
+        return row.trustState != "revoked" && row.revokedAt == nil
+    }
+
     private func performEnroll(account email: String) async {
         // No key, no enrollment. Creating it here (rather than at first launch)
         // keeps the Keychain write on a signed-in path, where a failure can be

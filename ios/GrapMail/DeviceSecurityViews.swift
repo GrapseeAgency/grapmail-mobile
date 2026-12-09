@@ -101,6 +101,14 @@ struct TrustedDevicesView: View {
         do {
             let resp = try await ApiClient.listDevices(token: token)
             devices = resp.devices
+            // A revoked (or vanished) row is not trust. Drop the ledger entry
+            // so the next launch re-enrolls, instead of skipping forever on a
+            // fact the server no longer agrees with.
+            let address = SessionStore.address ?? ""
+            if let own = TrustedDeviceManager.shared.enrolledDeviceId(for: address),
+               !TrustedDeviceManager.enrollmentIsLive(deviceId: own, devices: devices) {
+                TrustedDeviceManager.shared.forget(account: address)
+            }
         } catch {
             self.error = apiMessage(error, fallback: String(localized: "Could not load the device list. Try again.", comment: "Error message shown when the server gives no reason (trusted devices screen)"))
         }
