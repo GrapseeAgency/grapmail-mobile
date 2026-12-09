@@ -358,6 +358,7 @@
     <string name="mail_settings_mailbox_status">Mailbox status</string>
     <string name="mail_settings_not_reported">Not reported</string>
     <string name="mail_settings_member_since">Member since</string>
+    <string name="mail_settings_version">App version</string>
     <string name="mail_settings_sending">Sending as</string>
     <string name="mail_settings_checking">Checking…</string>
     <string name="mail_settings_alias_list_did_not">The alias list did not load.</string>
