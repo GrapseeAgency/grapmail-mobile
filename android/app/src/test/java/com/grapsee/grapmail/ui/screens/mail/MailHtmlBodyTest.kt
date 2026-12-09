@@ -58,9 +58,11 @@ class MailHtmlBodyTest {
     }
 
     @Test
-    fun richLayoutsAreScaledButPlainTextIsNot() {
-        assertTrue(document(html = "<table><tr><td>x</td></tr></table>").contains("#gm-own-x{zoom:0.82;}"))
-        assertFalse(document(html = "<p>plain</p>").contains("zoom:0.82"))
+    fun nothingIsZoomedOutOfTheViewport() {
+        // A zoom shrinks text and columns together, so it cannot widen the
+        // words; wide tables scroll sideways instead.
+        assertFalse(document(html = "<table><tr><td>x</td></tr></table>").contains("zoom:"))
+        assertFalse(document(html = "<p>plain</p>").contains("zoom:"))
     }
 
     @Test

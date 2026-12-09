@@ -153,7 +153,12 @@ internal fun mailDocument(
     val isRichLayout = bodyHtml.contains("<table", ignoreCase = true) ||
         bodyHtml.contains("width=", ignoreCase = true) ||
         bodyHtml.contains("max-width", ignoreCase = true)
-    val richZoomCss = if (isRichLayout) "#gm-own-x{zoom:0.82;}" else ""
+    // No zoom. A zoom shrinks the text AND the columns by the same factor, so
+    // it never buys width for the words - it only makes the type smaller and
+    // the wrapping relatively worse, which is the "one word per line" report.
+    // A table wider than the screen is already handled by the sideways
+    // scroller above, which is what Gmail's mobile clients effectively do.
+    val richZoomCss = ""
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +

@@ -325,7 +325,10 @@ func mailDocument(html: String, allowImages: Bool, traits: UITraitCollection,
     let isRichLayout = bodyHtml.range(of: "<table", options: .caseInsensitive) != nil ||
         bodyHtml.range(of: "width=", options: .caseInsensitive) != nil ||
         bodyHtml.range(of: "max-width", options: .caseInsensitive) != nil
-    let richZoomCss = isRichLayout ? "body{zoom:0.82;}" : ""
+    // No zoom: it shrinks the text and the columns by the same factor, so it
+    // never buys width for the words. Wide tables scroll sideways instead.
+    _ = isRichLayout
+    let richZoomCss = ""
     return "<!DOCTYPE html><html\(readerAttributes)><head><meta charset=\"utf-8\"/>" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>" +
         "<meta name=\"color-scheme\" content=\"light dark\"/>" +

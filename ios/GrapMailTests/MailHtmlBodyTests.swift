@@ -63,8 +63,8 @@ final class MailHtmlBodyTests: XCTestCase {
         XCTAssertTrue(document().contains("@media (prefers-color-scheme: dark)"))
     }
 
-    func testRichLayoutsAreScaledButPlainTextIsNot() {
-        XCTAssertTrue(document("<table><tr><td>x</td></tr></table>").contains("body{zoom:0.82;}"))
-        XCTAssertFalse(document("<p>plain</p>").contains("zoom:0.82"))
+    func testNothingIsZoomedOutOfTheViewport() {
+        XCTAssertFalse(document("<table><tr><td>x</td></tr></table>").contains("zoom:"))
+        XCTAssertFalse(document("<p>plain</p>").contains("zoom:"))
     }
 }
