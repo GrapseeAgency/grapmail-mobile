@@ -194,6 +194,12 @@ struct SignInView: View {
                     model.password = password
                     password = ""
                     model.challengeId = resp.challengeId
+                    // Which door redeems the code (the authenticator app has its
+                    // own verify route), and whether a backup code can finish it.
+                    // Kept with the challenge: the account's settings may change
+                    // before the code is entered.
+                    model.secondFactorChannel = resp.channel
+                    model.backupCodeAvailable = resp.backupCodeAvailable
                     // The CHALLENGE's expiry, for the code countdown — deliberately
                     // `expiresAt` and not `expiresAtDate`: the latter falls back to
                     // the session's `expiresIn`, and a countdown that claims the
@@ -386,16 +392,45 @@ struct TwoFactorView: View {
     @State private var busy = false
     @State private var resending = false
 
+    /// The challenge the server opened names its factor. Reading that answer,
+    /// rather than inferring from the account's settings, is the only honest
+    /// source: an app code is checked against the account's secret, not the
+    /// mailed challenge's stored code, so it must go to its own verify route.
+    private var isTotp: Bool { model.secondFactorIsTotp }
+    private var backupOnly: Bool { model.challengeId == nil }
+
+    private var factorEyebrow: String {
+        isTotp
+            ? String(localized: "Authenticator app", comment: "Small label above the screen title (two factor screen)")
+            : String(localized: "Two-step verification", comment: "Small label above the screen title (two factor screen)")
+    }
+
+    private var factorTitle: String {
+        if backupOnly { return String(localized: "Use a backup code", comment: "Screen title (two factor screen)") }
+        if isTotp { return String(localized: "Enter your authenticator code", comment: "Screen title (two factor screen)") }
+        return String(localized: "Enter your 6-digit code", comment: "Screen title (two factor screen)")
+    }
+
+    private var factorSubtitle: String {
+        if backupOnly {
+            return String(localized: "A verification text is unavailable. Use one of your saved backup codes to continue.", comment: "Screen description under the title (two factor screen)")
+        }
+        if isTotp {
+            return String(localized: "Open your authenticator app and enter the 6-digit code it shows for GrapMail.", comment: "Screen description under the title (two factor screen)")
+        }
+        if let destination = model.factorDestination {
+            return String(localized: "We've emailed a 6-digit code to \(destination). Enter it to finish signing in.", comment: "Screen description under the title (two factor screen)")
+        }
+        return String(localized: "We've sent you a verification code. Please enter the 6-digit code to continue.", comment: "Screen description under the title (two factor screen)")
+    }
+
     var body: some View {
         AccountScreen(
             onBack: onBack,
             illustration: "ill_account_2fa",
-            eyebrow: String(localized: "Two-step verification", comment: "Small label above the screen title (two factor screen)"),
-            title: model.challengeId == nil ? String(localized: "Use a backup code", comment: "Screen title (two factor screen)") : String(localized: "Enter your 6-digit code", comment: "Screen title (two factor screen)"),
-            subtitle: model.challengeId == nil
-                ? String(localized: "A verification text is unavailable. Use one of your saved backup codes to continue.", comment: "Screen description under the title (two factor screen)")
-                : (model.factorDestination.map { String(localized: "We've emailed a 6-digit code to \($0). Enter it to finish signing in.", comment: "Screen description under the title (two factor screen)") }
-                    ?? String(localized: "We've sent you a verification code. Please enter the 6-digit code to continue.", comment: "Screen description under the title (two factor screen)")),
+            eyebrow: factorEyebrow,
+            title: factorTitle,
+            subtitle: factorSubtitle,
             content: {
                 CodeCells(length: 6, value: $code)
                     // Round 8 — B: the emailed sign-in code is offered above the keyboard.
@@ -426,16 +461,22 @@ struct TwoFactorView: View {
                             .foregroundColor(.white)
                     )
                 ) { verify() }
-                HStack {
-                    Spacer()
-                    AccountLink(title: resending ? String(localized: "Sending…", comment: "Link-style button (two factor screen)") : String(localized: "Resend code", comment: "Link-style button (two factor screen)")) { resend() }
-                    Spacer()
+                // An app code is not sent, so there is nothing to resend: the
+                // link only exists for a mailed code.
+                if !isTotp {
+                    HStack {
+                        Spacer()
+                        AccountLink(title: resending ? String(localized: "Sending…", comment: "Link-style button (two factor screen)") : String(localized: "Resend code", comment: "Link-style button (two factor screen)")) { resend() }
+                        Spacer()
+                    }
+                    .padding(.top, 10)
                 }
-                .padding(.top, 10)
-                HStack {
-                    Spacer()
-                    AccountLink(title: String(localized: "Use a backup code", comment: "Link-style button (two factor screen)"), action: onUseBackupCode)
-                    Spacer()
+                if model.offersBackupCode {
+                    HStack {
+                        Spacer()
+                        AccountLink(title: String(localized: "Use a backup code", comment: "Link-style button (two factor screen)"), action: onUseBackupCode)
+                        Spacer()
+                    }
                 }
                 OrDivider().padding(.top, 12)
                 HStack {
@@ -455,7 +496,12 @@ struct TwoFactorView: View {
         Task {
             defer { busy = false }
             do {
-                let resp = try await ApiClient.twoFactorCode(challengeId: challenge, code: code)
+                let resp: TwoFactorResponse
+                if isTotp {
+                    resp = try await ApiClient.totpVerify(challengeId: challenge, code: code)
+                } else {
+                    resp = try await ApiClient.twoFactorCode(challengeId: challenge, code: code)
+                }
                 guard let token = resp.sessionToken ?? resp.accessToken ?? resp.token else {
                     error = String(localized: "That code is not correct.", comment: "Verification code error")
                     return
@@ -510,6 +556,11 @@ struct TwoFactorView: View {
                     code = ""
                     if let masked = resp.maskedEmail { model.factorDestination = masked }
                     model.challengeId = cid
+                    // The resent challenge can name a different factor (the
+                    // account may have changed since the first one), so both
+                    // answers travel with it.
+                    model.secondFactorChannel = resp.channel
+                    model.backupCodeAvailable = resp.backupCodeAvailable
                     // The CHALLENGE's expiry, for the code countdown — deliberately
                     // `expiresAt` and not `expiresAtDate`: the latter falls back to
                     // the session's `expiresIn`, and a countdown that claims the

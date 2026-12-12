@@ -141,6 +141,10 @@ data class VerifyHumanResponse(
     val channel: String? = null,
     val maskedEmail: String? = null,
     val backupCodesRemaining: Int? = null,
+    /** The server's own answer to "can a backup code finish this challenge".
+     *  Null means it did not say; the backup-code door is offered only when
+     *  this is not false (see TwoFactorScreen). */
+    val backupCodeAvailable: Boolean? = null,
     val message: String? = null,
     val error: String? = null,
     val code: String? = null,
@@ -205,6 +209,46 @@ data class VerifyHumanResponse(
             return 0L
         }
 }
+
+/**
+ * Authenticator-app (TOTP) second factor. The routes live under the same
+ * /grapsee/auth gateway as every other account call (backend:
+ * services/shared/src/routes/auth-mfa-totp.ts).
+ *
+ * Enrollment is a two-call ceremony: [TotpStartRequest] proves the password
+ * before the server mints a secret, and the secret/QR come back once. The
+ * confirm call spends a code from the app. Disabling needs both the password
+ * and a current code. Sign-in is a third call, unauthenticated like the mailed
+ * code: the challenge id from the sign-in response names the account.
+ */
+@Serializable data class TotpStartRequest(val password: String)
+
+@Serializable data class TotpStartResponse(
+    val success: Boolean = false,
+    /** Base32 secret for manual entry. Shown once; the server keeps ciphertext. */
+    val secret: String? = null,
+    val otpauthUri: String? = null,
+    /** A data:image/png;base64 QR of [otpauthUri], drawn by the server. */
+    val qrDataUrl: String? = null,
+    val expiresAt: Long? = null,
+    val message: String? = null,
+    val error: String? = null,
+    val code: String? = null,
+)
+
+@Serializable data class TotpCodeRequest(val code: String)
+
+@Serializable data class TotpDisableRequest(val password: String, val code: String)
+
+@Serializable data class TotpActionResponse(
+    val success: Boolean = false,
+    val totpEnabled: Boolean? = null,
+    val message: String? = null,
+    val error: String? = null,
+    val code: String? = null,
+)
+
+@Serializable data class TotpVerifyRequest(val challengeId: String, val code: String)
 
 /**
  * Error codes whose server sentence is written for the person reading it: it names
@@ -411,6 +455,11 @@ private fun apiErrorMessage(status: Int, code: String?): String = when (code) {
      *  "generate codes or you will be locked out". */
     val twoFactorEnabled: Boolean? = null,
     val twoFactorEnabledAt: String? = null,
+    /** The authenticator-app (TOTP) factor, a separate switch from the mailed
+     *  code: an account can hold both. Nullable for the same reason as
+     *  [twoFactorEnabled] — absent is "not answered", never "off". */
+    val totpEnabled: Boolean? = null,
+    val totpEnabledAt: String? = null,
     val backupCodesRemaining: Int? = null,
     val passwordChangedAt: String? = null,
     val createdAt: String? = null,
@@ -1230,6 +1279,50 @@ private fun apiErrorMessage(status: Int, code: String?): String = when (code) {
     val error: String? = null,
 )
 
+// ── App passwords (mail clients) ────────────────────────────────────────────
+// POST/GET/DELETE /grapsee/auth/app-passwords (backend:
+// services/shared/src/routes/auth-app-passwords.ts). A second factor makes the
+// account password unusable over IMAP/POP3/submission/ManageSieve, so a mail
+// client gets a per-client secret instead. The server returns the plaintext in
+// the create response and never again; it keeps only a scrypt hash.
+
+@Serializable data class AppPasswordDto(
+    val id: String = "",
+    val label: String = "",
+    /** The first characters of the secret, the only part stored in clear. */
+    val prefix: String = "",
+    val scopes: List<String> = emptyList(),
+    val lastUsedAt: String? = null,
+    val createdAt: String? = null,
+    val expiresAt: String? = null,
+)
+
+@Serializable data class AppPasswordCreateRequest(val label: String, val password: String)
+
+@Serializable data class AppPasswordCreateResponse(
+    val success: Boolean = false,
+    /** The row without its secret; the list can take it as-is. */
+    val appPassword: AppPasswordDto? = null,
+    /** The one and only plaintext the server will ever send. */
+    val secret: String? = null,
+    val warning: String? = null,
+    val error: String? = null,
+    val code: String? = null,
+)
+
+@Serializable data class AppPasswordsResponse(
+    val success: Boolean = false,
+    val appPasswords: List<AppPasswordDto> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable data class AppPasswordRevokeResponse(
+    val success: Boolean = false,
+    val revoked: String? = null,
+    val alreadyRevoked: Boolean = false,
+    val error: String? = null,
+)
+
 /**
  * One row of GET /grapmail/push/notification-prefs. `deviceKey` is "account"
  * for the account-level rows this screen edits, or a device uuid for rows the
@@ -1667,6 +1760,50 @@ object Api {
 
     suspend fun twoFactorBackup(identifier: String, password: String, backupCode: String): TwoFactorResponse =
         twoFactor(TwoFactorRequest(identifier = identifier, password = password, backupCode = backupCode))
+
+    // ── Authenticator app (TOTP) ────────────────────────────────────────────
+    // Same gateway and bearer as the rest of the account calls. The sign-in
+    // verify is the one unauthenticated member: the challenge id is the proof
+    // that a password was already checked (backend: auth-mfa-totp.ts).
+
+    /** POST /mfa/totp/start {password} → the secret, otpauth URI and QR, once. */
+    suspend fun totpStart(token: String, password: String): TotpStartResponse {
+        val request = authed("$AUTH/mfa/totp/start", token)
+            .post(postBody(json.encodeToString(TotpStartRequest.serializer(), TotpStartRequest(password))))
+            .build()
+        return read(request) { decodeResponse<TotpStartResponse>(it) }
+    }
+
+    /** POST /mfa/totp/confirm {code} → the factor is on from this code's step. */
+    suspend fun totpConfirm(token: String, code: String): TotpActionResponse {
+        val request = authed("$AUTH/mfa/totp/confirm", token)
+            .post(postBody(json.encodeToString(TotpCodeRequest.serializer(), TotpCodeRequest(code))))
+            .build()
+        return read(request) { decodeResponse<TotpActionResponse>(it) }
+    }
+
+    /** POST /mfa/totp/verify {challengeId, code} → the same session envelope. */
+    suspend fun totpVerify(challengeId: String, code: String): TwoFactorResponse {
+        val request = Request.Builder()
+            .url("$AUTH/mfa/totp/verify")
+            .header("x-device-id", DeviceId.value)
+            .post(postBody(json.encodeToString(TotpVerifyRequest.serializer(), TotpVerifyRequest(challengeId, code))))
+            .build()
+        val (status, body) = execute(request)
+        if (status >= 400) fail(status, body)
+        return decodeResponse<TwoFactorResponse>(body)
+    }
+
+    /** POST /mfa/totp/disable {password, code} → the factor is removed. */
+    suspend fun totpDisable(token: String, password: String, code: String): TotpActionResponse {
+        val payload = json.encodeToString(
+            TotpDisableRequest.serializer(), TotpDisableRequest(password, code),
+        )
+        val request = authed("$AUTH/mfa/totp/disable", token)
+            .post(postBody(payload))
+            .build()
+        return read(request) { decodeResponse<TotpActionResponse>(it) }
+    }
 
     /**
      * Step 1 of a password reset. The reply is deliberately neutral about
@@ -2311,6 +2448,38 @@ object Api {
         val (status, body) = execute(request)
         if (status >= 400) fail(status, body)
         return decodeResponse<PasskeyDeleteResponse>(body)
+    }
+
+    // ── App passwords (mail clients) ────────────────────────────────────────
+    //
+    // Every call is authed and owner-scoped. The plaintext secret travels only
+    // in the create response, and nothing on this path logs a request body or a
+    // response body (ApiException logs the status and whether a reason came
+    // back, never the payload).
+
+    /** POST /app-passwords {label, password} → the row and its one-time secret. */
+    suspend fun createAppPassword(token: String, label: String, password: String): AppPasswordCreateResponse {
+        val payload = json.encodeToString(
+            AppPasswordCreateRequest.serializer(), AppPasswordCreateRequest(label, password),
+        )
+        val request = authed("$AUTH/app-passwords", token).post(postBody(payload)).build()
+        val (status, body) = execute(request)
+        if (status >= 400) fail(status, body)
+        return decodeResponse<AppPasswordCreateResponse>(body)
+    }
+
+    /** GET /app-passwords → every active row, newest first; never a secret. */
+    suspend fun listAppPasswords(token: String): AppPasswordsResponse =
+        read(authed("$AUTH/app-passwords", token).get().build()) {
+            decodeResponse<AppPasswordsResponse>(it)
+        }
+
+    /** DELETE /app-passwords/:id → a client using it is refused on its next connection. */
+    suspend fun revokeAppPassword(token: String, id: String): AppPasswordRevokeResponse {
+        val request = authed("$AUTH/app-passwords/${enc(id)}", token).delete().build()
+        val (status, body) = execute(request)
+        if (status >= 400) fail(status, body)
+        return decodeResponse<AppPasswordRevokeResponse>(body)
     }
 
     // ── Push notification preferences ────────────────────────────────────────

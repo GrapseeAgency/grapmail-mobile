@@ -1619,6 +1619,29 @@
 "Add Recovery Email" = "Add Recovery Email";
 "Turn On" = "Turn On";
 
+/* Authenticator app (TOTP) — AuthenticatorAppView.swift and the sign-in factor
+   screen (AccountAuthViews.swift). */
+"Authenticator app" = "Authenticator app";
+"Enter your authenticator code" = "Enter your authenticator code";
+"Open your authenticator app and enter the 6-digit code it shows for GrapMail." = "Open your authenticator app and enter the 6-digit code it shows for GrapMail.";
+"On. A 6-digit code from your app is required after your password." = "On. A 6-digit code from your app is required after your password.";
+"Off. Use an authenticator app as a second factor." = "Off. Use an authenticator app as a second factor.";
+"The authenticator app is a second factor for this account. A 6-digit code from it is required after your password, and it works without a network." = "The authenticator app is a second factor for this account. A 6-digit code from it is required after your password, and it works without a network.";
+"Add an authenticator app and a 6-digit code from it will be required after your password." = "Add an authenticator app and a 6-digit code from it will be required after your password.";
+"We could not read this account's authenticator status. Check your connection and try again." = "We could not read this account's authenticator status. Check your connection and try again.";
+"To turn it off, prove your password and a current code. Turning it off removes the factor from this account." = "To turn it off, prove your password and a current code. Turning it off removes the factor from this account.";
+"Scan this code with your authenticator app, then enter the 6-digit code it shows." = "Scan this code with your authenticator app, then enter the 6-digit code it shows.";
+"Can't scan? Enter this key in the app:" = "Can't scan? Enter this key in the app:";
+"Your password is checked before the setup code is created, so a session left open on an unlocked phone cannot add a new way into the account." = "Your password is checked before the setup code is created, so a session left open on an unlocked phone cannot add a new way into the account.";
+"Turn off authenticator app" = "Turn off authenticator app";
+"Confirm and turn on" = "Confirm and turn on";
+"Set up authenticator app" = "Set up authenticator app";
+"The setup could not start. Try again." = "The setup could not start. Try again.";
+"That code is not correct. Check the app and try again." = "That code is not correct. Check the app and try again.";
+"Authenticator app is on. It now counts as a second factor at sign-in." = "Authenticator app is on. It now counts as a second factor at sign-in.";
+"Authenticator app turned off." = "Authenticator app turned off.";
+"We could not check that device just now. Try again, or change your password below." = "We could not check that device just now. Try again, or change your password below.";
+
 /* Read receipts (ReadReceiptsServer.swift) */
 "Read receipt sent" = "Read receipt sent";
 "The sender asked for a read receipt" = "The sender asked for a read receipt";

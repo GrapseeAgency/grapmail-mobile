@@ -479,6 +479,12 @@ internal suspend fun completePasswordSignIn(
                 challengeId = resp.challengeId,
                 expiresAt = resp.expiresAt ?: 0L,
                 factorDestination = resp.maskedEmail,
+                // Which door redeems the code: the authenticator app has its
+                // own verify route, and the mailed code its own. Kept with the
+                // challenge so the factor screen never has to guess from the
+                // account's settings (which may have changed since).
+                secondFactorChannel = resp.channel,
+                backupCodeAvailable = resp.backupCodeAvailable,
                 prefillIdentifier = null,
             )
         }

@@ -32,6 +32,15 @@ class AccountFlowViewModel : ViewModel() {
         val maskedPhone: String? = null,
         /** The masked address a two-step sign-in code was emailed to. */
         val factorDestination: String? = null,
+        /**
+         * Which factor the open challenge expects: "totp" for an authenticator
+         * app (verified at /mfa/totp/verify), "email"/"sms" for a mailed code
+         * (verified at /account/twofactor). Null when the server did not say.
+         */
+        val secondFactorChannel: String? = null,
+        /** The server's answer to "a backup code can finish this challenge".
+         *  Null means it did not answer; false closes the backup-code door. */
+        val backupCodeAvailable: Boolean? = null,
         /** "email" when forgot-password emailed a reset link instead of sending a code. */
         val resetChannel: String? = null,
         /** The 6-digit code, proven when the password screen submits. */
@@ -82,6 +91,7 @@ class AccountFlowViewModel : ViewModel() {
                 password = "", code = "", challengeId = null,
                 emailOtpAddress = null, expiresAt = 0L,
                 factorDestination = null,
+                secondFactorChannel = null, backupCodeAvailable = null,
                 // A grant survives only until it is spent or the flow changes
                 // course; a sign-in that restarts the flow must not inherit one.
                 recoveryGrant = null,

@@ -630,11 +630,16 @@ private struct WelcomeBackAccountView: View {
     private func signIn(password secret: String) async {
         do {
             let resp = try await ApiClient.signIn(identifier: account.address, password: secret)
-            if resp.secondFactorRequired, resp.challengeId != nil {
+            if resp.secondFactorRequired, let challengeId = resp.challengeId {
                 model.factorDestination = resp.maskedEmail
                 model.identifier = account.address
                 model.password = secret
-                model.challengeId = resp.challengeId
+                model.challengeId = challengeId
+                // Which door redeems the code, and whether a backup code can
+                // finish it, carried with the challenge exactly as SignInView
+                // carries them.
+                model.secondFactorChannel = resp.channel
+                model.backupCodeAvailable = resp.backupCodeAvailable
                 // The challenge's own expiry, as SignInView reads it.
                 model.expiresAt = resp.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
                 model.prefillIdentifier = nil

@@ -267,10 +267,14 @@ fun SecureMyAccountScreen(
     var revokeError by remember { mutableStateOf<String?>(null) }
     var sessionsLoaded by remember { mutableStateOf(false) }
     var alertKnown by remember { mutableStateOf(false) }
+    // A read that failed is not evidence the device is gone: the session list
+    // and the alert are each tracked, so the screen can say "couldn't check"
+    // instead of claiming "already signed out" from an empty list.
+    var checkFailed by remember { mutableStateOf(false) }
 
     suspend fun reload() {
         val token = SessionStore.token(context) ?: return
-        runCatching { sessions = Api.sessions(token).sessions }
+        checkFailed = runCatching { sessions = Api.sessions(token).sessions }.isFailure
         // Settled either way. Gating the flag on success left a failed call
         // meaning "Checking your account…" forever, with no retry and no error,
         // while the rows below already answer a missing value honestly ("Not
@@ -285,7 +289,7 @@ fun SecureMyAccountScreen(
             alertDevice = alert?.device ?: ""
             alertIp = alert?.ip ?: ""
             flaggedDeviceId = alert?.deviceId ?: ""
-        }
+        }.onFailure { checkFailed = true }
         alertKnown = true
     }
 
@@ -328,11 +332,23 @@ fun SecureMyAccountScreen(
                     OutlineButton(stringResource(R.string.acct_change_password), onClick = onChangePassword)
                 } else if (!checking) {
                     // No live session on the flagged device: say so honestly rather
-                    // than offer a revoke that would do nothing.
-                    Text(
-                        stringResource(R.string.acct_that_device_is_already_signed_out),
-                        fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary,
-                    )
+                    // than offer a revoke that would do nothing. Unless a read
+                    // failed, in which case the empty list proves nothing.
+                    if (checkFailed) {
+                        Text(
+                            stringResource(R.string.acct_we_couldnt_check_that_device),
+                            fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        AccountLink(stringResource(R.string.states_retry), {
+                            scope.launch { reload() }
+                        })
+                    } else {
+                        Text(
+                            stringResource(R.string.acct_that_device_is_already_signed_out),
+                            fontSize = 12.sp, lineHeight = 17.sp, color = palette.textSecondary,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     GradientButton(stringResource(R.string.acct_change_password), onClick = onChangePassword)
                 }

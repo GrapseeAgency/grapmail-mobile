@@ -74,6 +74,10 @@ struct RootView: View {
         // the sessions and activity screens do. Passkeys sit on the same band:
         // the platform credentials the sign-in and the hub's list share.
         case secTrustedDevices, secRecoveryCodes, secPasskeys
+        // The authenticator-app factor (TOTP), the switch the web account page
+        // manages: its own screen because the server keeps it separate from the
+        // mailed-code factor.
+        case secAuthenticator
         case created(address: String, name: String)
         case createdAlt(address: String, name: String)
         case onboarding(address: String, name: String)
@@ -576,7 +580,7 @@ struct RootView: View {
                 authDestination(route)
             case .security, .secEnable, .secConfirmPassword, .secEnabled,
                  .secBackup, .secPassword, .secPasswordAfter,
-                 .secRecoveryCodes, .secPasskeys:
+                 .secRecoveryCodes, .secPasskeys, .secAuthenticator:
                 securityDestination(route).sensitiveScreenPrivacy()
             case .secVerifyPhone, .secDisable, .secDisabled, .secBackupSaved,
                  .secPasswordDone, .secPasswordUpdated, .secSignOutAll,
@@ -765,6 +769,7 @@ struct RootView: View {
                         onRecoveryCodes: { path.append(.secRecoveryCodes) },
                         onTrustedDevices: { path.append(SecFeature.enabled ? .secCenter : .secTrustedDevices) },
                         onPasskeys: { path.append(.secPasskeys) },
+                        onAuthenticatorApp: { path.append(.secAuthenticator) },
                         onRecoveryEmail: { path.append(.recoveryEmail) },
                         onSecurityCenter: SecFeature.enabled ? { path.append(.secCenter) } : nil,
                         onSafetyItem: { id, done in openSafetyItem(id, done: done) }
@@ -900,6 +905,8 @@ struct RootView: View {
                     TrustedDevicesView(onBack: { path.removeLast() })
                 case .secPasskeys:
                     PasskeysView(onBack: { path.removeLast() })
+                case .secAuthenticator:
+                    AuthenticatorAppView(onBack: { path.removeLast() })
                 case .secRecoveryCodes:
                     // Done returns to the hub, whichever door opened this
                     // screen — the codes screen is a child of it, like the
