@@ -14,6 +14,14 @@ final class RecoveryModel: ObservableObject {
     @Published var maskedPhone: String?
     /// The masked address a two-step sign-in code was emailed to.
     @Published var factorDestination: String?
+    /// Which factor the open challenge expects: "totp" for an authenticator
+    /// app, otherwise the mailed code. Kept with the challenge so the factor
+    /// screen never has to guess from the account's settings, which may have
+    /// changed since the challenge was issued.
+    @Published var secondFactorChannel: String?
+    /// The server's answer to "a backup code can finish this challenge".
+    /// Nil means it did not answer; false closes the backup-code door.
+    @Published var backupCodeAvailable: Bool?
     /// "email" when forgot-password emailed a reset link instead of sending a code.
     @Published var resetChannel: String?
     @Published var code = ""
@@ -27,6 +35,15 @@ final class RecoveryModel: ObservableObject {
     @Published var prefillIdentifier: String?
     @Published var verificationEmail: String?
 
+    /// True when the open challenge is redeemed by an authenticator code.
+    var secondFactorIsTotp: Bool { secondFactorChannel?.lowercased() == "totp" }
+
+    /// The backup-code door stays open unless the server said a backup code
+    /// cannot finish this challenge. Unknown (nil) keeps it: the account may
+    /// hold codes the response did not mention, and hiding a working way in is
+    /// worse than showing a form that answers "not valid".
+    var offersBackupCode: Bool { !secondFactorIsTotp || backupCodeAvailable != false }
+
     func clearSignInChallenge() {
         password = ""
         challengeId = nil
@@ -34,6 +51,8 @@ final class RecoveryModel: ObservableObject {
         code = ""
         verificationEmail = nil
         factorDestination = nil
+        secondFactorChannel = nil
+        backupCodeAvailable = nil
     }
 }
 

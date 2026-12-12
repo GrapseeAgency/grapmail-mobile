@@ -23,6 +23,10 @@ struct AccountSecurityView: View {
     var onRecoveryCodes: (() -> Void)? = nil
     var onTrustedDevices: (() -> Void)? = nil
     var onPasskeys: (() -> Void)? = nil
+    /// The authenticator-app factor (TOTP), a switch of its own beside the
+    /// mailed-code one: an account can hold both, and the server manages them
+    /// as separate factors.
+    var onAuthenticatorApp: (() -> Void)? = nil
     /// Recovery Email row. GrapMail recovers by email only, so this replaced the
     /// phone row; `onPhone` stays for the legacy phone screens' callers.
     var onRecoveryEmail: () -> Void = {}
@@ -70,13 +74,17 @@ struct AccountSecurityView: View {
     }
 
     private var twoFactorOn: Bool { profile?.twoFactorState ?? false }
+    /// The authenticator app is a second factor of its own (the sign-in route
+    /// checks it before the mailed code), so either one makes the account
+    /// multi-factor. Nil stays unknown, never off.
+    private var totpOn: Bool { profile?.totpEnabled == true }
     private var hasPhone: Bool { profile?.phone?.nilIfBlank() != nil }
     private var phoneVerified: Bool { hasPhone && profile?.phoneVerified == true }
     private var recoveryEmail: String? { profile?.recoveryEmail?.nilIfBlank() }
     private var recoveryVerified: Bool { recoveryEmail != nil && profile?.recoveryEmailVerified == true }
     // Secure means: a verified way back in (the recovery email) and a second factor.
     // It used to require a verified phone, which GrapMail no longer uses.
-    private var secure: Bool { twoFactorOn && recoveryVerified }
+    private var secure: Bool { (twoFactorOn || totpOn) && recoveryVerified }
 
     private var recoveryChip: String? {
         guard !loading, !failed else { return nil }
@@ -151,7 +159,7 @@ struct AccountSecurityView: View {
                     // Only say so when the server actually answered with a
                     // count: an absent field is unknown, not zero, and a false
                     // "you have no codes" is its own kind of wrong warning.
-                    if twoFactorOn, let remaining = profile?.backupCodesRemaining, remaining == 0 {
+                    if (twoFactorOn || totpOn), let remaining = profile?.backupCodesRemaining, remaining == 0 {
                         Text("Add backup codes so losing access to your recovery email does not lock you out.")
                             .gmFont(12)
                             .foregroundColor(GM.warnInk)
@@ -176,6 +184,25 @@ struct AccountSecurityView: View {
                 isOn: twoFactorOn && !loading && !failed,
                 enabled: !loading && !failed,
                 onToggle: { _ in twoFactorOn ? onDisableTwoFactor() : onTwoFactor() }
+            )
+            // The second factor the web account page already manages. Its own
+            // row, not a switch on the one above: the server keeps them as
+            // separate factors (an account can hold both), and turning one off
+            // must never silently turn the other off.
+            SecurityDivider()
+            SecurityRowView(
+                icon: "qrcode",
+                title: String(localized: "Authenticator app", comment: "Settings row title (account security screen)"),
+                subtitle: (loading || failed)
+                    ? String(localized: "Checking…", comment: "Settings row description while the account is read (account security screen)")
+                    : totpOn
+                    ? String(localized: "On. A 6-digit code from your app is required after your password.", comment: "Settings row description (account security screen)")
+                    : String(localized: "Off. Use an authenticator app as a second factor.", comment: "Settings row description (account security screen)"),
+                chip: (loading || failed || profile?.totpEnabled == nil)
+                    ? nil
+                    : (totpOn ? String(localized: "Enabled", comment: "Settings row status chip (account security screen)") : String(localized: "Off", comment: "Settings row status chip (account security screen)")),
+                chipTone: totpOn ? .success : .warning,
+                action: onAuthenticatorApp
             )
             SecurityDivider()
             SecurityRowView(
@@ -276,7 +303,7 @@ struct AccountSecurityView: View {
             do {
                 let fresh = try await ApiClient.profile(token: token).profile
                 guard !Task.isCancelled, SessionStore.generation == generation else { return }
-                if let fresh, fresh.twoFactorState != nil {
+                if let fresh, (fresh.twoFactorState != nil || fresh.totpEnabled != nil) {
                     Self.cachedVerdict = (generation, fresh)
                     profile = fresh
                 } else {
@@ -1792,8 +1819,9 @@ struct SecureMyAccountView: View {
     @State private var revokeError: String?
     @State private var sessionsLoaded = false
     @State private var alertKnown = false
-    /// One of the two reads failed. An empty list from a dead request is not
-    /// evidence the flagged device is gone, so the footer must not say it is.
+    /// A read that failed is not evidence the device is gone: the session list
+    /// and the alert are each tracked, so the screen can say "couldn't check"
+    /// instead of claiming "already signed out" from an empty list.
     @State private var checkFailed = false
 
     private var checking: Bool { !sessionsLoaded || !alertKnown }
@@ -1811,16 +1839,27 @@ struct SecureMyAccountView: View {
     }
 
     private func load() async {
-        guard let token = SessionStore.token else { return }
+        guard let token = SessionStore.token else {
+            checkFailed = true
+            sessionsLoaded = true
+            alertKnown = true
+            return
+        }
+        // Both reads are attempted from scratch on every entry (and on Try
+        // again): the flags are what the footer's verdict is drawn from, so a
+        // stale "loaded" from the previous attempt must not survive a retry.
+        sessionsLoaded = false
+        alertKnown = false
         checkFailed = false
-        // Each read answers or fails on its own: a refused session list must
-        // not hide a live alert, and a refused activity read must not turn an
-        // unknown device into "already signed out".
-        do { sessions = try await ApiClient.sessions(token: token).sessions }
-        catch { checkFailed = true }
-        // Settled either way. Inside the `if let`, a failed call left the flag
-        // false forever and the screen sat on "Checking your account…" with no
-        // retry and no error.
+        do {
+            sessions = try await ApiClient.sessions(token: token).sessions
+        } catch {
+            checkFailed = true
+        }
+        // Settled either way. Gating the flag on success left a failed call
+        // meaning "Checking your account…" forever, with no retry and no error,
+        // while the rows below already answer a missing value honestly ("Not
+        // recorded" / "Not available").
         sessionsLoaded = true
         do {
             let activity = try await ApiClient.activity(token: token)
@@ -1831,7 +1870,11 @@ struct SecureMyAccountView: View {
             alertDevice = alert?.device ?? ""
             alertIp = alert?.ip ?? ""
             flaggedDeviceId = alert?.deviceId ?? ""
-        } catch { checkFailed = true }
+        } catch {
+            // The flagged device comes from this read, so its failure proves
+            // nothing about whether the device is still signed in.
+            checkFailed = true
+        }
         alertKnown = true
     }
 

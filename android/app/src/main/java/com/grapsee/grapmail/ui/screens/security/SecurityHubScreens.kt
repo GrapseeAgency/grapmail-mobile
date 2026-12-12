@@ -76,6 +76,8 @@ fun AccountSecurityScreen(
     onActivity: () -> Unit,
     onTrustedDevices: () -> Unit,
     onPasskeys: () -> Unit,
+    onAuthenticatorApp: () -> Unit = {},
+    onAppPasswords: () -> Unit = {},
     onRecoveryCodes: () -> Unit,
     onNotificationPrefs: () -> Unit,
     onBackupCodes: () -> Unit,
@@ -149,6 +151,10 @@ fun AccountSecurityScreen(
     }
 
     val twoFactorOn = profile?.twoFactorState == true
+    // The authenticator app is a second factor of its own (the sign-in route
+    // checks it before the mailed code), so either one makes the account
+    // multi-factor. Null stays unknown, never off.
+    val totpOn = profile?.totpEnabled == true
     val hasPhone = !profile?.phone.isNullOrBlank()
     val phoneVerified = hasPhone && profile?.phoneVerified == true
     // GrapMail resets passwords by email only, so an account without a verified
@@ -159,7 +165,7 @@ fun AccountSecurityScreen(
     val recoveryVerified = hasRecoveryEmail && profile?.recoveryEmailVerified == true
     // Secure means a verified way back in (the recovery email) and a second factor.
     // It used to require a verified phone too, which GrapMail no longer uses.
-    val secure = twoFactorOn && recoveryVerified
+    val secure = (twoFactorOn || totpOn) && recoveryVerified
 
     AccountScreen(
         onBack = onBack,
@@ -290,7 +296,7 @@ fun AccountSecurityScreen(
                     // lock-out, and the badge above would still call it secure.
                     // Only say so when the server actually answered with a
                     // count: an absent field is unknown, not zero.
-                    if (twoFactorOn && profile?.backupCodesRemaining == 0) {
+                    if ((twoFactorOn || totpOn) && profile?.backupCodesRemaining == 0) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             stringResource(R.string.acct_add_backup_codes_so_losing_access_to),
@@ -317,6 +323,34 @@ fun AccountSecurityScreen(
             chip = if (loading || failed) null else if (twoFactorOn) stringResource(R.string.acct_enabled) else stringResource(R.string.acct_off),
             chipTone = if (twoFactorOn) ChipTone.Success else ChipTone.Warning,
             onToggle = { if (twoFactorOn) onDisableTwoFactor() else onTwoFactor() },
+        )
+        // The second factor the web account page already manages. Its own row,
+        // not a switch on the one above: the server keeps them as separate
+        // factors (an account can hold both), and turning one off must never
+        // silently turn the other off.
+        RowDivider()
+        SecurityRow(
+            icon = GrapGlyph.Key.vector,
+            title = stringResource(R.string.acct_authenticator_app),
+            subtitle = when {
+                loading || failed -> stringResource(R.string.acct_authenticator_checking)
+                totpOn -> stringResource(R.string.acct_authenticator_on_short)
+                else -> stringResource(R.string.acct_authenticator_off_short)
+            },
+            chip = if (loading || failed || profile?.totpEnabled == null) null
+            else if (totpOn) stringResource(R.string.acct_enabled) else stringResource(R.string.acct_off),
+            chipTone = if (totpOn) ChipTone.Success else ChipTone.Warning,
+            onClick = onAuthenticatorApp,
+        )
+        // Mail clients cannot answer a second-factor prompt, so they get their
+        // own per-client credentials: created and revoked here, each one
+        // independent of the others and of the account password.
+        RowDivider()
+        SecurityRow(
+            icon = GrapGlyph.Laptop.vector,
+            title = stringResource(R.string.acct_app_passwords_title),
+            subtitle = stringResource(R.string.acct_app_passwords_hub_subtitle),
+            onClick = onAppPasswords,
         )
         // GrapMail sends account codes by email only. A phone number is shown
         // only on an older account that still has one, so it can be reviewed.

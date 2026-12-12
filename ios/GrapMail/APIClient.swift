@@ -296,11 +296,18 @@ struct SignInResponse: Decodable {
     // is why only iOS broke.
     var requireOtp: Bool?
     var challengeId: String?
-    /// Where a two-step code went: "email" with `maskedEmail` (the verified
-    /// recovery email), or the legacy "sms".
+    /// Which factor the open challenge expects: "totp" for an authenticator
+    /// app (redeemed at /mfa/totp/verify), "email" with `maskedEmail` (the
+    /// verified recovery email) or the legacy "sms" (both at
+    /// /account/twofactor). Nil means the server did not say.
     var channel: String?
     var maskedEmail: String?
     var backupCodesRemaining: Int?
+    /// The server's own answer to "can a backup code finish this challenge".
+    /// Nil means it did not say; the backup-code door is offered unless this
+    /// is false (a lost authenticator must not be a lost account, but a door
+    /// with no code behind it is a dead end).
+    var backupCodeAvailable: Bool?
     var message: String?
     var error: String?
     var code: String?
@@ -308,7 +315,7 @@ struct SignInResponse: Decodable {
     private enum CodingKeys: String, CodingKey {
         case success, sessionToken, accessToken, token, refreshToken, expiresAt,
              expiresIn, account, user, requireOtp, challengeId, channel, maskedEmail,
-             backupCodesRemaining, message, error, code
+             backupCodesRemaining, backupCodeAvailable, message, error, code
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -330,6 +337,7 @@ struct SignInResponse: Decodable {
         channel = c.lenientOpt(.channel)
         maskedEmail = c.lenientOpt(.maskedEmail)
         backupCodesRemaining = c.lenientOpt(.backupCodesRemaining)
+        backupCodeAvailable = c.lenientOpt(.backupCodeAvailable)
         message = c.lenientOpt(.message)
         error = c.lenientOpt(.error)
         code = c.lenientOpt(.code)
@@ -397,6 +405,66 @@ struct TwoFactorResponse: Decodable {
         if let at = expiresAt { return at < 100_000_000_000 ? Double(at) * 1000 : Double(at) }
         guard let seconds = expiresIn else { return nil }
         return Date().timeIntervalSince1970 * 1000 + Double(seconds) * 1000
+    }
+}
+
+// ── Authenticator app (TOTP) ────────────────────────────────────────────────
+// The routes live under the same /grapsee/auth gateway as every other account
+// call (backend: services/shared/src/routes/auth-mfa-totp.ts). Enrollment is a
+// two-call ceremony: start proves the password before the server mints a
+// secret, confirm spends a code from the app. Disabling needs the password and
+// a current code. Sign-in verify is the one unauthenticated member: the
+// challenge id from the sign-in response is the proof a password was checked.
+
+struct TotpStartRequest: Codable {
+    var password: String
+}
+
+/// The one-time enrollment answer. `secret` and `qrDataUrl` are shown once:
+/// the server keeps only ciphertext and can never repeat them.
+struct TotpStartResponse: Decodable {
+    var success = false
+    /// Base32 secret for manual entry.
+    var secret: String?
+    var otpauthUri: String?
+    /// A data:image/png;base64 QR of `otpauthUri`, drawn by the server.
+    var qrDataUrl: String?
+    var expiresAt: Int?
+    var message: String?
+    var error: String?
+    var code: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case success, secret, otpauthUri, qrDataUrl, expiresAt, message, error, code
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        success = c.lenient(.success, false)
+        secret = c.lenientOpt(.secret)
+        otpauthUri = c.lenientOpt(.otpauthUri)
+        qrDataUrl = c.lenientOpt(.qrDataUrl)
+        expiresAt = c.lenientOpt(.expiresAt)
+        message = c.lenientOpt(.message)
+        error = c.lenientOpt(.error)
+        code = c.lenientOpt(.code)
+    }
+}
+
+struct TotpActionResponse: Decodable {
+    var success = false
+    var totpEnabled: Bool?
+    var message: String?
+    var error: String?
+    var code: String?
+
+    private enum CodingKeys: String, CodingKey { case success, totpEnabled, message, error, code }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        success = c.lenient(.success, false)
+        totpEnabled = c.lenientOpt(.totpEnabled)
+        message = c.lenientOpt(.message)
+        error = c.lenientOpt(.error)
+        code = c.lenientOpt(.code)
     }
 }
 
@@ -817,6 +885,11 @@ struct ProfileDto: Codable {
     /// not 0: 0 would mean "generate codes or you'll be locked out".
     var twoFactorEnabled: Bool?
     var twoFactorEnabledAt: String?
+    /// The authenticator-app factor, a separate switch from the mailed code:
+    /// an account can hold both. Nullable for the same reason as
+    /// `twoFactorEnabled` — absent is "not answered", never "off".
+    var totpEnabled: Bool?
+    var totpEnabledAt: String?
     var backupCodesRemaining: Int?
     var passwordChangedAt: String?
     var createdAt: String?
@@ -867,7 +940,8 @@ struct ProfileDto: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, address, handle, phone, twoFactor, twoFactorEnabled,
-             twoFactorEnabledAt, backupCodesRemaining, passwordChangedAt, createdAt,
+             twoFactorEnabledAt, totpEnabled, totpEnabledAt, backupCodesRemaining,
+             passwordChangedAt, createdAt,
              firstName, lastName, birthday, gender, displayName, recoveryEmail, recoveryEmailVerified,
              recoveryPhone, domain, fromHeader, avatarUrl, phoneVerified, settings,
              aliases, connections, termsAcceptedAt
@@ -882,6 +956,8 @@ struct ProfileDto: Codable {
         twoFactor = c.lenientOpt(.twoFactor)
         twoFactorEnabled = c.lenientOpt(.twoFactorEnabled)
         twoFactorEnabledAt = c.lenientOpt(.twoFactorEnabledAt)
+        totpEnabled = c.lenientOpt(.totpEnabled)
+        totpEnabledAt = c.lenientOpt(.totpEnabledAt)
         backupCodesRemaining = c.lenientOpt(.backupCodesRemaining)
         passwordChangedAt = c.lenientOpt(.passwordChangedAt)
         createdAt = c.lenientOpt(.createdAt)
@@ -2406,6 +2482,39 @@ struct ApiClient {
     static func twoFactorBackup(identifier: String, password: String, backupCode: String) async throws -> TwoFactorResponse {
         let body = try encoder.encode(TwoFactorRequest(identifier: identifier, password: password, backupCode: backupCode))
         return try await request("/grapsee/auth/account/twofactor", method: "POST", body: body)
+    }
+
+    // ── Authenticator app (TOTP) ────────────────────────────────────────────
+    // Same gateway and bearer as the rest of the account calls. The sign-in
+    // verify is the one unauthenticated member: the challenge id is the proof
+    // that a password was already checked (backend: auth-mfa-totp.ts).
+
+    /// POST /mfa/totp/start {password} → the secret, otpauth URI and QR, once.
+    static func totpStart(token: String, password: String) async throws -> TotpStartResponse {
+        let body = try encoder.encode(TotpStartRequest(password: password))
+        return try await request("/grapsee/auth/mfa/totp/start", method: "POST", body: body, bearer: token)
+    }
+
+    /// POST /mfa/totp/confirm {code} → the factor is on from this code's step.
+    static func totpConfirm(token: String, code: String) async throws -> TotpActionResponse {
+        struct Body: Encodable { let code: String }
+        return try await request("/grapsee/auth/mfa/totp/confirm", method: "POST",
+                                 body: encoder.encode(Body(code: code)), bearer: token)
+    }
+
+    /// POST /mfa/totp/verify {challengeId, code} → the same session envelope
+    /// the mailed-code redemption answers.
+    static func totpVerify(challengeId: String, code: String) async throws -> TwoFactorResponse {
+        struct Body: Encodable { let challengeId: String; let code: String }
+        return try await request("/grapsee/auth/mfa/totp/verify", method: "POST",
+                                 body: encoder.encode(Body(challengeId: challengeId, code: code)))
+    }
+
+    /// POST /mfa/totp/disable {password, code} → the factor is removed.
+    static func totpDisable(token: String, password: String, code: String) async throws -> TotpActionResponse {
+        struct Body: Encodable { let password: String; let code: String }
+        return try await request("/grapsee/auth/mfa/totp/disable", method: "POST",
+                                 body: encoder.encode(Body(password: password, code: code)), bearer: token)
     }
 
     /// Step 1 of a reset. `challengeId` is present only when a code went out;

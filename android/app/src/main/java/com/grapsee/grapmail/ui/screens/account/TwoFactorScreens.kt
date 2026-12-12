@@ -69,6 +69,12 @@ fun TwoFactorScreen(
     val scope = rememberCoroutineScope()
     val state by flow.state.collectAsStateWithLifecycle()
     val emailChallenge = state.emailOtpAddress
+    // The authenticator app's challenge is redeemed at its own route; the
+    // mailed code at the account twofactor route. The server names the factor
+    // in the sign-in response (channel: "totp"), so this is read, never guessed
+    // from whether the account has a phone or a TOTP row.
+    val isTotp = emailChallenge == null && state.challengeId != null &&
+        state.secondFactorChannel.equals("totp", ignoreCase = true)
     val backupOnly = emailChallenge == null && state.challengeId == null
 
     var code by remember { mutableStateOf("") }
@@ -88,14 +94,26 @@ fun TwoFactorScreen(
         busy = true; error = null; notice = null
         scope.launch {
             try {
-                val resp = if (submitted.emailOtpAddress != null) {
-                    Api.verifyEmailOtp(submitted.emailOtpAddress, submittedCode)
-                } else {
-                    val factor = Api.twoFactorCode(submitted.challengeId!!, submittedCode)
-                    com.grapsee.grapmail.data.SignInResponse(
-                        sessionToken = factor.sessionToken, accessToken = factor.accessToken,
-                        token = factor.token, refreshToken = factor.refreshToken,
-                        expiresAt = factor.expiresAt, expiresIn = factor.expiresIn, user = factor.user)
+                val resp = when {
+                    submitted.emailOtpAddress != null ->
+                        Api.verifyEmailOtp(submitted.emailOtpAddress, submittedCode)
+                    submitted.secondFactorChannel.equals("totp", ignoreCase = true) -> {
+                        // An app code is checked against the account's secret,
+                        // not the challenge's random stored code, so the mailed
+                        // route can never accept it.
+                        val factor = Api.totpVerify(submitted.challengeId!!, submittedCode)
+                        com.grapsee.grapmail.data.SignInResponse(
+                            sessionToken = factor.sessionToken, accessToken = factor.accessToken,
+                            token = factor.token, refreshToken = factor.refreshToken,
+                            expiresAt = factor.expiresAt, expiresIn = factor.expiresIn, user = factor.user)
+                    }
+                    else -> {
+                        val factor = Api.twoFactorCode(submitted.challengeId!!, submittedCode)
+                        com.grapsee.grapmail.data.SignInResponse(
+                            sessionToken = factor.sessionToken, accessToken = factor.accessToken,
+                            token = factor.token, refreshToken = factor.refreshToken,
+                            expiresAt = factor.expiresAt, expiresIn = factor.expiresIn, user = factor.user)
+                    }
                 }
                 val token = resp.sessionToken ?: resp.accessToken ?: resp.token
                 if (resp.secondFactorRequired || token.isNullOrBlank()) {
@@ -165,7 +183,7 @@ fun TwoFactorScreen(
                 resending = false
                 if (resp.secondFactorRequired && resp.challengeId != null) {
                     code = ""
-                    flow.update { copy(challengeId = resp.challengeId, expiresAt = resp.expiresAt ?: 0L, factorDestination = resp.maskedEmail ?: factorDestination) }
+                    flow.update { copy(challengeId = resp.challengeId, expiresAt = resp.expiresAt ?: 0L, factorDestination = resp.maskedEmail ?: factorDestination, secondFactorChannel = resp.channel, backupCodeAvailable = resp.backupCodeAvailable) }
                     notice = context.getString(R.string.acct_a_new_code_is_on_its_way)
                 } else {
                     error = context.getString(R.string.acct_that_sign_in_no_longer_needs_a_code)
@@ -183,15 +201,24 @@ fun TwoFactorScreen(
     AccountScreen(
         onBack = onBack,
         illustration = "account-2fa",
-        eyebrow = if (emailChallenge != null) stringResource(R.string.acct_email_verification) else stringResource(R.string.acct_two_step_verification),
-        title = if (emailChallenge != null) stringResource(R.string.acct_enter_the_code_sent_to, emailChallenge) else if (backupOnly) stringResource(R.string.acct_use_a_backup_code) else stringResource(R.string.acct_enter_your_6_digit_code),
-        body = if (emailChallenge != null)
-            stringResource(R.string.acct_finish_signing_in_by_entering_the_6)
-        else if (backupOnly)
-            stringResource(R.string.acct_a_verification_text_is_unavailable)
-        else
-            state.factorDestination?.let { stringResource(R.string.acct_weve_emailed_code_to, it) }
-                ?: stringResource(R.string.acct_weve_sent_you_a_verification_code),
+        eyebrow = when {
+            emailChallenge != null -> stringResource(R.string.acct_email_verification)
+            isTotp -> stringResource(R.string.acct_authenticator_app)
+            else -> stringResource(R.string.acct_two_step_verification)
+        },
+        title = when {
+            emailChallenge != null -> stringResource(R.string.acct_enter_the_code_sent_to, emailChallenge)
+            isTotp -> stringResource(R.string.acct_enter_authenticator_code)
+            backupOnly -> stringResource(R.string.acct_use_a_backup_code)
+            else -> stringResource(R.string.acct_enter_your_6_digit_code)
+        },
+        body = when {
+            emailChallenge != null -> stringResource(R.string.acct_finish_signing_in_by_entering_the_6)
+            isTotp -> stringResource(R.string.acct_authenticator_challenge_body)
+            backupOnly -> stringResource(R.string.acct_a_verification_text_is_unavailable)
+            else -> state.factorDestination?.let { stringResource(R.string.acct_weve_emailed_code_to, it) }
+                ?: stringResource(R.string.acct_weve_sent_you_a_verification_code)
+        },
         footer = {
             GradientButton(
                 stringResource(R.string.acct_verify_and_continue),
@@ -204,10 +231,16 @@ fun TwoFactorScreen(
                 },
             )
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                AccountLink(if (resending) stringResource(R.string.acct_sending) else stringResource(R.string.acct_resend_code), onClick = { resend() })
+            // An app code is not sent, so there is nothing to resend: the link
+            // only exists for a mailed code (and for the email-OTP gate).
+            if (!isTotp) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    AccountLink(if (resending) stringResource(R.string.acct_sending) else stringResource(R.string.acct_resend_code), onClick = { resend() })
+                }
             }
-            if (emailChallenge == null) {
+            if (emailChallenge == null &&
+                (!isTotp || state.backupCodeAvailable != false)
+            ) {
                 Spacer(Modifier.height(2.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     AccountLink(stringResource(R.string.acct_use_a_backup_code), onClick = onUseBackupCode)

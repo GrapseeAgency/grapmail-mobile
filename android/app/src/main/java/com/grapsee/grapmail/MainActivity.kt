@@ -556,6 +556,8 @@ object Routes {
     const val SEC_ACTIVITY = "security/activity"
     const val SEC_DEVICES = "security/devices"
     const val SEC_PASSKEYS = "security/passkeys"
+    const val SEC_AUTHENTICATOR = "security/authenticator"
+    const val SEC_APP_PASSWORDS = "security/app-passwords"
     const val SEC_RECOVERY_CODES = "security/recovery-codes"
     const val MAIL_NOTIFY_PREFS = "mail/settings/notifications"
     // The per-account mute — one signed-in account's alerts silenced on this
@@ -1637,6 +1639,8 @@ fun GrapMailNav(
                     nav.navigate(if (securityCenterOn) Routes.SEC_CENTER else Routes.SEC_DEVICES)
                 },
                 onPasskeys = { nav.navigate(Routes.SEC_PASSKEYS) },
+                onAuthenticatorApp = { nav.navigate(Routes.SEC_AUTHENTICATOR) },
+                onAppPasswords = { nav.navigate(Routes.SEC_APP_PASSWORDS) },
                 onRecoveryCodes = { nav.navigate(Routes.SEC_RECOVERY_CODES) },
                 onNotificationPrefs = { nav.navigate(Routes.MAIL_NOTIFY_PREFS) },
                 onBackupCodes = { nav.navigate(Routes.SEC_BACKUP) },
@@ -1701,6 +1705,16 @@ fun GrapMailNav(
         }
         composable(Routes.SEC_PASSKEYS) {
             com.grapsee.grapmail.ui.screens.security.PasskeysScreen(
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable(Routes.SEC_AUTHENTICATOR) {
+            com.grapsee.grapmail.ui.screens.security.AuthenticatorAppScreen(
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable(Routes.SEC_APP_PASSWORDS) {
+            com.grapsee.grapmail.ui.screens.security.AppPasswordsScreen(
                 onBack = { nav.popBackStack() },
             )
         }
