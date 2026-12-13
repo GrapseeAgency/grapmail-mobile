@@ -22,10 +22,11 @@ fun InboxZeroArt(
     modifier: Modifier = Modifier,
     entrance: () -> Float = { 1f },
     confetti: (() -> Float)? = null,
+    clearing: Boolean = false,
 ) {
     val p = LocalPalette.current
     Canvas(modifier.clearAndSetSemantics { }) {
-        drawMeaningfulArtwork("inbox_zero", p, entrance())
+        drawMeaningfulArtwork("inbox_zero", p, entrance(), clearing = clearing)
         val fall = confetti?.invoke()
         if (fall != null && fall > 0f && fall < 1f) {
             drawFallingConfetti(

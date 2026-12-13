@@ -9,7 +9,7 @@ import SwiftUI
 // The shared native vector scene depicts a visibly empty inbox tray and a
 // completion mark, without messages, unrelated suns, or indefinite motion.
 //
-// Motion: one short entrance (≈1.2 s) and then the timeline pauses for good,
+// Motion: one finite 1.6 s narrative and then the timeline pauses for good,
 // the same "arrive, then hold" rule ArtScene follows. Under Reduce Motion
 // the final frame is drawn at once. The confetti is the first Inbox Zero of
 // the day only (per account), only when something was handled today (N > 0),
@@ -61,7 +61,7 @@ struct InboxZeroView: View {
     private var content: some View {
         let width = min(artWidth, 340)
         return VStack(spacing: 12) {
-            InboxZeroArt(confetti: confetti && !reduceMotion)
+            InboxZeroArt(confetti: confetti && !reduceMotion, clearing: handledToday > 0)
                 .frame(width: width, height: width / 2)
                 .accessibilityHidden(true)
             Text("All clear", comment: "Inbox Zero headline")
@@ -94,12 +94,13 @@ struct InboxZeroView: View {
 
 private struct InboxZeroArt: View {
     let confetti: Bool
+    let clearing: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start: Date?
     @State private var settled = false
 
-    static let settle: Double = 1.4
+    static let settle: Double = Art.narrativeSeconds
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: settled || reduceMotion)) { timeline in
@@ -110,13 +111,19 @@ private struct InboxZeroArt: View {
                     return min(Self.settle, max(0, timeline.date.timeIntervalSince(start)))
                 }()
                 InboxZeroDraw.scene(ctx, size, elapsed, confetti: confetti && !reduceMotion,
-                                    pal: InboxZeroPalette.current)
+                                    clearing: clearing, pal: InboxZeroPalette.current)
             }
         }
-        .onAppear {
-            guard !reduceMotion else { settled = true; return }
+        .task {
             start = Date()
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.settle + 0.1) { settled = true }
+            settled = reduceMotion
+            guard !reduceMotion else { return }
+            do { try await Task.sleep(nanoseconds: UInt64((Self.settle + 0.05) * 1_000_000_000)) }
+            catch { return }
+            settled = true
+        }
+        .onChange(of: reduceMotion) { reduced in
+            if reduced { settled = true }
         }
     }
 }
@@ -140,10 +147,10 @@ private struct InboxZeroPalette {
 
 private enum InboxZeroDraw {
     static func scene(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double, confetti: Bool,
-                      pal: InboxZeroPalette) {
+                      clearing: Bool, pal: InboxZeroPalette) {
         let w = size.width, h = size.height
-        let progress = 1 - pow(1 - min(1, max(0, t / 0.9)), 3)
-        MeaningfulArt.draw("inbox_zero", ctx, size, progress: CGFloat(progress))
+        let progress = min(1, max(0, t / InboxZeroArt.settle))
+        MeaningfulArt.draw("inbox_zero", ctx, size, progress: CGFloat(progress), clearing: clearing)
 
         // First Inbox Zero of the day: a light fall of confetti that is gone
         // by the time the scene holds.

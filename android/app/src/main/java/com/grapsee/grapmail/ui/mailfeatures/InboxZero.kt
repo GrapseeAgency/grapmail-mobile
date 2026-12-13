@@ -38,7 +38,6 @@ import com.grapsee.grapmail.R
 import com.grapsee.grapmail.data.SessionStore
 import com.grapsee.grapmail.logic.MailHandledToday
 import com.grapsee.grapmail.ui.artwork.InboxZeroArt
-import com.grapsee.grapmail.ui.components.GMMotion
 import com.grapsee.grapmail.ui.components.gmIsShortWindow
 import com.grapsee.grapmail.ui.components.rememberMotionReduced
 import com.grapsee.grapmail.ui.theme.LocalPalette
@@ -80,9 +79,10 @@ fun InboxZeroState(modifier: Modifier = Modifier) {
     }
 
     val entrance = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (entrance.value < 1f) {
-            entrance.animateTo(1f, tween(GMMotion.LongMs * 2, easing = GMMotion.EmphasizedDecelerate))
+    LaunchedEffect(reduced) {
+        if (reduced) entrance.snapTo(1f)
+        else if (entrance.value < 1f) {
+            entrance.animateTo(1f, tween(com.grapsee.grapmail.ui.artwork.artNarrativeMs, easing = LinearEasing))
         }
     }
     val fall = remember { Animatable(0f) }
@@ -101,13 +101,15 @@ fun InboxZeroState(modifier: Modifier = Modifier) {
         ) {
             InboxZeroArt(
                 Modifier.fillMaxWidth(0.86f).height(if (short) 120.dp else 190.dp),
-                entrance = { entrance.value },
-                confetti = if (celebrate) ({ fall.value }) else null,
+                entrance = { if (reduced) 1f else entrance.value },
+                confetti = if (celebrate && !reduced) ({ fall.value }) else null,
+                clearing = accountRead && handled > 0,
             )
             Spacer(Modifier.height(12.dp))
             Column(
                 Modifier.graphicsLayer {
-                    val p = ((entrance.value - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                    val t = if (reduced) 1f else ((entrance.value - 0.10f) / 0.32f).coerceIn(0f, 1f)
+                    val p = t * t * (3f - 2f * t)
                     alpha = p
                     translationY = (1f - p) * 8.dp.toPx()
                 },
