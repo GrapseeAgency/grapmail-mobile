@@ -1895,7 +1895,7 @@ struct SecureMyAccountView: View {
     var body: some View {
         AccountScreen(
             onBack: onBackToActivity,
-            illustration: "ill_sec_secure",
+            illustration: "ill_sec_secure_review",
             illustrationWidth: 170,
             title: String(localized: "Secure My Account", comment: "Screen title (secure my account screen)"),
             subtitle: String(localized: "We found a suspicious sign-in to your account. Review the details, revoke the access if it wasn't you, and change your password.", comment: "Screen description under the title (secure my account screen)")

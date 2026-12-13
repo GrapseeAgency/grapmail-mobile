@@ -302,7 +302,7 @@ fun SecureMyAccountScreen(
 
     AccountScreen(
         onBack = onBackToActivity,
-        illustration = "ill_sec_secure",
+        illustration = "ill_sec_secure_review",
         illustrationWidth = 170,
         title = stringResource(R.string.acct_secure_my_account),
         body = stringResource(R.string.acct_we_found_a_suspicious_sign_in_to),

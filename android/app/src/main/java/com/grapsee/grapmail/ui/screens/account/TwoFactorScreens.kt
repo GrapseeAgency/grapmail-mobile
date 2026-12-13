@@ -200,7 +200,13 @@ fun TwoFactorScreen(
 
     AccountScreen(
         onBack = onBack,
-        illustration = "account-2fa",
+        illustration = when {
+            emailChallenge != null -> "ill_sec_email_code"
+            isTotp -> "ill_sec_authenticator"
+            backupOnly -> "account-backup"
+            state.factorDestination != null -> "ill_sec_email_code"
+            else -> "account-recovery-sms"
+        },
         eyebrow = when {
             emailChallenge != null -> stringResource(R.string.acct_email_verification)
             isTotp -> stringResource(R.string.acct_authenticator_app)

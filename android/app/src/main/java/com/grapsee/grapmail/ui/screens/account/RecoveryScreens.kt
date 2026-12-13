@@ -325,7 +325,7 @@ fun RecoveryCodeScreen(
 
     AccountScreen(
         onBack = onBack,
-        illustration = "account-recovery-code",
+        illustration = "account-recovery-sms",
         eyebrow = stringResource(R.string.acct_verify_recovery_code),
         title = stringResource(R.string.acct_enter_the_6_digit_code),
         body = stringResource(R.string.acct_weve_sent_a_6_digit_verification),
@@ -662,7 +662,7 @@ fun RecoveryPendingScreen(
 
     AccountScreen(
         onBack = null,
-        illustration = "account-pending",
+        illustration = if (state.resetChannel == "email") "account-reset-link" else "account-recovery-pending",
         footer = {
             GradientButton(
                 if (state.resetChannel == "email") stringResource(R.string.acct_send_again) else stringResource(R.string.acct_try_again_2),

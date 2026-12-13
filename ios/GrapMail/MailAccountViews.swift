@@ -1619,6 +1619,8 @@ private struct DeleteAccountView: View {
         NavigationStack {
             Form {
                 Section {
+                    Art.view("ill_sec_delete_account", width: 196)
+                        .frame(maxWidth: .infinity)
                     Text("Deleting the account removes the mailbox, every message in it, all aliases, and the GrapMail address. This cannot be undone — save anything needed before continuing.")
                     SecureField("Account password", text: $password)
                         .textContentType(.password)

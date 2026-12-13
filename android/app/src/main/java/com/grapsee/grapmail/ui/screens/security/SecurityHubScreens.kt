@@ -1215,7 +1215,7 @@ fun TrustedDevicesScreen(onBack: () -> Unit) {
 
     AccountScreen(
         onBack = onBack,
-        illustration = "ill_sec_sessions",
+        illustration = "ill_sec_trusted_devices",
         illustrationWidth = 150,
         title = stringResource(R.string.acct_trusted_devices),
         body = stringResource(R.string.acct_trusted_devices_body) +

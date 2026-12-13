@@ -178,7 +178,7 @@ fun NotificationPrefsScreen(onBack: () -> Unit) {
 
     AccountScreen(
         onBack = onBack,
-        illustration = "ill_sec_activity",
+        illustration = "ill_sec_notifications",
         illustrationWidth = 150,
         title = stringResource(R.string.acct_notification_preferences),
         body = stringResource(R.string.acct_choose_what_this_account_sends_and),

@@ -618,7 +618,7 @@ struct SecurityCenterView: View {
     private var errorState: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Art.view("ill_sec_sessions", width: 220)
+                Art.view("ill_sec_load_error", width: 220)
                 Text(secL("Couldn't load your security info"))
                     .gmFont(.title)
                     .foregroundColor(GM.textPrimary)
@@ -728,7 +728,7 @@ struct SecurityCenterView: View {
                 .id("sec-activity")
             if events.isEmpty {
                 VStack(spacing: 8) {
-                    Art.view("ill_sec_activity", width: 320)
+                    Art.view("ill_sec_activity_empty", width: 320)
                         .frame(height: 160)
                     Text(secL("No security activity in the last 30 days"))
                         .gmFont(.title)

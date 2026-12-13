@@ -388,7 +388,7 @@ struct RecoveryReviewView: View {
     var body: some View {
         AccountScreen(
             onBack: onDone,
-            illustration: "ill_sec_hub_secure",
+            illustration: "ill_sec_recovery_options",
             illustrationWidth: 150,
             title: secL("Review your recovery options"),
             subtitle: secL("Make sure you can always get back in, even without this device.")

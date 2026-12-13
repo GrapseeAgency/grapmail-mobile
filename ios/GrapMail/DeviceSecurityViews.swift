@@ -30,7 +30,7 @@ struct TrustedDevicesView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_sec_sessions",
+            illustration: "ill_sec_trusted_devices",
             illustrationWidth: 170,
             title: String(localized: "Trusted Devices", comment: "Screen title (trusted devices screen)"),
             subtitle: String(localized: "Devices that can sign in to your account with their own key if you ever lose your password.", comment: "Screen description under the title (trusted devices screen)")
@@ -261,7 +261,7 @@ struct RecoveryCodesView: View {
     var body: some View {
         AccountScreen(
             onBack: phase == .codes && !confirmed ? { showLeave = true } : onBack,
-            illustration: phase == .codes ? "ill_sec_backup_saved" : "ill_sec_backup_generate",
+            illustration: phase == .codes ? (confirmed ? "ill_sec_backup_saved" : "ill_sec_codes_ready") : "ill_sec_backup_generate",
             illustrationWidth: phase == .codes ? 150 : 180,
             title: phase == .codes ? String(localized: "Your Recovery Codes", comment: "Screen title (recovery codes screen)") : String(localized: "Account Recovery Codes", comment: "Screen title (recovery codes screen)"),
             subtitle: phase == .codes
@@ -490,7 +490,7 @@ struct NotificationPrefsView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_sec_alert",
+            illustration: "ill_sec_notifications",
             illustrationWidth: 170,
             title: String(localized: "Notification Preferences", comment: "Screen title (notification preferences screen)"),
             subtitle: String(localized: "Choose which alerts reach this account and when the mail ones go quiet.", comment: "Screen description under the title (notification preferences screen)")
@@ -769,7 +769,7 @@ struct TrustedDeviceRecoveryView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: stage == .proving ? "ill_sec_hub" : "ill_account_new_password",
+            illustration: stage == .proving ? "ill_sec_device_proof" : "account-new-password",
             illustrationWidth: stage == .proving ? 150 : 150,
             eyebrow: String(localized: "Forgot password", comment: "Small label above the screen title (trusted device recovery screen)"),
             title: stage == .proving ? String(localized: "Verify with this device", comment: "Screen title (trusted device recovery screen)") : String(localized: "Set a new password", comment: "Screen title (trusted device recovery screen)"),

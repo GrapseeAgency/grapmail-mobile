@@ -516,7 +516,7 @@ fun RecoveryReviewScreen(
     BackHandler { onDone() }
     AccountScreen(
         onBack = onDone,
-        illustration = "ill_sec_secure",
+        illustration = "ill_sec_recovery_options",
         illustrationWidth = 150,
         title = stringResource(R.string.seccenter_review_title),
         body = stringResource(R.string.seccenter_review_body),

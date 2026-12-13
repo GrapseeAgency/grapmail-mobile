@@ -871,7 +871,7 @@ private fun CenterError(onRetry: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(24.dp))
-        com.grapsee.grapmail.ui.artwork.Artwork("ill_sec_sessions", modifier = Modifier.width(160.dp).aspectRatio(2f))
+        com.grapsee.grapmail.ui.artwork.Artwork("ill_sec_load_error", modifier = Modifier.width(160.dp).aspectRatio(2f))
         Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.seccenter_error_title),
@@ -891,7 +891,7 @@ private fun CenterError(onRetry: () -> Unit) {
 private fun EventsEmpty() {
     val colors = secColors()
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        com.grapsee.grapmail.ui.artwork.Artwork("ill_sec_activity", modifier = Modifier.width(160.dp).aspectRatio(2f))
+        com.grapsee.grapmail.ui.artwork.Artwork("ill_sec_activity_empty", modifier = Modifier.width(160.dp).aspectRatio(2f))
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.seccenter_events_empty_title), style = Title, color = colors.textPrimary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))

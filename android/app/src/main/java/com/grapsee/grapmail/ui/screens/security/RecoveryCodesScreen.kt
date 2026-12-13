@@ -150,7 +150,11 @@ fun RecoveryCodesScreen(onBack: () -> Unit) {
 
     AccountScreen(
         onBack = { if (codes != null && !confirmed) leaving = true else onBack() },
-        illustration = "ill_sec_backup_generate",
+        illustration = when {
+            codes != null && confirmed -> "ill_sec_backup_saved"
+            codes != null -> "ill_sec_codes_ready"
+            else -> "ill_sec_backup_generate"
+        },
         illustrationWidth = 150,
         title = stringResource(R.string.acct_recovery_codes),
         body = stringResource(R.string.acct_one_time_codes_that_unlock_password),
