@@ -162,6 +162,36 @@ must_shot_ime() {
   FAILURES=$((FAILURES + 1))
 }
 
+# wait_address_settled — poll the dump (never gesture) until step 3's live
+# availability check leaves the Checking state. Next is enabled only once
+# chosenHandle is set, which the view model does on the Available and Unknown
+# verdicts (SignUpViewModel.onCustomHandleChange); while Checking it is blank
+# and a tap on Next is a no-op — and uiautomator reports a disabled Material
+# button's child text as enabled=true, so the Checking row leaving the dump
+# is the readable gate (same trap as Continue in the human-verification leg).
+# The walk's old fixed `sleep 3` lost that race on pixel_c in run 49093497062:
+# the 04 frame shows "Checking…" with Next grey, the walk then typed
+# "Password" at a screen with no such field, and only the step-4 Next tap
+# (meant for the password screen) finally advanced step 3 — by which time
+# the passwords were never typed. Bounded at ~90s; a Taken/Invalid verdict
+# also settles the row, and the must_tap that follows fails honestly if Next
+# stayed disabled. A fast verdict that lands before the first poll is caught
+# by the resolution texts, so "never saw Checking" cannot stall the loop.
+wait_address_settled() {
+  local i seen=0
+  for i in $(seq 1 45); do
+    if [ -n "$(find_nodes "'checking' in n.get('text','').lower()" | head -1)" ]; then
+      seen=1
+    elif [ "$seen" = 1 ] || [ -n "$(find_nodes "'address is available' in n.get('text','').lower() or 'could not check right now' in n.get('text','').lower() or 'that address' in n.get('text','').lower()" | head -1)" ]; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "TIMEOUT: address availability never settled — 'Checking…' still showing after ~90s" >&2
+  [ -f "$OUT/.ui.xml" ] && cp "$OUT/.ui.xml" "$OUT/timeout-$(date +%s%3N).xml"
+  return 1
+}
+
 echo "── GrapMail emulator walk v3 ──────────────────────────"
 
 adb wait-for-device
@@ -216,7 +246,7 @@ must_tap "Next"
 
 echo "· step 3 — address (custom unique handle)"
 must_type "Choose your own address" "$HANDLE"
-sleep 3   # live availability check
+must "address availability settled (step 3)" wait_address_settled
 shot 04-step3-address-light
 must_tap "Next"
 

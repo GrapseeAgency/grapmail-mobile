@@ -179,9 +179,19 @@ final class ScreenshotWalkUITests: XCTestCase {
         // Step 3 — address (custom unique handle)
         require(app.staticTexts["Choose your GrapMail address"].firstMatch, "Step 3 header", timeout: 10)
         typeIntoTextField("yourname", "e2eios" + String(Int(Date().timeIntervalSince1970) % 1000000))
-        sleep(3) // live availability check
+        // The live availability check clears chosenHandle while it runs, so Next
+        // stays disabled until the verdict lands (available/unknown set it —
+        // SignUpModel.onCustomHandleChange). A fixed sleep(3) then a blind tap
+        // is a no-op whenever the backend answers slowly: run 49093497089 was
+        // still on "Checking…" 16s after typing, tapped the disabled Next, and
+        // failed at the password field on this very screen (fail-secure-field
+        // frame). Wait on the app's own gate instead (~90s bound); a
+        // taken/invalid verdict leaves Next disabled and waitEnabled fails
+        // honestly with the screen's texts printed, never a longer guess.
+        let step3Next = app.buttons["Next"].firstMatch
+        waitEnabled(step3Next, "Next (step 3, availability settled)", attempts: 180)
         snap("04-step3-address-light")
-        tap(app.buttons["Next"].firstMatch, "Next (step 3)", timeout: 10)
+        tap(step3Next, "Next (step 3)", timeout: 10)
 
         // Step 4 — password. SecureField has no onSubmit hook, so the
         // keyboard can't be closed from the app side here; resign focus on
