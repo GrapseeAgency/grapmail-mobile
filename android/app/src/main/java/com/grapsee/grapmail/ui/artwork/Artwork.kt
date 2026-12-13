@@ -294,6 +294,82 @@ private class ArtPainter(
                 at(84.0f, 39.0f, 0.7f).sparkle()
                 at(265.0f, 105.0f, 0.5f).sparkle()
             }
+            "mail_empty_inbox", "mail_empty_generic" -> {
+                at(160.0f, 85.0f, 1.06f).tray()
+            }
+            "mail_empty_starred" -> {
+                at(139.0f, 91.0f, 0.78f).tray()
+                at(211.0f, 54.0f, 0.96f).hollowStar()
+            }
+            "mail_empty_sent" -> {
+                at(160.0f, 78.0f, 1.28f).planeRest()
+            }
+            "mail_empty_drafts" -> {
+                at(143.0f, 79.0f, 1.06f).blankPage()
+                at(207.0f, 92.0f, 0.86f).pencil()
+            }
+            "mail_empty_snoozed" -> {
+                at(142.0f, 84.0f, 0.98f).mail()
+                at(210.0f, 48.0f, 1.04f).clock()
+            }
+            "mail_empty_scheduled" -> {
+                at(145.0f, 81.0f, 0.98f).calendarBlank()
+                at(213.0f, 98.0f, 0.92f).clock()
+            }
+            "mail_empty_archive" -> {
+                at(160.0f, 81.0f, 1.21f).archiveBox()
+            }
+            "mail_empty_spam" -> {
+                at(136.0f, 90.0f, 0.8f).tray()
+                at(211.0f, 63.0f, 0.67f).shield()
+            }
+            "mail_empty_trash" -> {
+                at(160.0f, 80.0f, 1.12f).emptyBin()
+            }
+            "mail_empty_screener" -> {
+                at(160.0f, 80.0f, 1.18f).gate()
+            }
+            "mail_empty_others" -> {
+                at(176.0f, 59.0f, 0.75f).tray()
+                at(147.0f, 91.0f, 0.96f).tray()
+            }
+            "mail_no_matches" -> {
+                at(137.0f, 81.0f, 0.92f).emptyRows()
+                at(210.0f, 83.0f, 0.82f).lensEmpty()
+            }
+            "mail_empty_contacts" -> {
+                at(160.0f, 80.0f, 1.1f).blankContacts()
+            }
+            "mail_contacts_no_matches" -> {
+                at(136.0f, 80.0f, 0.93f).blankContacts()
+                at(207.0f, 82.0f, 0.73f).lensEmpty()
+            }
+            "mail_empty_labels" -> {
+                at(160.0f, 73.0f, 1.14f).emptyTag()
+            }
+            "mail_empty_files" -> {
+                at(143.0f, 80.0f, 1.04f).blankPage()
+                at(211.0f, 80.0f, 0.86f).paperClip()
+            }
+            "mail_empty_subscriptions" -> {
+                at(128.0f, 88.0f, 0.82f).mail()
+                at(203.0f, 72.0f, 0.83f).emptyRows()
+            }
+            "mail_no_mailbox" -> {
+                at(135.0f, 89.0f, 0.8f).tray()
+                at(216.0f, 54.0f, 0.95f).broken()
+            }
+            "mail_load_error" -> {
+                at(136.0f, 91.0f, 0.8f).tray()
+                at(214.0f, 55.0f, 1.01f).warning()
+            }
+            "state_error" -> {
+                at(136.0f, 81.0f, 0.95f).blankPage()
+                at(212.0f, 58.0f, 1.05f).warning()
+            }
+            "state_offline" -> {
+                at(160.0f, 81.0f, 1.3f).signalOff()
+            }
             // Unknown or future names must not falsely depict a successful
             // verification, recovery, or security operation.
             else -> at(160f, 80f, 1.0f).mail()
@@ -795,5 +871,331 @@ private class ArtPainter(
             quadraticBezierTo(px(-1.0f), py(-1.0f), px(0.0f), py(-8.0f))
             close()
         }
+    }
+
+    private fun hollowStar() {
+        path("soft", "accent", 3.2f) {
+            moveTo(px(0.0f), py(-37.0f))
+            lineTo(px(11.0f), py(-13.0f))
+            lineTo(px(37.0f), py(-10.0f))
+            lineTo(px(18.0f), py(8.0f))
+            lineTo(px(23.0f), py(34.0f))
+            lineTo(px(0.0f), py(21.0f))
+            lineTo(px(-23.0f), py(34.0f))
+            lineTo(px(-18.0f), py(8.0f))
+            lineTo(px(-37.0f), py(-10.0f))
+            lineTo(px(-11.0f), py(-13.0f))
+            close()
+        }
+    }
+
+    private fun planeRest() {
+        path("brand", "accent", 2.0f) {
+            moveTo(px(-51.0f), py(-30.0f))
+            lineTo(px(54.0f), py(-3.0f))
+            lineTo(px(-45.0f), py(37.0f))
+            lineTo(px(-30.0f), py(3.0f))
+            close()
+        }
+        path("soft", "accent", 1.8f) {
+            moveTo(px(-30.0f), py(3.0f))
+            lineTo(px(54.0f), py(-3.0f))
+            lineTo(px(-10.0f), py(14.0f))
+            lineTo(px(-20.0f), py(30.0f))
+            close()
+        }
+        path("none", "white", 1.7f) {
+            moveTo(px(-42.0f), py(-23.0f))
+            lineTo(px(41.0f), py(-4.0f))
+        }
+        path("none", "edge", 2.0f) {
+            moveTo(px(-58.0f), py(44.0f))
+            lineTo(px(-15.0f), py(44.0f))
+        }
+        path("none", "edge", 2.0f) {
+            moveTo(px(0.0f), py(44.0f))
+            lineTo(px(24.0f), py(44.0f))
+        }
+    }
+
+    private fun blankPage() {
+        ellipse(-39.0f, 46.0f, 78.0f, 7.0f, "shadow", "none", 2.0f)
+        path("paper", "accent", 2.2f) {
+            moveTo(px(-40.0f), py(-48.0f))
+            lineTo(px(16.0f), py(-48.0f))
+            lineTo(px(40.0f), py(-24.0f))
+            lineTo(px(40.0f), py(43.0f))
+            quadraticBezierTo(px(40.0f), py(48.0f), px(33.0f), py(48.0f))
+            lineTo(px(-33.0f), py(48.0f))
+            quadraticBezierTo(px(-40.0f), py(48.0f), px(-40.0f), py(41.0f))
+            close()
+        }
+        path("soft", "accent", 1.8f) {
+            moveTo(px(16.0f), py(-48.0f))
+            lineTo(px(16.0f), py(-24.0f))
+            lineTo(px(40.0f), py(-24.0f))
+            close()
+        }
+        rect(-28.0f, -22.0f, 28.0f, 4.0f, 2.0f, "muted", "none", 2.0f)
+        rect(-28.0f, -9.0f, 50.0f, 3.0f, 1.5f, "edge", "none", 2.0f)
+        rect(-28.0f, 3.0f, 43.0f, 3.0f, 1.5f, "edge", "none", 2.0f)
+    }
+
+    private fun pencil() {
+        path("brand", "accent", 1.8f) {
+            moveTo(px(-30.0f), py(24.0f))
+            lineTo(px(-23.0f), py(8.0f))
+            lineTo(px(19.0f), py(-34.0f))
+            quadraticBezierTo(px(24.0f), py(-39.0f), px(29.0f), py(-34.0f))
+            lineTo(px(36.0f), py(-27.0f))
+            quadraticBezierTo(px(41.0f), py(-22.0f), px(36.0f), py(-17.0f))
+            lineTo(px(-6.0f), py(25.0f))
+            lineTo(px(-30.0f), py(32.0f))
+            close()
+        }
+        path("paper", "accent", 1.5f) {
+            moveTo(px(-30.0f), py(32.0f))
+            lineTo(px(-23.0f), py(8.0f))
+            lineTo(px(-6.0f), py(25.0f))
+            close()
+        }
+        path("accent", "none", 0.0f) {
+            moveTo(px(-30.0f), py(32.0f))
+            lineTo(px(-27.0f), py(20.0f))
+            lineTo(px(-18.0f), py(29.0f))
+            close()
+        }
+        path("none", "white", 2.0f) {
+            moveTo(px(-18.0f), py(8.0f))
+            lineTo(px(24.0f), py(-34.0f))
+        }
+    }
+
+    private fun calendarBlank() {
+        ellipse(-58.0f, 43.0f, 116.0f, 7.0f, "shadow", "none", 2.0f)
+        rect(-57.0f, -42.0f, 114.0f, 88.0f, 12.0f, "paper", "accent", 2.4f)
+        rect(-57.0f, -42.0f, 114.0f, 26.0f, 11.0f, "brand", "none", 2.0f)
+        rect(-57.0f, -25.0f, 114.0f, 9.0f, 0.0f, "brand", "none", 2.0f)
+        rect(-35.0f, -52.0f, 7.0f, 17.0f, 3.5f, "accent", "none", 2.0f)
+        rect(28.0f, -52.0f, 7.0f, 17.0f, 3.5f, "accent", "none", 2.0f)
+        rect(-43.0f, -7.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(-43.0f, 15.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(-19.0f, -7.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(-19.0f, 15.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(5.0f, -7.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(5.0f, 15.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(29.0f, -7.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+        rect(29.0f, 15.0f, 14.0f, 14.0f, 4.0f, "soft", "edge", 1.1f)
+    }
+
+    private fun archiveBox() {
+        ellipse(-60.0f, 42.0f, 120.0f, 8.0f, "shadow", "none", 2.0f)
+        path("soft", "accent", 2.3f) {
+            moveTo(px(-59.0f), py(-22.0f))
+            lineTo(px(-39.0f), py(-40.0f))
+            lineTo(px(39.0f), py(-40.0f))
+            lineTo(px(59.0f), py(-22.0f))
+            lineTo(px(48.0f), py(4.0f))
+            lineTo(px(-48.0f), py(4.0f))
+            close()
+        }
+        path("paper", "edge", 1.5f) {
+            moveTo(px(-48.0f), py(4.0f))
+            lineTo(px(-59.0f), py(-22.0f))
+            lineTo(px(-39.0f), py(-40.0f))
+            lineTo(px(-30.0f), py(-21.0f))
+            lineTo(px(30.0f), py(-21.0f))
+            lineTo(px(39.0f), py(-40.0f))
+            lineTo(px(59.0f), py(-22.0f))
+            lineTo(px(48.0f), py(4.0f))
+            close()
+        }
+        path("brand", "accent", 2.0f) {
+            moveTo(px(-59.0f), py(-22.0f))
+            lineTo(px(59.0f), py(-22.0f))
+            lineTo(px(53.0f), py(34.0f))
+            quadraticBezierTo(px(52.0f), py(41.0f), px(44.0f), py(41.0f))
+            lineTo(px(-44.0f), py(41.0f))
+            quadraticBezierTo(px(-52.0f), py(41.0f), px(-53.0f), py(34.0f))
+            close()
+        }
+        rect(-22.0f, -7.0f, 44.0f, 13.0f, 5.0f, "paper", "none", 2.0f)
+        path("none", "accent", 2.0f) {
+            moveTo(px(-12.0f), py(0.0f))
+            lineTo(px(12.0f), py(0.0f))
+        }
+    }
+
+    private fun emptyBin() {
+        ellipse(-42.0f, 45.0f, 84.0f, 8.0f, "shadow", "none", 2.0f)
+        path("brand", "accent", 2.3f) {
+            moveTo(px(-42.0f), py(-23.0f))
+            lineTo(px(-34.0f), py(37.0f))
+            quadraticBezierTo(px(-33.0f), py(45.0f), px(-24.0f), py(45.0f))
+            lineTo(px(24.0f), py(45.0f))
+            quadraticBezierTo(px(33.0f), py(45.0f), px(34.0f), py(37.0f))
+            lineTo(px(42.0f), py(-23.0f))
+            close()
+        }
+        path("soft", "accent", 2.0f) {
+            moveTo(px(-44.0f), py(-23.0f))
+            quadraticBezierTo(px(0.0f), py(-39.0f), px(44.0f), py(-23.0f))
+            quadraticBezierTo(px(0.0f), py(-9.0f), px(-44.0f), py(-23.0f))
+            close()
+        }
+        path("paper", "edge", 1.6f) {
+            moveTo(px(-33.0f), py(-23.0f))
+            quadraticBezierTo(px(0.0f), py(-32.0f), px(33.0f), py(-23.0f))
+            quadraticBezierTo(px(0.0f), py(-15.0f), px(-33.0f), py(-23.0f))
+            close()
+        }
+        path("none", "white", 2.3f) {
+            moveTo(px(-16.0f), py(-6.0f))
+            lineTo(px(-12.0f), py(32.0f))
+        }
+        path("none", "white", 2.3f) {
+            moveTo(px(16.0f), py(-6.0f))
+            lineTo(px(12.0f), py(32.0f))
+        }
+        path("none", "white", 2.3f) {
+            moveTo(px(0.0f), py(-5.0f))
+            lineTo(px(0.0f), py(34.0f))
+        }
+        rect(-45.0f, -48.0f, 90.0f, 8.0f, 4.0f, "soft", "accent", 2.0f)
+        rect(-13.0f, -55.0f, 26.0f, 8.0f, 4.0f, "brand", "accent", 1.4f)
+    }
+
+    private fun gate() {
+        ellipse(-63.0f, 47.0f, 126.0f, 8.0f, "shadow", "none", 2.0f)
+        rect(-57.0f, -39.0f, 14.0f, 85.0f, 5.0f, "brand", "none", 2.0f)
+        rect(43.0f, -39.0f, 14.0f, 85.0f, 5.0f, "brand", "none", 2.0f)
+        rect(-57.0f, -39.0f, 114.0f, 12.0f, 5.0f, "brand", "none", 2.0f)
+        rect(-43.0f, -18.0f, 28.0f, 46.0f, 6.0f, "soft", "accent", 1.8f)
+        rect(15.0f, -18.0f, 28.0f, 46.0f, 6.0f, "soft", "accent", 1.8f)
+        path("none", "edge", 2.4f) {
+            moveTo(px(-10.0f), py(36.0f))
+            lineTo(px(10.0f), py(36.0f))
+        }
+        path("none", "edge", 2.4f) {
+            moveTo(px(-6.0f), py(43.0f))
+            lineTo(px(6.0f), py(43.0f))
+        }
+        path("none", "accent", 2.0f) {
+            moveTo(px(-34.0f), py(3.0f))
+            lineTo(px(-24.0f), py(3.0f))
+        }
+        path("none", "accent", 2.0f) {
+            moveTo(px(24.0f), py(3.0f))
+            lineTo(px(34.0f), py(3.0f))
+        }
+    }
+
+    private fun lensEmpty() {
+        ellipse(-39.0f, -39.0f, 78.0f, 78.0f, "paper", "accent", 4.0f)
+        ellipse(-31.0f, -31.0f, 62.0f, 62.0f, "soft", "none", 2.0f)
+        path("none", "accent", 8.0f) {
+            moveTo(px(28.0f), py(28.0f))
+            lineTo(px(50.0f), py(50.0f))
+        }
+        path("none", "edge", 2.5f) {
+            moveTo(px(-14.0f), py(0.0f))
+            lineTo(px(14.0f), py(0.0f))
+        }
+        path("none", "edge", 2.0f) {
+            moveTo(px(-24.0f), py(-8.0f))
+            quadraticBezierTo(px(-22.0f), py(-23.0f), px(-7.0f), py(-25.0f))
+        }
+    }
+
+    private fun blankContacts() {
+        ellipse(-62.0f, 45.0f, 124.0f, 8.0f, "shadow", "none", 2.0f)
+        rect(-53.0f, -48.0f, 106.0f, 96.0f, 12.0f, "paper", "accent", 2.3f)
+        rect(-53.0f, -48.0f, 19.0f, 96.0f, 9.0f, "brand", "none", 2.0f)
+        rect(-63.0f, -32.0f, 22.0f, 6.0f, 3.0f, "accent", "none", 2.0f)
+        rect(-63.0f, -3.0f, 22.0f, 6.0f, 3.0f, "accent", "none", 2.0f)
+        rect(-63.0f, 26.0f, 22.0f, 6.0f, 3.0f, "accent", "none", 2.0f)
+        ellipse(-16.0f, -34.0f, 52.0f, 52.0f, "soft", "edge", 1.8f)
+        ellipse(1.0f, -25.0f, 18.0f, 18.0f, "none", "accent", 2.3f)
+        path("none", "accent", 2.3f) {
+            moveTo(px(-7.0f), py(7.0f))
+            cubicTo(px(-7.0f), py(-5.0f), px(27.0f), py(-5.0f), px(27.0f), py(7.0f))
+        }
+        rect(-12.0f, 27.0f, 44.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
+        rect(-3.0f, 36.0f, 26.0f, 3.0f, 1.5f, "edge", "none", 2.0f)
+    }
+
+    private fun emptyTag() {
+        path("paper", "accent", 2.6f) {
+            moveTo(px(-45.0f), py(-33.0f))
+            lineTo(px(0.0f), py(-33.0f))
+            lineTo(px(47.0f), py(12.0f))
+            quadraticBezierTo(px(51.0f), py(16.0f), px(47.0f), py(21.0f))
+            lineTo(px(20.0f), py(47.0f))
+            quadraticBezierTo(px(16.0f), py(51.0f), px(12.0f), py(47.0f))
+            lineTo(px(-45.0f), py(-10.0f))
+            quadraticBezierTo(px(-49.0f), py(-14.0f), px(-49.0f), py(-19.0f))
+            lineTo(px(-49.0f), py(-28.0f))
+            quadraticBezierTo(px(-49.0f), py(-33.0f), px(-45.0f), py(-33.0f))
+            close()
+        }
+        ellipse(-34.0f, -21.0f, 12.0f, 12.0f, "soft", "none", 2.0f)
+        ellipse(-34.0f, -21.0f, 12.0f, 12.0f, "none", "accent", 2.0f)
+        path("none", "edge", 2.0f) {
+            moveTo(px(-10.0f), py(-3.0f))
+            lineTo(px(17.0f), py(24.0f))
+        }
+        path("none", "edge", 2.0f) {
+            moveTo(px(-2.0f), py(-12.0f))
+            lineTo(px(24.0f), py(14.0f))
+        }
+    }
+
+    private fun paperClip() {
+        path("none", "accent", 5.0f) {
+            moveTo(px(-11.0f), py(24.0f))
+            lineTo(px(19.0f), py(-6.0f))
+            cubicTo(px(36.0f), py(-23.0f), px(11.0f), py(-46.0f), px(-5.0f), py(-30.0f))
+            lineTo(px(-34.0f), py(-1.0f))
+            cubicTo(px(-53.0f), py(18.0f), px(-25.0f), py(47.0f), px(-7.0f), py(28.0f))
+            lineTo(px(21.0f), py(0.0f))
+            cubicTo(px(27.0f), py(-6.0f), px(18.0f), py(-15.0f), px(12.0f), py(-9.0f))
+            lineTo(px(-14.0f), py(17.0f))
+        }
+    }
+
+    private fun signalOff() {
+        path("none", "accent", 4.0f) {
+            moveTo(px(-52.0f), py(-15.0f))
+            quadraticBezierTo(px(0.0f), py(-57.0f), px(52.0f), py(-15.0f))
+        }
+        path("none", "accent", 4.0f) {
+            moveTo(px(-36.0f), py(2.0f))
+            quadraticBezierTo(px(0.0f), py(-27.0f), px(36.0f), py(2.0f))
+        }
+        path("none", "accent", 4.0f) {
+            moveTo(px(-19.0f), py(20.0f))
+            quadraticBezierTo(px(0.0f), py(4.0f), px(19.0f), py(20.0f))
+        }
+        ellipse(-5.0f, 27.0f, 10.0f, 10.0f, "accent", "none", 2.0f)
+        path("none", "paper", 10.0f) {
+            moveTo(px(-39.0f), py(-40.0f))
+            lineTo(px(39.0f), py(40.0f))
+        }
+        path("none", "warn", 4.5f) {
+            moveTo(px(-39.0f), py(-40.0f))
+            lineTo(px(39.0f), py(40.0f))
+        }
+    }
+
+    private fun emptyRows() {
+        ellipse(-61.0f, 39.0f, 122.0f, 8.0f, "shadow", "none", 2.0f)
+        rect(-61.0f, -41.0f, 122.0f, 82.0f, 12.0f, "paper", "accent", 2.4f)
+        rect(-52.0f, -32.0f, 104.0f, 13.0f, 5.0f, "soft", "none", 2.0f)
+        ellipse(-49.0f, -11.0f, 8.0f, 8.0f, "none", "edge", 1.4f)
+        rect(-34.0f, -9.0f, 64.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
+        ellipse(-49.0f, 5.0f, 8.0f, 8.0f, "none", "edge", 1.4f)
+        rect(-34.0f, 7.0f, 64.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
+        ellipse(-49.0f, 21.0f, 8.0f, 8.0f, "none", "edge", 1.4f)
+        rect(-34.0f, 23.0f, 64.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
     }
 }

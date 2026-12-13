@@ -225,11 +225,12 @@ fun SubscriptionsScreen(vm: MailboxViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             when {
                 subs.size == 0 -> Column(Modifier.testTag("gm-subs-empty")) {
+                    com.grapsee.grapmail.ui.artwork.Artwork("mail_empty_subscriptions", Modifier.fillMaxWidth().height(110.dp))
                     Text(
                         stringResource(R.string.mail_subs_empty_title),
                         fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                         color = palette.textPrimary,
-                        modifier = Modifier.padding(top = 48.dp, bottom = 10.dp),
+                        modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
                     )
                     Text(
                         stringResource(R.string.mail_subs_empty_body, scopeCount),

@@ -273,10 +273,12 @@ struct SubscriptionsView: View {
                 .accessibilityIdentifier("gm-subs-reading")
         } else if subs.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
+                Art.view("mail_empty_subscriptions", width: 208)
+                    .frame(maxWidth: .infinity)
                 Text("No subscriptions detected.")
                     .gmFont(17, .semibold).foregroundColor(GM.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 48).padding(.bottom, 10)
+                    .padding(.top, 10).padding(.bottom, 10)
                 Text("This screen reads the incoming inbox mail the app has loaded on this device — \(scopeCount) messages — and groups the senders that keep mailing you. A sender counts with two messages when they offer an unsubscribe, or three when they do not. Nothing is shown here as an example; the moment mail arrives, the senders appear with their frequency and a way to stop them.")
                     .gmFont(13).lineSpacing(5)
                     .foregroundColor(GM.textSecondary)

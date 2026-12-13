@@ -658,6 +658,7 @@ fun MailboxScreen(
                             selectedCategory != null,
                         boxTitle = state.box.title,
                         boxLabel = state.box.displayTitle(),
+                        boxArtKey = state.box.apiValue,
                         onRetry = { vm.load() },
                         // Inbox Zero: the unfiltered Inbox, empty after a load that
                         // settled cleanly while online. The first paint, a failed
@@ -737,6 +738,21 @@ fun MailboxScreen(
                                 item(key = "gm-safety-slot", contentType = "safety") {
                                     Box(Modifier.fillMaxWidth().onSizeChanged { safetySlotPx = it.height }) {
                                         com.grapsee.grapmail.ui.screens.security.MailboxSafetySlotContent(safetySlot)
+                                    }
+                                }
+                            }
+                            if (selectedCategory != null && shownRows.isEmpty() && !state.loading && !state.loadingMore) {
+                                item(key = "gm-category-empty", contentType = "empty") {
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally) {
+                                        com.grapsee.grapmail.ui.artwork.Artwork("mail_no_matches",
+                                            Modifier.fillMaxWidth(0.75f).height(100.dp))
+                                        Text(stringResource(R.string.mail_state_no_matches),
+                                            fontSize = 15.sp, color = palette.textPrimary)
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(stringResource(R.string.mail_state_no_matches_body),
+                                            fontSize = 13.sp, color = palette.textSecondary,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
                             }

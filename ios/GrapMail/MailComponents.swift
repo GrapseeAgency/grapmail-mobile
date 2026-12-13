@@ -789,8 +789,25 @@ struct MailStateBlock<Content: View>: View {
     let empty: Bool
     var filtered: Bool = false
     let boxTitle: String
+    var boxArtKey: String = ""
     let onRetry: () -> Void
     @ViewBuilder let content: Content
+
+    private var folderArtwork: String {
+        switch boxArtKey {
+        case "inbox": return "mail_empty_inbox"
+        case "starred": return "mail_empty_starred"
+        case "sent": return "mail_empty_sent"
+        case "drafts": return "mail_empty_drafts"
+        case "snoozed": return "mail_empty_snoozed"
+        case "archive": return "mail_empty_archive"
+        case "spam": return "mail_empty_spam"
+        case "trash": return "mail_empty_trash"
+        case "screener": return "mail_empty_screener"
+        case "others": return "mail_empty_others"
+        default: return "mail_empty_generic"
+        }
+    }
 
     var body: some View {
         Group {
@@ -802,19 +819,21 @@ struct MailStateBlock<Content: View>: View {
             } else if noMailbox {
                 CenteredState(
                     title: "No GrapMail mailbox on this account",
-                    detail: "The account you signed in with has no mailbox provisioned, so there is nothing to list. This is not a connection problem.")
+                    detail: "The account you signed in with has no mailbox provisioned, so there is nothing to list. This is not a connection problem.",
+                    artwork: "mail_no_mailbox")
             } else if failed {
                 CenteredState(
                     title: "Couldn't load \(boxTitle)",
                     detail: "Your mailbox could not be reached. Nothing has been deleted.",
-                    action: ("Try again", onRetry))
+                    action: ("Try again", onRetry), artwork: "mail_load_error")
                     .padding(.bottom, 142)
-            } else if empty && boxTitle == MailBox.inbox.title && !filtered {
+            } else if empty && (boxArtKey == "inbox" || (boxArtKey.isEmpty && boxTitle == MailBox.inbox.title)) && !filtered {
                 CenteredState(title: "Welcome home to GrapMail",
-                              detail: "Your inbox is fresh, quiet, and completely protected.")
+                              detail: "Your inbox is fresh, quiet, and completely protected.", artwork: "mail_empty_inbox")
             } else {
                 CenteredState(title: filtered ? "No matching messages" : "\(boxTitle) is empty",
-                              detail: filtered ? "Try changing your search or filters." : "No messages here yet.")
+                              detail: filtered ? "Try changing your search or filters." : "No messages here yet.",
+                              artwork: filtered ? "mail_no_matches" : folderArtwork)
             }
         }
     }
@@ -830,6 +849,7 @@ struct CenteredState: View {
     let title: LocalizedStringResource
     var detail: LocalizedStringResource? = nil
     var action: (LocalizedStringResource, () -> Void)? = nil
+    var artwork: String? = nil
 
     var body: some View {
         // As designed (centred) when it fits; scrolls when a short window
@@ -847,6 +867,9 @@ struct CenteredState: View {
 
     private var stack: some View {
         VStack(spacing: 8) {
+            if let artwork {
+                Art.view(artwork, width: 208)
+            }
             Text(title).font(.headline)
                 .foregroundColor(GM.textPrimary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

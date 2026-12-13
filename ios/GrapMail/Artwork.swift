@@ -347,6 +347,61 @@ private struct ArtPainter {
             at(232, 48, 1.03).done()
             at(84, 39, 0.7).sparkle()
             at(265, 105, 0.5).sparkle()
+        case "mail_empty_inbox", "mail_empty_generic":
+            at(160, 85, 1.06).tray()
+        case "mail_empty_starred":
+            at(139, 91, 0.78).tray()
+            at(211, 54, 0.96).hollowStar()
+        case "mail_empty_sent":
+            at(160, 78, 1.28).planeRest()
+        case "mail_empty_drafts":
+            at(143, 79, 1.06).blankPage()
+            at(207, 92, 0.86).pencil()
+        case "mail_empty_snoozed":
+            at(142, 84, 0.98).mail()
+            at(210, 48, 1.04).clock()
+        case "mail_empty_scheduled":
+            at(145, 81, 0.98).calendarBlank()
+            at(213, 98, 0.92).clock()
+        case "mail_empty_archive":
+            at(160, 81, 1.21).archiveBox()
+        case "mail_empty_spam":
+            at(136, 90, 0.8).tray()
+            at(211, 63, 0.67).shield()
+        case "mail_empty_trash":
+            at(160, 80, 1.12).emptyBin()
+        case "mail_empty_screener":
+            at(160, 80, 1.18).gate()
+        case "mail_empty_others":
+            at(176, 59, 0.75).tray()
+            at(147, 91, 0.96).tray()
+        case "mail_no_matches":
+            at(137, 81, 0.92).emptyRows()
+            at(210, 83, 0.82).lensEmpty()
+        case "mail_empty_contacts":
+            at(160, 80, 1.1).blankContacts()
+        case "mail_contacts_no_matches":
+            at(136, 80, 0.93).blankContacts()
+            at(207, 82, 0.73).lensEmpty()
+        case "mail_empty_labels":
+            at(160, 73, 1.14).emptyTag()
+        case "mail_empty_files":
+            at(143, 80, 1.04).blankPage()
+            at(211, 80, 0.86).paperClip()
+        case "mail_empty_subscriptions":
+            at(128, 88, 0.82).mail()
+            at(203, 72, 0.83).emptyRows()
+        case "mail_no_mailbox":
+            at(135, 89, 0.8).tray()
+            at(216, 54, 0.95).broken()
+        case "mail_load_error":
+            at(136, 91, 0.8).tray()
+            at(214, 55, 1.01).warning()
+        case "state_error":
+            at(136, 81, 0.95).blankPage()
+            at(212, 58, 1.05).warning()
+        case "state_offline":
+            at(160, 81, 1.3).signalOff()
         default:
             at(160, 80, 1).mail()
         }
@@ -847,5 +902,331 @@ private struct ArtPainter {
             p.addQuadCurve(to: pt(0, -8), control: pt(-1, -1))
             p.closeSubpath()
         }
+    }
+
+    private func hollowStar() {
+        path("soft", "accent", 3.2) { p in
+            p.move(to: pt(0, -37))
+            p.addLine(to: pt(11, -13))
+            p.addLine(to: pt(37, -10))
+            p.addLine(to: pt(18, 8))
+            p.addLine(to: pt(23, 34))
+            p.addLine(to: pt(0, 21))
+            p.addLine(to: pt(-23, 34))
+            p.addLine(to: pt(-18, 8))
+            p.addLine(to: pt(-37, -10))
+            p.addLine(to: pt(-11, -13))
+            p.closeSubpath()
+        }
+    }
+
+    private func planeRest() {
+        path("brand", "accent", 2) { p in
+            p.move(to: pt(-51, -30))
+            p.addLine(to: pt(54, -3))
+            p.addLine(to: pt(-45, 37))
+            p.addLine(to: pt(-30, 3))
+            p.closeSubpath()
+        }
+        path("soft", "accent", 1.8) { p in
+            p.move(to: pt(-30, 3))
+            p.addLine(to: pt(54, -3))
+            p.addLine(to: pt(-10, 14))
+            p.addLine(to: pt(-20, 30))
+            p.closeSubpath()
+        }
+        path("none", "white", 1.7) { p in
+            p.move(to: pt(-42, -23))
+            p.addLine(to: pt(41, -4))
+        }
+        path("none", "edge", 2) { p in
+            p.move(to: pt(-58, 44))
+            p.addLine(to: pt(-15, 44))
+        }
+        path("none", "edge", 2) { p in
+            p.move(to: pt(0, 44))
+            p.addLine(to: pt(24, 44))
+        }
+    }
+
+    private func blankPage() {
+        ellipse(-39, 46, 78, 7, "shadow", "none", 2)
+        path("paper", "accent", 2.2) { p in
+            p.move(to: pt(-40, -48))
+            p.addLine(to: pt(16, -48))
+            p.addLine(to: pt(40, -24))
+            p.addLine(to: pt(40, 43))
+            p.addQuadCurve(to: pt(33, 48), control: pt(40, 48))
+            p.addLine(to: pt(-33, 48))
+            p.addQuadCurve(to: pt(-40, 41), control: pt(-40, 48))
+            p.closeSubpath()
+        }
+        path("soft", "accent", 1.8) { p in
+            p.move(to: pt(16, -48))
+            p.addLine(to: pt(16, -24))
+            p.addLine(to: pt(40, -24))
+            p.closeSubpath()
+        }
+        rect(-28, -22, 28, 4, 2, "muted", "none", 2)
+        rect(-28, -9, 50, 3, 1.5, "edge", "none", 2)
+        rect(-28, 3, 43, 3, 1.5, "edge", "none", 2)
+    }
+
+    private func pencil() {
+        path("brand", "accent", 1.8) { p in
+            p.move(to: pt(-30, 24))
+            p.addLine(to: pt(-23, 8))
+            p.addLine(to: pt(19, -34))
+            p.addQuadCurve(to: pt(29, -34), control: pt(24, -39))
+            p.addLine(to: pt(36, -27))
+            p.addQuadCurve(to: pt(36, -17), control: pt(41, -22))
+            p.addLine(to: pt(-6, 25))
+            p.addLine(to: pt(-30, 32))
+            p.closeSubpath()
+        }
+        path("paper", "accent", 1.5) { p in
+            p.move(to: pt(-30, 32))
+            p.addLine(to: pt(-23, 8))
+            p.addLine(to: pt(-6, 25))
+            p.closeSubpath()
+        }
+        path("accent", "none", 0) { p in
+            p.move(to: pt(-30, 32))
+            p.addLine(to: pt(-27, 20))
+            p.addLine(to: pt(-18, 29))
+            p.closeSubpath()
+        }
+        path("none", "white", 2) { p in
+            p.move(to: pt(-18, 8))
+            p.addLine(to: pt(24, -34))
+        }
+    }
+
+    private func calendarBlank() {
+        ellipse(-58, 43, 116, 7, "shadow", "none", 2)
+        rect(-57, -42, 114, 88, 12, "paper", "accent", 2.4)
+        rect(-57, -42, 114, 26, 11, "brand", "none", 2)
+        rect(-57, -25, 114, 9, 0, "brand", "none", 2)
+        rect(-35, -52, 7, 17, 3.5, "accent", "none", 2)
+        rect(28, -52, 7, 17, 3.5, "accent", "none", 2)
+        rect(-43, -7, 14, 14, 4, "soft", "edge", 1.1)
+        rect(-43, 15, 14, 14, 4, "soft", "edge", 1.1)
+        rect(-19, -7, 14, 14, 4, "soft", "edge", 1.1)
+        rect(-19, 15, 14, 14, 4, "soft", "edge", 1.1)
+        rect(5, -7, 14, 14, 4, "soft", "edge", 1.1)
+        rect(5, 15, 14, 14, 4, "soft", "edge", 1.1)
+        rect(29, -7, 14, 14, 4, "soft", "edge", 1.1)
+        rect(29, 15, 14, 14, 4, "soft", "edge", 1.1)
+    }
+
+    private func archiveBox() {
+        ellipse(-60, 42, 120, 8, "shadow", "none", 2)
+        path("soft", "accent", 2.3) { p in
+            p.move(to: pt(-59, -22))
+            p.addLine(to: pt(-39, -40))
+            p.addLine(to: pt(39, -40))
+            p.addLine(to: pt(59, -22))
+            p.addLine(to: pt(48, 4))
+            p.addLine(to: pt(-48, 4))
+            p.closeSubpath()
+        }
+        path("paper", "edge", 1.5) { p in
+            p.move(to: pt(-48, 4))
+            p.addLine(to: pt(-59, -22))
+            p.addLine(to: pt(-39, -40))
+            p.addLine(to: pt(-30, -21))
+            p.addLine(to: pt(30, -21))
+            p.addLine(to: pt(39, -40))
+            p.addLine(to: pt(59, -22))
+            p.addLine(to: pt(48, 4))
+            p.closeSubpath()
+        }
+        path("brand", "accent", 2) { p in
+            p.move(to: pt(-59, -22))
+            p.addLine(to: pt(59, -22))
+            p.addLine(to: pt(53, 34))
+            p.addQuadCurve(to: pt(44, 41), control: pt(52, 41))
+            p.addLine(to: pt(-44, 41))
+            p.addQuadCurve(to: pt(-53, 34), control: pt(-52, 41))
+            p.closeSubpath()
+        }
+        rect(-22, -7, 44, 13, 5, "paper", "none", 2)
+        path("none", "accent", 2) { p in
+            p.move(to: pt(-12, 0))
+            p.addLine(to: pt(12, 0))
+        }
+    }
+
+    private func emptyBin() {
+        ellipse(-42, 45, 84, 8, "shadow", "none", 2)
+        path("brand", "accent", 2.3) { p in
+            p.move(to: pt(-42, -23))
+            p.addLine(to: pt(-34, 37))
+            p.addQuadCurve(to: pt(-24, 45), control: pt(-33, 45))
+            p.addLine(to: pt(24, 45))
+            p.addQuadCurve(to: pt(34, 37), control: pt(33, 45))
+            p.addLine(to: pt(42, -23))
+            p.closeSubpath()
+        }
+        path("soft", "accent", 2) { p in
+            p.move(to: pt(-44, -23))
+            p.addQuadCurve(to: pt(44, -23), control: pt(0, -39))
+            p.addQuadCurve(to: pt(-44, -23), control: pt(0, -9))
+            p.closeSubpath()
+        }
+        path("paper", "edge", 1.6) { p in
+            p.move(to: pt(-33, -23))
+            p.addQuadCurve(to: pt(33, -23), control: pt(0, -32))
+            p.addQuadCurve(to: pt(-33, -23), control: pt(0, -15))
+            p.closeSubpath()
+        }
+        path("none", "white", 2.3) { p in
+            p.move(to: pt(-16, -6))
+            p.addLine(to: pt(-12, 32))
+        }
+        path("none", "white", 2.3) { p in
+            p.move(to: pt(16, -6))
+            p.addLine(to: pt(12, 32))
+        }
+        path("none", "white", 2.3) { p in
+            p.move(to: pt(0, -5))
+            p.addLine(to: pt(0, 34))
+        }
+        rect(-45, -48, 90, 8, 4, "soft", "accent", 2)
+        rect(-13, -55, 26, 8, 4, "brand", "accent", 1.4)
+    }
+
+    private func gate() {
+        ellipse(-63, 47, 126, 8, "shadow", "none", 2)
+        rect(-57, -39, 14, 85, 5, "brand", "none", 2)
+        rect(43, -39, 14, 85, 5, "brand", "none", 2)
+        rect(-57, -39, 114, 12, 5, "brand", "none", 2)
+        rect(-43, -18, 28, 46, 6, "soft", "accent", 1.8)
+        rect(15, -18, 28, 46, 6, "soft", "accent", 1.8)
+        path("none", "edge", 2.4) { p in
+            p.move(to: pt(-10, 36))
+            p.addLine(to: pt(10, 36))
+        }
+        path("none", "edge", 2.4) { p in
+            p.move(to: pt(-6, 43))
+            p.addLine(to: pt(6, 43))
+        }
+        path("none", "accent", 2) { p in
+            p.move(to: pt(-34, 3))
+            p.addLine(to: pt(-24, 3))
+        }
+        path("none", "accent", 2) { p in
+            p.move(to: pt(24, 3))
+            p.addLine(to: pt(34, 3))
+        }
+    }
+
+    private func lensEmpty() {
+        ellipse(-39, -39, 78, 78, "paper", "accent", 4)
+        ellipse(-31, -31, 62, 62, "soft", "none", 2)
+        path("none", "accent", 8) { p in
+            p.move(to: pt(28, 28))
+            p.addLine(to: pt(50, 50))
+        }
+        path("none", "edge", 2.5) { p in
+            p.move(to: pt(-14, 0))
+            p.addLine(to: pt(14, 0))
+        }
+        path("none", "edge", 2) { p in
+            p.move(to: pt(-24, -8))
+            p.addQuadCurve(to: pt(-7, -25), control: pt(-22, -23))
+        }
+    }
+
+    private func blankContacts() {
+        ellipse(-62, 45, 124, 8, "shadow", "none", 2)
+        rect(-53, -48, 106, 96, 12, "paper", "accent", 2.3)
+        rect(-53, -48, 19, 96, 9, "brand", "none", 2)
+        rect(-63, -32, 22, 6, 3, "accent", "none", 2)
+        rect(-63, -3, 22, 6, 3, "accent", "none", 2)
+        rect(-63, 26, 22, 6, 3, "accent", "none", 2)
+        ellipse(-16, -34, 52, 52, "soft", "edge", 1.8)
+        ellipse(1, -25, 18, 18, "none", "accent", 2.3)
+        path("none", "accent", 2.3) { p in
+            p.move(to: pt(-7, 7))
+            p.addCurve(to: pt(27, 7), control1: pt(-7, -5), control2: pt(27, -5))
+        }
+        rect(-12, 27, 44, 4, 2, "edge", "none", 2)
+        rect(-3, 36, 26, 3, 1.5, "edge", "none", 2)
+    }
+
+    private func emptyTag() {
+        path("paper", "accent", 2.6) { p in
+            p.move(to: pt(-45, -33))
+            p.addLine(to: pt(0, -33))
+            p.addLine(to: pt(47, 12))
+            p.addQuadCurve(to: pt(47, 21), control: pt(51, 16))
+            p.addLine(to: pt(20, 47))
+            p.addQuadCurve(to: pt(12, 47), control: pt(16, 51))
+            p.addLine(to: pt(-45, -10))
+            p.addQuadCurve(to: pt(-49, -19), control: pt(-49, -14))
+            p.addLine(to: pt(-49, -28))
+            p.addQuadCurve(to: pt(-45, -33), control: pt(-49, -33))
+            p.closeSubpath()
+        }
+        ellipse(-34, -21, 12, 12, "soft", "none", 2)
+        ellipse(-34, -21, 12, 12, "none", "accent", 2)
+        path("none", "edge", 2) { p in
+            p.move(to: pt(-10, -3))
+            p.addLine(to: pt(17, 24))
+        }
+        path("none", "edge", 2) { p in
+            p.move(to: pt(-2, -12))
+            p.addLine(to: pt(24, 14))
+        }
+    }
+
+    private func paperClip() {
+        path("none", "accent", 5) { p in
+            p.move(to: pt(-11, 24))
+            p.addLine(to: pt(19, -6))
+            p.addCurve(to: pt(-5, -30), control1: pt(36, -23), control2: pt(11, -46))
+            p.addLine(to: pt(-34, -1))
+            p.addCurve(to: pt(-7, 28), control1: pt(-53, 18), control2: pt(-25, 47))
+            p.addLine(to: pt(21, 0))
+            p.addCurve(to: pt(12, -9), control1: pt(27, -6), control2: pt(18, -15))
+            p.addLine(to: pt(-14, 17))
+        }
+    }
+
+    private func signalOff() {
+        path("none", "accent", 4) { p in
+            p.move(to: pt(-52, -15))
+            p.addQuadCurve(to: pt(52, -15), control: pt(0, -57))
+        }
+        path("none", "accent", 4) { p in
+            p.move(to: pt(-36, 2))
+            p.addQuadCurve(to: pt(36, 2), control: pt(0, -27))
+        }
+        path("none", "accent", 4) { p in
+            p.move(to: pt(-19, 20))
+            p.addQuadCurve(to: pt(19, 20), control: pt(0, 4))
+        }
+        ellipse(-5, 27, 10, 10, "accent", "none", 2)
+        path("none", "paper", 10) { p in
+            p.move(to: pt(-39, -40))
+            p.addLine(to: pt(39, 40))
+        }
+        path("none", "warn", 4.5) { p in
+            p.move(to: pt(-39, -40))
+            p.addLine(to: pt(39, 40))
+        }
+    }
+
+    private func emptyRows() {
+        ellipse(-61, 39, 122, 8, "shadow", "none", 2)
+        rect(-61, -41, 122, 82, 12, "paper", "accent", 2.4)
+        rect(-52, -32, 104, 13, 5, "soft", "none", 2)
+        ellipse(-49, -11, 8, 8, "none", "edge", 1.4)
+        rect(-34, -9, 64, 4, 2, "edge", "none", 2)
+        ellipse(-49, 5, 8, 8, "none", "edge", 1.4)
+        rect(-34, 7, 64, 4, 2, "edge", "none", 2)
+        ellipse(-49, 21, 8, 8, "none", "edge", 1.4)
+        rect(-34, 23, 64, 4, 2, "edge", "none", 2)
     }
 }

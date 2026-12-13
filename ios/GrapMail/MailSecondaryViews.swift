@@ -208,7 +208,7 @@ struct LabelsView: View {
                     // that goes nowhere, and a parity diff cannot see it because the
                     // two sides agree on the wrong words.
                     CenteredState(title: "No labels yet",
-                                  detail: "Create one and it becomes available in the Label sheet.")
+                                  detail: "Create one and it becomes available in the Label sheet.", artwork: "mail_empty_labels")
                 } else {
                     List {
                         ForEach(vm.labelState.labels) { label in
@@ -426,11 +426,11 @@ struct ContactsView: View {
                     GMSkeletonList(rows: 6)
                 } else if people.isEmpty {
                     CenteredState(title: "No people yet",
-                                  detail: "Contacts appear here as mail arrives from or to them.")
+                                  detail: "Contacts appear here as mail arrives from or to them.", artwork: "mail_empty_contacts")
                 } else if !needle.isEmpty && matches == nil {
                     CenteredState(title: "Searching…")
                 } else if shown.isEmpty {
-                    CenteredState(title: "No matching contacts", detail: "Try another name or email address.")
+                    CenteredState(title: "No matching contacts", detail: "Try another name or email address.", artwork: "mail_contacts_no_matches")
                 } else {
                     List {
                         ForEach(shown, id: \.address) { p in
@@ -557,7 +557,7 @@ struct FilesView: View {
                     GMSkeletonList(rows: 5)
                 } else if entries.isEmpty {
                     CenteredState(title: "No files yet",
-                                  detail: "Open a message with an attachment and it appears here.")
+                                  detail: "Open a message with an attachment and it appears here.", artwork: "mail_empty_files")
                 } else {
                     List {
                         ForEach(entries, id: \.attachment.id) { entry in

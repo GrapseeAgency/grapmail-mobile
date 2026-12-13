@@ -498,8 +498,9 @@ struct MailboxView: View {
                     failed: vm.state.fatal != nil,
                     noMailbox: vm.state.noMailbox,
                     empty: vm.state.rows.isEmpty && !vm.state.canLoadMore && !vm.state.loadingMore,
-                    filtered: listFiltered,
+                    filtered: listFiltered || categoryFilter != nil,
                     boxTitle: vm.state.box.title,
+                    boxArtKey: vm.state.box.rawValue,
                     onRetry: { vm.load() }
                 ) {
                     messageList
@@ -787,9 +788,12 @@ struct MailboxView: View {
                               offline: network.online == false)
             // Explain an empty category.
             if categoryFilter != nil && rows.isEmpty {
-                Text("Nothing matches this filter right now.")
-                    .gmFont(13).foregroundColor(GM.textTertiary)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 8) {
+                    Art.view("mail_no_matches", width: 184)
+                    Text("Nothing matches this filter right now.")
+                        .gmFont(13).foregroundColor(GM.textTertiary)
+                        .multilineTextAlignment(.center)
+                }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 24)
                     .listRowInsets(EdgeInsets())

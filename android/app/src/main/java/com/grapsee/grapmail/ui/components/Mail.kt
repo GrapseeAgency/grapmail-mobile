@@ -960,9 +960,25 @@ fun MailStateBlock(
      * it only after a successful, online load; null keeps the old state.
      */
     inboxZero: (@Composable () -> Unit)? = null,
+    /** Stable API box identifier, independent of translated folder names. */
+    boxArtKey: String = "",
     content: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
+    val isInbox = boxArtKey == "inbox" || (boxArtKey.isEmpty() && boxTitle == "Inbox")
+    val folderArtwork = when (boxArtKey) {
+        "inbox" -> "mail_empty_inbox"
+        "starred" -> "mail_empty_starred"
+        "sent" -> "mail_empty_sent"
+        "drafts" -> "mail_empty_drafts"
+        "snoozed" -> "mail_empty_snoozed"
+        "archive" -> "mail_empty_archive"
+        "spam" -> "mail_empty_spam"
+        "trash" -> "mail_empty_trash"
+        "screener" -> "mail_empty_screener"
+        "others" -> "mail_empty_others"
+        else -> "mail_empty_generic"
+    }
     when {
         !failed && !noMailbox && !empty -> content()
 
@@ -975,27 +991,28 @@ fun MailStateBlock(
         noMailbox -> CenteredState(
             stringResource(R.string.mail_state_no_mailbox_title),
             stringResource(R.string.mail_state_no_mailbox_body),
-            palette,
+            palette, artwork = "mail_no_mailbox",
         )
 
         failed -> CenteredState(
             stringResource(R.string.mail_state_failed_title, boxLabel),
             stringResource(R.string.mail_state_failed_body),
             palette, action = stringResource(R.string.mail_common_try_again) to onRetry,
+            artwork = "mail_load_error",
         )
 
-        empty && boxTitle == "Inbox" && !filtered && inboxZero != null -> inboxZero()
+        empty && isInbox && !filtered && inboxZero != null -> inboxZero()
 
-        empty && boxTitle == "Inbox" && !filtered -> CenteredState(
+        empty && isInbox && !filtered -> CenteredState(
             stringResource(R.string.mail_state_welcome_title),
             stringResource(R.string.mail_state_welcome_body),
-            palette,
+            palette, artwork = "mail_empty_inbox",
         )
 
         else -> CenteredState(
             if (filtered) stringResource(R.string.mail_state_no_matches) else stringResource(R.string.mail_state_box_empty, boxLabel),
             if (filtered) stringResource(R.string.mail_state_no_matches_body) else stringResource(R.string.mail_state_box_empty_body),
-            palette,
+            palette, artwork = if (filtered) "mail_no_matches" else folderArtwork,
         )
     }
 }
@@ -1006,9 +1023,15 @@ private fun CenteredState(
     body: String?,
     palette: com.grapsee.grapmail.ui.theme.Palette,
     action: Pair<String, () -> Unit>? = null,
+    artwork: String? = null,
 ) {
     Box(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (action != null) 146.dp else 12.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 340.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (artwork != null) {
+                com.grapsee.grapmail.ui.artwork.Artwork(artwork,
+                    Modifier.fillMaxWidth(0.82f).height(if (gmIsShortWindow()) 64.dp else 118.dp))
+                Spacer(Modifier.height(10.dp))
+            }
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (body != null) {

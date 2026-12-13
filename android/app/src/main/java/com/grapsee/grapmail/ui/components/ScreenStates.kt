@@ -269,6 +269,7 @@ private fun StateLayout(
     onAction: (() -> Unit)?,
     modifier: Modifier,
     testTag: String,
+    artwork: String? = null,
 ) {
     val palette = LocalPalette.current
     val short = gmIsShortWindow()
@@ -280,9 +281,14 @@ private fun StateLayout(
         ) {
             // A landscape phone or split-screen half has little height: a
             // smaller tile keeps the title and the action in view.
-            Box(Modifier.size(if (short) 48.dp else 64.dp).clip(RoundedCornerShape(18.dp)).background(palette.softFill),
-                contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+            if (artwork != null) {
+                com.grapsee.grapmail.ui.artwork.Artwork(artwork,
+                    Modifier.fillMaxWidth(0.8f).height(if (short) 64.dp else 112.dp))
+            } else {
+                Box(Modifier.size(if (short) 48.dp else 64.dp).clip(RoundedCornerShape(18.dp)).background(palette.softFill),
+                    contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+                }
             }
             Spacer(Modifier.height(if (short) 10.dp else 16.dp))
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary,
@@ -311,9 +317,17 @@ fun EmptyState(
     body: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    artwork: String? = null,
 ) {
+    val scene = artwork ?: when (icon) {
+        GrapGlyph.Label.vector -> "mail_empty_labels"
+        GrapGlyph.Contacts.vector -> "mail_empty_contacts"
+        GrapGlyph.Attachment.vector -> "mail_empty_files"
+        GrapGlyph.Clock.vector -> "mail_empty_scheduled"
+        else -> null
+    }
     StateLayout(icon, LocalPalette.current.primarySolid, title, body, actionLabel, onAction,
-        modifier, "states-empty")
+        modifier, "states-empty", scene)
 }
 
 /**
@@ -341,5 +355,6 @@ fun ErrorState(
         onAction = onRetry,
         modifier = modifier,
         testTag = "states-error",
+        artwork = if (offline) "state_offline" else "state_error",
     )
 }

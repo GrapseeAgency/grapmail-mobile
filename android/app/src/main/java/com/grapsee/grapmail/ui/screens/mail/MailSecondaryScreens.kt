@@ -435,7 +435,8 @@ fun ContactsScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpen: (String) ->
                 EmptyNote(stringResource(R.string.mail_contacts_searching), "")
             } else if (shown.isEmpty()) {
                 EmptyState(GrapGlyph.Contacts.vector, stringResource(R.string.mail_contacts_no_matching_contacts),
-                    body = stringResource(R.string.mail_contacts_try_another_name_email))
+                    body = stringResource(R.string.mail_contacts_try_another_name_email),
+                    artwork = "mail_contacts_no_matches")
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(shown, key = { it.address }) { p ->

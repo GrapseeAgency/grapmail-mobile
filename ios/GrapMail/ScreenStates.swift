@@ -123,7 +123,8 @@ struct GMEmptyState: View {
                      title: Text(title),
                      message: message.map { Text($0) },
                      actionTitle: actionTitle.map { String(localized: $0) },
-                     action: action)
+                     action: action,
+                     artwork: icon == "clock" ? "mail_empty_scheduled" : nil)
             .accessibilityIdentifier("gm-state-empty")
     }
 }
@@ -141,7 +142,7 @@ struct GMErrorState: View {
                      title: Text(title),
                      message: Text(message?.nilIfBlank() ?? String(localized: "Check your connection, then try again. Nothing has been changed.")),
                      actionTitle: String(localized: "Try again"),
-                     action: onRetry)
+                     action: onRetry, artwork: "state_error")
             .accessibilityIdentifier("gm-state-error")
     }
 }
@@ -154,11 +155,19 @@ private struct GMStatePanel: View {
     let message: Text?
     let actionTitle: String?
     let action: (() -> Void)?
+    var artwork: String? = nil
 
     var body: some View {
         if #available(iOS 17.0, *) {
             ContentUnavailableView {
-                Label { title } icon: { GrapInterfaceIcon(icon) }
+                if let artwork {
+                    VStack(spacing: 8) {
+                        Art.view(artwork, width: 196)
+                        title.accessibilityAddTraits(.isHeader)
+                    }
+                } else {
+                    Label { title } icon: { GrapInterfaceIcon(icon) }
+                }
             } description: {
                 if let message { message }
             } actions: {
@@ -172,10 +181,14 @@ private struct GMStatePanel: View {
             }
         } else {
             VStack(spacing: 10) {
-                GrapInterfaceIcon(icon)
-                    .font(.largeTitle)
-                    .foregroundColor(GM.textTertiary)
-                    .accessibilityHidden(true)
+                if let artwork {
+                    Art.view(artwork, width: 196)
+                } else {
+                    GrapInterfaceIcon(icon)
+                        .font(.largeTitle)
+                        .foregroundColor(GM.textTertiary)
+                        .accessibilityHidden(true)
+                }
                 title
                     .font(.headline)
                     .foregroundColor(GM.textPrimary)
