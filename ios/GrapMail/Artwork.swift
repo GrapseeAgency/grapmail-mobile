@@ -275,7 +275,6 @@ private struct ArtPainter {
         case "warnBg": return GM.warnChipBg
         case "bad": return GM.error
         case "badBg": return GM.errorContainer
-        case "halo": return GM.infoFill.opacity(0.46)
         case "shadow": return GM.textPrimary.opacity(0.075)
         default: return .clear
         }
@@ -316,8 +315,6 @@ private struct ArtPainter {
     }
 
     func scene(_ name: String) {
-        ellipse(46, 13, 228, 134, "halo", "none", 2)
-        ellipse(68, 126, 184, 12, "shadow", "none", 2)
         // Legacy account-screen names must resolve to their actual scene.
         let sceneName = name.hasPrefix("ill_account_")
             ? "account-" + String(name.dropFirst("ill_account_".count)).replacingOccurrences(of: "_", with: "-")

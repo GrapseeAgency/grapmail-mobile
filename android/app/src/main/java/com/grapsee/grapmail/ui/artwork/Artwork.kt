@@ -181,7 +181,6 @@ private class ArtPainter(
             "warnBg" -> palette.warnChipBg
             "bad" -> palette.error
             "badBg" -> palette.errorContainer
-            "halo" -> palette.infoFill.copy(alpha = 0.46f)
             "shadow" -> palette.textPrimary.copy(alpha = 0.075f)
             else -> Color.Transparent
         }
@@ -225,8 +224,6 @@ private class ArtPainter(
     }
 
     fun scene(name: String) {
-        ellipse(46.0f, 13.0f, 228.0f, 134.0f, "halo", "none", 2.0f)
-        ellipse(68.0f, 126.0f, 184.0f, 12.0f, "shadow", "none", 2.0f)
         // Older account screen IDs used ill_account_*; normalize explicitly.
         val sceneName = if (name.startsWith("ill_account_"))
             "account-" + name.removePrefix("ill_account_").replace('_', '-') else name
