@@ -303,7 +303,20 @@ keyboard_shown() {
 }
 
 dismiss_keyboard() {
-  keyboard_shown && { adb shell input keyevent 111; sleep 0.8; }
+  # ESC (111) is ignored by this IME: on pixel_c the keyboard stayed up
+  # through tap_text's dismiss, the Gender/Next nodes never composed
+  # above it, and wait_nodes' scroll swipes landed on the IME itself —
+  # five byte-identical timeout dumps while the app sat alive on step 2.
+  # BACK is the key Android dispatches to a shown IME to hide it, and it
+  # is only sent while the keyboard is still up, so it cannot be read
+  # as Back-navigation by the app.
+  keyboard_shown || return 0
+  adb shell input keyevent 111 >/dev/null 2>&1 || true
+  sleep 0.8
+  if keyboard_shown; then
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.8
+  fi
 }
 
 tap_xy() {

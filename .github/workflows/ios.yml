@@ -163,9 +163,13 @@ jobs:
             -scheme "$SCHEME" \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -skip-testing:GrapMailTests \
+            -skip-testing:GrapMailUITests/QualityStressUITests \
             -resultBundlePath walk.xcresult
-          # GrapMailTests (unit) run in the `unit-tests` job; skipping them here
-          # keeps this job's verdict about the walk alone.
+          # GrapMailTests (unit) run in the `unit-tests` job and
+          # QualityStressUITests in quality.yml's ios-stress-a11y job;
+          # skipping both here keeps this job's verdict about the walk alone.
+          # (Without the stress skip, ~6 min of unrelated tests ran first and
+          # an a11y launch flake failed the screenshot job on a green walk.)
 
       - name: Export screenshots from the result bundle
         if: always()
