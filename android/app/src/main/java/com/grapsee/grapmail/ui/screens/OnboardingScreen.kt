@@ -45,6 +45,7 @@ import com.grapsee.grapmail.ui.components.GrapMailLogo
 import com.grapsee.grapmail.ui.components.GMLayout
 import com.grapsee.grapmail.ui.components.gmIsShortWindow
 import com.grapsee.grapmail.ui.components.gmMaxWidth
+import com.grapsee.grapmail.ui.components.rememberMotionReduced
 import com.grapsee.grapmail.ui.theme.LocalPalette
 import com.grapsee.grapmail.ui.theme.ScreenBackground
 import androidx.compose.ui.res.stringResource
@@ -115,6 +116,7 @@ fun OnboardingScreen(
 ) {
     val palette = LocalPalette.current
     val short = gmIsShortWindow()
+    val reduced = rememberMotionReduced()
     val heroFraction = if (LocalConfiguration.current.fontScale > 1.15f || short) 0.38f else 0.48f
     ScreenBackground(palette.bg) {
         var sceneIndex by remember {
@@ -133,13 +135,14 @@ fun OnboardingScreen(
             @Composable
             fun Hero(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp) {
                 // Reload the bundled scene for artwork or theme changes.
-                key(scene.index, palette.primarySolid, palette.bg) {
+                key(scene.index, palette.primarySolid, palette.bg, reduced) {
                     BundledAnimation(
                         asset = scene.assetName,
                         accent = palette.primarySolid,
                         backdrop = palette.bg,
                         description = stringResource(R.string.acct_onboarding_animated_scene, stringResource(scene.title)),
                         interactive = true,
+                        still = reduced,
                         onOpenMailbox = onFinish.takeIf { sceneIndex == ONBOARDING_SCENES.lastIndex },
                         modifier = Modifier
                             .width(width)

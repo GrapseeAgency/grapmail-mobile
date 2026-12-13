@@ -64,7 +64,7 @@ private enum Scene {
 }
 
 /// The five onboarding scenes. The artwork is the founder's standalone HTML,
-/// bundled untouched, and drawn by a WKWebView; only the host is written here
+/// bundled identically across platforms and drawn by a WKWebView; only the host is written here
 /// (headline, walkthrough controls, Skip, CTA).
 ///
 /// The one thing the artwork needs from its host is a viewport. A web view
@@ -82,6 +82,7 @@ private enum Scene {
 struct OnboardingHeroView: UIViewRepresentable {
     let filename: String
     let onOpenMailbox: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onOpenMailbox: onOpenMailbox)
@@ -115,14 +116,16 @@ struct OnboardingHeroView: UIViewRepresentable {
         webView.isUserInteractionEnabled = true
 
         context.coordinator.lastLoadedFilename = filename
-        context.coordinator.load(filename, into: webView)
+        context.coordinator.lastReducedMotion = reduceMotion
+        context.coordinator.load(filename, into: webView, still: reduceMotion)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        if context.coordinator.lastLoadedFilename != filename {
+        if context.coordinator.lastLoadedFilename != filename || context.coordinator.lastReducedMotion != reduceMotion {
             context.coordinator.lastLoadedFilename = filename
-            context.coordinator.load(filename, into: uiView)
+            context.coordinator.lastReducedMotion = reduceMotion
+            context.coordinator.load(filename, into: uiView, still: reduceMotion)
         }
     }
 
@@ -163,6 +166,7 @@ struct OnboardingHeroView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var lastLoadedFilename: String = ""
+        var lastReducedMotion = false
         let onOpenMailbox: () -> Void
 
         init(onOpenMailbox: @escaping () -> Void) {
@@ -173,7 +177,7 @@ struct OnboardingHeroView: UIViewRepresentable {
         /// inside it, so the document never resolves a file path and the fit is
         /// in place before the first layout — the same delivery the bundled
         /// welcome animation uses.
-        func load(_ name: String, into webView: WKWebView) {
+        func load(_ name: String, into webView: WKWebView, still: Bool) {
             guard
                 let url = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "onboarding")
                     ?? Bundle.main.url(forResource: name, withExtension: "html"),
@@ -183,7 +187,10 @@ struct OnboardingHeroView: UIViewRepresentable {
             }
             var html: String = source
             if let headEnd = html.range(of: "</head>") {
-                html = html.replacingCharacters(in: headEnd, with: OnboardingHeroView.hostBackgroundScript + "</head>")
+                let stillStyle = still ? """
+                <style id="native-host-still">*,*::before,*::after{animation:none!important;transition:none!important}</style>
+                """ : ""
+                html = html.replacingCharacters(in: headEnd, with: OnboardingHeroView.hostBackgroundScript + stillStyle + "</head>")
             }
             if let bodyEnd = html.range(of: "</body>") {
                 html = html.replacingCharacters(in: bodyEnd, with: "<script>\(OnboardingHeroView.fitScript)</script></body>")
