@@ -94,6 +94,13 @@ body > main {
     margin: 0 !important;
 }
 </style>
+<style id="gm-still-pose">
+html.gm-native-still .art .letter{transform:translateY(-39px) scale(1.05)!important;opacity:1!important}
+html.gm-native-still .art .open-flap{transform:scaleY(-1)!important}
+html.gm-native-still .art .halo,html.gm-native-still .art .halo2,html.gm-native-still .art .seal{opacity:1!important;transform:none!important}
+html.gm-native-still .art .seal-check,html.gm-native-still .art .shield-trace{stroke-dashoffset:0!important}
+html.gm-native-still .art .letter-light{opacity:.6!important}
+</style>
 </head>
 <body>
 <main class="wrap" tabindex="0" role="img" aria-label="Cinematic animated GrapMail sanctuary envelope. A sculpted sapphire-blue envelope opens, a white glass letter floats upward and a protective shield of light forms around it. Tap to replay.">
@@ -264,19 +271,32 @@ body > main {
 </div>
 </main>
 <script>
+// Honor the host's accessibility setting as well as the browser preference.
+function gmMotionPreference(){
+ const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const nativeStill=!!document.getElementById('native-host-still');
+ if(nativeStill)document.documentElement.classList.add('gm-native-still');
+ const preference={get matches(){return nativeStill||media.matches},addEventListener(type,listener){
+  if(type!=='change')return;
+  const notify=()=>listener({matches:preference.matches});
+  if(media.addEventListener)media.addEventListener('change',notify);else if(media.addListener)media.addListener(notify);
+ }};
+ return preference;
+}
+
 (()=>{
  const root=document.querySelector('.wrap');
  const art=document.querySelector('#art');
  const canvas=document.querySelector('#field');
  const ctx=canvas.getContext('2d',{alpha:true});
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const reduced=gmMotionPreference();
  const points=Array.from({length:43},(_,i)=>({
   x:((Math.sin(i*29.73+7.1)*43758.5453)%1+1)%1,
   y:((Math.sin(i*11.27+9.3)*12734.771)%1+1)%1,
   phase:i*1.37, size:i%7===0?1.25:.65,
   speed:.12+.065*(i%4)
  }));
- let w=440,h=560,last=0,playing=!reduced.matches;
+ let w=440,h=560,last=0,playing=!reduced.matches,raf=0;
  function resize(){
   const r=root.getBoundingClientRect();w=(r.width&&r.width>0)?r.width:440;h=(r.height&&r.height>0)?r.height:560;
   const scale=Math.min(2,devicePixelRatio||1);
@@ -294,17 +314,17 @@ body > main {
       ctx.arc(p.x*w,yy*h,p.size*w/440,0,6.283);ctx.fill();
     }
   }else{for(const p of points){ctx.beginPath();ctx.fillStyle='rgba(157,215,255,.22)';ctx.arc(p.x*w,p.y*h,p.size*w/440,0,6.283);ctx.fill()}}
-  last=t;if(playing)requestAnimationFrame(paint);
+  last=t;if(playing)raf=requestAnimationFrame(paint);
  }
- if(playing)requestAnimationFrame(paint);else paint(0);
+ if(playing)raf=requestAnimationFrame(paint);else paint(0);
  const restart=()=>{if(reduced.matches)return;art.style.animation='none';const anims=art.querySelectorAll('*');for(const el of anims){el.style.animation='none'}void art.offsetWidth;art.style.removeProperty('animation');for(const el of anims){el.style.removeProperty('animation')}};
  root.addEventListener('click',restart);
  root.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();restart()}});
  if(matchMedia('(hover:hover) and (pointer:fine)').matches){
- root.addEventListener('pointermove',e=>{const r=root.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;art.style.setProperty('--tiltx',`${(-y*3.8).toFixed(2)}deg`);art.style.setProperty('--tilty',`${(x*4.6).toFixed(2)}deg`)});
+ root.addEventListener('pointermove',e=>{if(reduced.matches)return;const r=root.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;art.style.setProperty('--tiltx',`${(-y*3.8).toFixed(2)}deg`);art.style.setProperty('--tilty',`${(x*4.6).toFixed(2)}deg`)});
  root.addEventListener('pointerleave',()=>{art.style.setProperty('--tiltx','0deg');art.style.setProperty('--tilty','0deg')});
  }
- reduced.addEventListener('change',e=>{playing=!e.matches;if(playing)requestAnimationFrame(paint);else paint(last)})
+ reduced.addEventListener('change',e=>{cancelAnimationFrame(raf);playing=!e.matches;if(playing)raf=requestAnimationFrame(paint);else paint(last)})
 })();
 </script>
 </body>

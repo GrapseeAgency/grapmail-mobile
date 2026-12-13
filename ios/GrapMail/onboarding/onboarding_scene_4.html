@@ -45,8 +45,21 @@
 <div id="tap" aria-hidden="true"></div><button type="button" id="replay" aria-label="Replay Scene 4">↻</button>
 </section></main>
 <script>
+// Honor the host's accessibility setting as well as the browser preference.
+function gmMotionPreference(){
+ const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const nativeStill=!!document.getElementById('native-host-still');
+ if(nativeStill)document.documentElement.classList.add('gm-native-still');
+ const preference={get matches(){return nativeStill||media.matches},addEventListener(type,listener){
+  if(type!=='change')return;
+  const notify=()=>listener({matches:preference.matches});
+  if(media.addEventListener)media.addEventListener('change',notify);else if(media.addListener)media.addListener(notify);
+ }};
+ return preference;
+}
+
 (()=>{'use strict';
-const stage=document.getElementById('stage'),art=document.getElementById('art'),reduced=matchMedia('(prefers-reduced-motion: reduce)'),systemLight=matchMedia('(prefers-color-scheme: light)');
+const stage=document.getElementById('stage'),art=document.getElementById('art'),reduced=gmMotionPreference(),systemLight=matchMedia('(prefers-color-scheme: light)');
 const status=document.getElementById('status'),note=document.getElementById('note'),noteTitle=document.getElementById('noteTitle'),noteBody=document.getElementById('noteBody');
 const themeButtons=[...document.querySelectorAll('[data-mode]')],notifyButtons=[...document.querySelectorAll('[data-notify]')],notifText=document.getElementById('notificationText'),tap=document.getElementById('tap');
 const dust=document.getElementById('dust'),c=dust.getContext('2d'),dots=Array.from({length:72},(_,i)=>({x:(i*127.51)%440,y:(i*82.31)%560,r:.5+(i%6===0?.7:0),phase:i*.7}));
@@ -55,9 +68,9 @@ function fit(){let w=(art.getBoundingClientRect().width&&art.getBoundingClientRe
 function wait(fn,ms){let id=setTimeout(fn,ms);timers.push(id);return id}
 function clearAll(){timers.forEach(clearTimeout);timers=[];stage.classList.remove('transitioning');note.classList.remove('show');status.classList.remove('show')}
 function label(s){status.classList.remove('show');wait(()=>{status.textContent=s;status.classList.add('show')},45)}
-function flash(x,y){tap.style.left=x+'px';tap.style.top=y+'px';tap.classList.remove('pop');void tap.offsetWidth;tap.classList.add('pop')}
+function flash(x,y){if(reduced.matches)return;tap.style.left=x+'px';tap.style.top=y+'px';tap.classList.remove('pop');void tap.offsetWidth;tap.classList.add('pop')}
 function emit(type,detail){stage.dispatchEvent(new CustomEvent('grapmail:'+type,{bubbles:true,detail}));try{window.ReactNativeWebView?.postMessage(JSON.stringify({type:'grapmail:'+type,...detail}))}catch(e){}try{window.webkit?.messageHandlers?.grapmail?.postMessage({type:'grapmail:'+type,...detail})}catch(e){}}
-function pauseForChoice(){manualUntil=Date.now()+12500;clearAll();wait(()=>{if(Date.now()>=manualUntil)scripted()},12600)}
+function pauseForChoice(){manualUntil=Date.now()+12500;clearAll();if(reduced.matches)return;wait(()=>{if(Date.now()>=manualUntil)scripted()},12600)}
 function setMode(m,fromHuman=false){if(fromHuman)pauseForChoice();mode=m;let day=m==='light'||m==='system'&&systemLight.matches;stage.classList.toggle('day',day);stage.classList.remove('transitioning');void stage.offsetWidth;stage.classList.add('transitioning');wait(()=>stage.classList.remove('transitioning'),960);themeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));label(day?'DAYLIGHT, WHEN YOU NEED IT':'NIGHTFALL, WHEN YOU WANT IT');if(fromHuman){flash(m==='system'?111:m==='dark'?221:322,453)}emit('theme-change',{mode:m})}
 function setNotify(n,fromHuman=false){if(fromHuman)pauseForChoice();notifyMode=n;notifyButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.notify===n)));notifText.textContent=n==='silent'?'Peace and quiet':'Only what matters';label(n==='silent'?'QUIET MODE IS ON':'ONLY WHAT MATTERS');if(fromHuman){flash(n==='silent'?296:145,514)}emit('notification-change',{mode:n})}
 function popup(title,body){if(notifyMode==='silent')return;noteTitle.textContent=title;noteBody.textContent=body;note.classList.remove('show');void note.offsetWidth;note.classList.add('show');wait(()=>note.classList.remove('show'),1250)}
@@ -77,7 +90,7 @@ notifyButtons.forEach(b=>b.addEventListener('click',()=>setNotify(b.dataset.noti
 document.getElementById('replay').addEventListener('click',replay);
 systemLight.addEventListener?.('change',()=>{if(mode==='system')setMode('system')});
 reduced.addEventListener?.('change',replay);
-function particles(t){if(document.hidden){requestAnimationFrame(particles);return}c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,440,560);let day=stage.classList.contains('day');for(const d of dots){let a=(.13+.17*Math.sin(t*.00045+d.phase))*(day?.32:1);c.globalAlpha=Math.max(0,a);c.fillStyle=day?'#fff8d8':'#9acbff';c.beginPath();c.arc(d.x+Math.sin(d.phase+t*.00014)*7,d.y+Math.cos(d.phase+t*.00012)*5,d.r,0,Math.PI*2);c.fill()}c.globalAlpha=1;requestAnimationFrame(particles)}
-if(!reduced.matches)requestAnimationFrame(particles);replay();
+let raf=0;function particles(t){if(reduced.matches){c.clearRect(0,0,880,1120);return}if(document.hidden){raf=requestAnimationFrame(particles);return}c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,440,560);let day=stage.classList.contains('day');for(const d of dots){let a=(.13+.17*Math.sin(t*.00045+d.phase))*(day?.32:1);c.globalAlpha=Math.max(0,a);c.fillStyle=day?'#fff8d8':'#9acbff';c.beginPath();c.arc(d.x+Math.sin(d.phase+t*.00014)*7,d.y+Math.cos(d.phase+t*.00012)*5,d.r,0,Math.PI*2);c.fill()}c.globalAlpha=1;raf=requestAnimationFrame(particles)}
+if(!reduced.matches)raf=requestAnimationFrame(particles);reduced.addEventListener('change',()=>{cancelAnimationFrame(raf);if(!reduced.matches)raf=requestAnimationFrame(particles);else c.clearRect(0,0,880,1120)});replay();
 })();
 </script></body></html>

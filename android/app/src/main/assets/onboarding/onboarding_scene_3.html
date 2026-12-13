@@ -147,10 +147,23 @@ body > main {
 </main>
 <p class="sr-only">A cinematic demonstration of GrapMail's newsletter and clutter controls. Incoming newsletters gather into a crowded inbox, organize into Subscriptions, and present options to Unsubscribe or Snooze. The demo runs automatically and repeats. Its interactions affect fictional messages only.</p>
 <script>
+// Honor the host's accessibility setting as well as the browser preference.
+function gmMotionPreference(){
+ const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const nativeStill=!!document.getElementById('native-host-still');
+ if(nativeStill)document.documentElement.classList.add('gm-native-still');
+ const preference={get matches(){return nativeStill||media.matches},addEventListener(type,listener){
+  if(type!=='change')return;
+  const notify=()=>listener({matches:preference.matches});
+  if(media.addEventListener)media.addEventListener('change',notify);else if(media.addListener)media.addListener(notify);
+ }};
+ return preference;
+}
+
 (()=>{'use strict';
 const stage=document.getElementById('stage'),viewport=document.getElementById('viewport');
 const canvas=document.getElementById('sparks'),ctx=canvas.getContext('2d');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=gmMotionPreference();
 const result=document.getElementById('result'),choice=document.getElementById('choice');
 const tag=document.getElementById('choiceTag'),title=document.getElementById('choiceTitle'),desc=document.getElementById('choiceDesc');
 const featureTitle=document.getElementById('featureTitle'),featureDesc=document.getElementById('featureDesc'),featureIcon=document.getElementById('featureIcon');
@@ -161,21 +174,21 @@ const after=(fn,ms)=>{const t=setTimeout(fn,ms);allTimers.push(t);return t};
 function clearTimers(){allTimers.forEach(clearTimeout);allTimers=[];if(autoAction)clearTimeout(autoAction);autoAction=0;}
 function setPhase(next){phase=next;stage.classList.remove('phase-entry','phase-flood','phase-sort','phase-action','phase-effect','phase-finale','snoozed');stage.classList.add('phase-'+next)}
 function say(s){result.classList.remove('show');after(()=>{result.textContent=s;result.classList.add('show')},70)}
-function burst(x,y,amount=28,c='#91eaff',energy=2){const now=performance.now();for(let i=0;i<amount;i++){let a=Math.random()*Math.PI*2,v=(.35+Math.random())*energy;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,born:now,ttl:600+Math.random()*850,size:.7+Math.random()*2,kind:c})}}
+function burst(x,y,amount=28,c='#91eaff',energy=2){if(reduced.matches)return;const now=performance.now();for(let i=0;i<amount;i++){let a=Math.random()*Math.PI*2,v=(.35+Math.random())*energy;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,born:now,ttl:600+Math.random()*850,size:.7+Math.random()*2,kind:c})}}
 function scatter(x,y){burst(x,y,52,'#80f9ff',4.2)}
-function reset(){sequence++;clearTimers();step=0;choice.setAttribute('aria-hidden','true');btnSnooze.tabIndex=-1;btnStop.tabIndex=-1;pointer.classList.remove('show');result.classList.remove('show');ring.classList.remove('pop');stage.className='';setPhase('entry');after(()=>say('INCOMING MAIL'),350);after(()=>{setPhase('flood');burst(211,225,34,'#7acbff',2.3)},850);after(()=>{setPhase('sort');say('EVERYTHING IN ITS PLACE');burst(220,307,40,'#88faff',2.2)},2600);after(()=>showFeature(1),3880)}
-function showFeature(index){step=index;setPhase('action');if(index===1){featureTitle.textContent='Morning Edit';featureDesc.textContent='Daily newsletter';featureIcon.textContent='M';featureIcon.style.background='linear-gradient(135deg,#5bd9ff,#2674d7)';tag.textContent='SUBSCRIPTION';title.textContent='Clean up in one tap';desc.textContent='Stop recurring mail, or save it for later';}else{featureTitle.textContent='Design Notes';featureDesc.textContent='Worth reading · tomorrow';featureIcon.textContent='D';featureIcon.style.background='linear-gradient(135deg,#73f0ec,#2675e8)';tag.textContent='FOR LATER';title.textContent='Not the right moment?';desc.textContent='Let this message return when you are ready';}result.classList.remove('show');choice.setAttribute('aria-hidden','false');btnSnooze.tabIndex=0;btnStop.tabIndex=0;autoAction=after(()=>take(index===1?'unsubscribe':'snooze',false),reduced.matches?1000:2100)}
+function reset(){sequence++;clearTimers();step=0;choice.setAttribute('aria-hidden','true');btnSnooze.tabIndex=-1;btnStop.tabIndex=-1;pointer.classList.remove('show');result.classList.remove('show');ring.classList.remove('pop');stage.className='';if(reduced.matches){showFeature(1);return}setPhase('entry');after(()=>say('INCOMING MAIL'),350);after(()=>{setPhase('flood');burst(211,225,34,'#7acbff',2.3)},850);after(()=>{setPhase('sort');say('EVERYTHING IN ITS PLACE');burst(220,307,40,'#88faff',2.2)},2600);after(()=>showFeature(1),3880)}
+function showFeature(index){step=index;setPhase('action');if(index===1){featureTitle.textContent='Morning Edit';featureDesc.textContent='Daily newsletter';featureIcon.textContent='M';featureIcon.style.background='linear-gradient(135deg,#5bd9ff,#2674d7)';tag.textContent='SUBSCRIPTION';title.textContent='Clean up in one tap';desc.textContent='Stop recurring mail, or save it for later';}else{featureTitle.textContent='Design Notes';featureDesc.textContent='Worth reading · tomorrow';featureIcon.textContent='D';featureIcon.style.background='linear-gradient(135deg,#73f0ec,#2675e8)';tag.textContent='FOR LATER';title.textContent='Not the right moment?';desc.textContent='Let this message return when you are ready';}result.classList.remove('show');choice.setAttribute('aria-hidden','false');btnSnooze.tabIndex=0;btnStop.tabIndex=0;if(!reduced.matches)autoAction=after(()=>take(index===1?'unsubscribe':'snooze',false),2100)}
 function automaticTap(type){pointer.classList.add('show');pointer.style.left=type==='snooze'?'159px':'293px';ring.style.left=type==='snooze'?'151px':'279px';after(()=>{ring.classList.remove('pop');void ring.offsetWidth;ring.classList.add('pop')},180);after(()=>pointer.classList.remove('show'),600)}
 function take(which,manual=true){if(phase!=='action')return;clearTimeout(autoAction);autoAction=0;choice.setAttribute('aria-hidden','true');btnSnooze.tabIndex=-1;btnStop.tabIndex=-1;if(!manual)automaticTap(which);const offset=manual?0:330;after(()=>{setPhase('effect');if(which==='snooze'){stage.classList.add('snoozed');say('BACK WHEN YOU ARE READY');burst(220,252,32,'#a7baff',1.6)}else{say('UNSUBSCRIBED');scatter(220,226)}},offset);after(()=>{if(step===1)showFeature(2);else finish()},reduced.matches?900:1590)}
-function finish(){setPhase('finale');say('YOUR INBOX. YOUR TERMS.');burst(220,263,48,'#8ffff1',2.9);after(()=>{result.classList.remove('show')},1700);after(reset,reduced.matches?2550:3550)}
+function finish(){setPhase('finale');say('YOUR INBOX. YOUR TERMS.');if(reduced.matches)return;burst(220,263,48,'#8ffff1',2.9);after(()=>{result.classList.remove('show')},1700);after(reset,reduced.matches?2550:3550)}
 btnSnooze.addEventListener('click',()=>take('snooze'));btnStop.addEventListener('click',()=>take('unsubscribe'));document.getElementById('replay').addEventListener('click',reset);
 reduced.addEventListener?.('change',reset);
-function draw(t){if(document.hidden){requestAnimationFrame(draw);return}ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,440,560);let time=t*.001;
+let raf=0;function draw(t){if(reduced.matches){ctx.clearRect(0,0,880,1120);return}if(document.hidden){raf=requestAnimationFrame(draw);return}ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,440,560);let time=t*.001;
  for(let i=0;i<46;i++){let x=((i*97.213+Math.sin(time*.19+i)*11)%440),y=((i*74.91+Math.cos(time*.3+i)*9)%560),alpha=.17+.11*Math.sin(time*.7+i),size=i%9===0?1.2:.6;ctx.beginPath();ctx.arc(x,y,size,0,7);ctx.fillStyle=`rgba(141,210,255,${Math.max(0,alpha)})`;ctx.fill()}
  let dt=Math.min(32,t-(lastParticle||t))/16.666;lastParticle=t;
  if(!reduced.matches){for(let i=particles.length-1;i>=0;i--){let p=particles[i],age=t-p.born;if(age>p.ttl){particles.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.989;p.vy=p.vy*.986+.008;let fade=(1-age/p.ttl);ctx.shadowBlur=11;ctx.shadowColor=p.kind;ctx.fillStyle=p.kind;ctx.globalAlpha=Math.max(0,fade*.88);ctx.beginPath();ctx.arc(p.x,p.y,p.size*fade,0,7);ctx.fill();ctx.globalAlpha=1;ctx.shadowBlur=0}}
- requestAnimationFrame(draw)}
-if(!reduced.matches)requestAnimationFrame(draw);reset();
+ raf=requestAnimationFrame(draw)}
+if(!reduced.matches)raf=requestAnimationFrame(draw);reduced.addEventListener('change',()=>{cancelAnimationFrame(raf);particles=[];if(!reduced.matches)raf=requestAnimationFrame(draw);else ctx.clearRect(0,0,880,1120)});reset();
 })();
 </script>
 </body>

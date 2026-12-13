@@ -202,6 +202,19 @@ body > main {
 </main>
 <p class="sr-only">This is a fictional illustration of GrapMail's Screener. During the demonstration a trusted email enters your mailbox while an unfamiliar sender is held for your choice. When Accept sender and Decline appear, you can choose either action; otherwise the demonstration decides automatically and loops.</p>
 <script>
+// Honor the host's accessibility setting as well as the browser preference.
+function gmMotionPreference(){
+ const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const nativeStill=!!document.getElementById('native-host-still');
+ if(nativeStill)document.documentElement.classList.add('gm-native-still');
+ const preference={get matches(){return nativeStill||media.matches},addEventListener(type,listener){
+  if(type!=='change')return;
+  const notify=()=>listener({matches:preference.matches});
+  if(media.addEventListener)media.addEventListener('change',notify);else if(media.addListener)media.addListener(notify);
+ }};
+ return preference;
+}
+
 (()=>{
 'use strict';
 const stage=document.getElementById('stage'),viewport=document.getElementById('viewport');
@@ -209,7 +222,7 @@ const choice=document.getElementById('choice'),eventNode=document.getElementById
 const decline=document.getElementById('decline'),allow=document.getElementById('allow');
 const pointer=document.getElementById('pointer'),touchwave=document.getElementById('touchwave');
 const canvas=document.getElementById('particleField'),cx=canvas.getContext('2d',{alpha:true});
-const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduce=gmMotionPreference();
 const fit=()=>{let size=viewport.getBoundingClientRect();let w=(size.width&&size.width>0)?size.width:440;stage.style.transform=`scale(${w/440})`};
 fit();window.addEventListener('resize',fit,{passive:true});
 let timers=[],current='intro',run=0,decisionMade=false;
@@ -230,6 +243,7 @@ function say(s,delay=0){later(()=>{eventNode.classList.remove('show');later(()=>
 function setFilm(next){current=next;stage.classList.remove('film-approach','film-trusted','film-unknown','film-review','film-decline','film-allow');if(next!=='intro')stage.classList.add('film-'+next)}
 function choose(which,manual=false){if(decisionMade || current!=='review')return;decisionMade=true;
  choice.setAttribute('aria-hidden','true');decline.tabIndex=-1;allow.tabIndex=-1;
+ if(reduce.matches){clear();stage.classList.add(which==='allow'?'accepted':'reject');setFilm(which);eventNode.textContent=which==='allow'?'SENDER WELCOMED':'PEACE RESTORED';eventNode.classList.add('show');return}
  if(!manual){pointer.classList.add('show');later(()=>{touchwave.classList.remove('pop');void touchwave.offsetWidth;touchwave.classList.add('pop')},280);later(()=>pointer.classList.remove('show'),780)}
  later(()=>{stage.classList.add(which==='allow'?'accepted':'reject');setFilm(which);say(which==='allow'?'SENDER WELCOMED':'PEACE RESTORED');gateImpact();if(which==='allow')lightTrail(284,226,221,380,'126,244,255');else {shock(270,249,'187,186,255');lightTrail(267,243,393,118,'178,186,255')}},manual?40:420);
  later(()=>{stage.classList.remove('reject','impact');},1100);
@@ -252,7 +266,7 @@ reduce.addEventListener('change',startFilm);
 // Pure canvas depth: no libraries / assets / networking. Screen-sized operations remain inexpensive.
 let particles=[];let seed=91;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
 for(let i=0;i<75;i++)particles.push({x:rand()*440,y:rand()*560,r:.35+rand()*1.4,o:.12+rand()*.3,v:.08+rand()*.24,phase:rand()*6.283});
-let last=0;function render(t){if(!document.hidden && t-last>28){last=t;cx.clearRect(0,0,880,1120);cx.save();cx.scale(2,2);const q=t*.001;
+let last=0,raf=0;function render(t){if(reduce.matches){cx.clearRect(0,0,880,1120);return}if(!document.hidden && t-last>28){last=t;cx.clearRect(0,0,880,1120);cx.save();cx.scale(2,2);const q=t*.001;
 const g=cx.createRadialGradient(220,251,21,220,260,225);g.addColorStop(0,'rgba(23,91,201,.1)');g.addColorStop(.57,'rgba(10,48,105,.08)');g.addColorStop(1,'rgba(1,10,30,0)');cx.fillStyle=g;cx.fillRect(0,0,440,560);
 for(const p of particles){let yy=(p.y-q*p.v*11+1120)%560;let a=p.o*(.75+.25*Math.sin(q*1.2+p.phase));cx.beginPath();cx.arc(p.x+Math.sin(q*.4+p.phase)*2.5,yy,p.r,0,Math.PI*2);cx.fillStyle=`rgba(163,226,255,${a})`;cx.fill()}
 // low-key streaks and caustics follow the main object
@@ -271,7 +285,8 @@ for(const w of shockwaves){const progress=(t-w.t)/900;
 cx.beginPath();cx.ellipse(w.x,w.y,14+progress*96,16+progress*88,0,0,Math.PI*2);
 cx.lineWidth=1.9*(1-progress);cx.strokeStyle=`rgba(${w.color},${(1-progress)*.72})`;cx.stroke()}
 cx.restore();}
-requestAnimationFrame(render)}requestAnimationFrame(render);
+raf=requestAnimationFrame(render)}if(!reduce.matches)raf=requestAnimationFrame(render);
+reduce.addEventListener('change',()=>{cancelAnimationFrame(raf);if(!reduce.matches)raf=requestAnimationFrame(render);else cx.clearRect(0,0,880,1120)});
 startFilm();
 window.GrapMailScene2={replay:startFilm,accept:()=>choose('allow',true),decline:()=>choose('decline',true),get state(){return current},get event(){return eventNode.textContent}};
 })();
