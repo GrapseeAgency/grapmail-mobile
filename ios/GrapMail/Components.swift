@@ -267,12 +267,21 @@ struct AppTextField: View {
                         .onSubmit { if dismissOnReturn { focused = false } }
                 }
             }
+            // The field takes the full remaining width, so its frame (and
+            // its centre, where a tap lands) is the text entry itself — a
+            // SecureField left at its placeholder width would leave the
+            // centre of its accessibility frame off the entry view.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .focused($focused)
             // Round 8 — B: a new-password field tells the password manager the
             // server's rules, so a generated password is never one the server
-            // then refuses. A no-op for every other field.
-            .background {
-                if contentType == .newPassword { GMPasswordRulesHook().frame(width: 1, height: 1) }
+            // then refuses. A no-op for every other field. The hook must
+            // never intercept touches: pinned to the corner and hit-test-off,
+            // because centred in the field it sat exactly where a tap on the
+            // field lands and swallowed it (CI walk: 'tapping secure field
+            // Create a strong password never raised the keyboard').
+            .background(alignment: .topLeading) {
+                if contentType == .newPassword { GMPasswordRulesHook().frame(width: 1, height: 1).allowsHitTesting(false) }
             }
             .accessibilityLabel(title ?? hint ?? "")
             .onAppear {
@@ -294,11 +303,14 @@ struct AppTextField: View {
             .frame(minHeight: 54)
             .background(RoundedRectangle(cornerRadius: GMShape.input, style: .continuous).fill(GM.inputFill))
             .overlay(
+                // Decorative border only: it must never intercept a tap
+                // meant for the field underneath it.
                 RoundedRectangle(cornerRadius: GMShape.input, style: .continuous)
                     .strokeBorder(
                         error != nil ? GM.error : (focused ? GM.focusRing : GM.border),
                         lineWidth: error != nil || focused ? 1.5 : 1
                     )
+                    .allowsHitTesting(false)
             )
             .animation(.easeOut(duration: 0.15), value: focused)
             if let error {

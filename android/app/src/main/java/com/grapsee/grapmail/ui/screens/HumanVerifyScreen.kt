@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.grapsee.grapmail.BuildConfig
 import com.grapsee.grapmail.logic.SignUpViewModel
 import com.grapsee.grapmail.ui.theme.LocalPalette
 import androidx.compose.ui.res.stringResource
@@ -87,6 +88,13 @@ fun HumanVerifyScreen(vm: SignUpViewModel, onBack: () -> Unit, onDone: () -> Uni
     val compact = LocalConfiguration.current.screenHeightDp < 700 || LocalConfiguration.current.fontScale > 1.15f
     val verified = state.humanVerified && !state.humanVerificationId.isNullOrBlank()
     val submitToken by rememberUpdatedState(vm::submitHumanVerification)
+    // Debug-build emulator-walk seam only: the CI debug APK is compiled with
+    // a test token (see app/build.gradle.kts) that the backend accepts only
+    // while its own HUMAN_VERIFICATION_TEST_TOKEN env carries the same value.
+    // Release builds carry "" here and DEBUG is false, so this is always null
+    // outside a debug build and the hosted challenge below is the only path.
+    val testToken = BuildConfig.HUMAN_VERIFICATION_TEST_TOKEN
+        .takeIf { BuildConfig.DEBUG && it.isNotBlank() }
     val handler = remember { Handler(Looper.getMainLooper()) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var showChallenge by remember { mutableStateOf(false) }
@@ -188,7 +196,21 @@ fun HumanVerifyScreen(vm: SignUpViewModel, onBack: () -> Unit, onDone: () -> Uni
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     if (!verified) {
                         Button(
-                            onClick = { challengeError = false; showChallenge = true },
+                            onClick = {
+                                challengeError = false
+                                if (testToken != null) {
+                                    // Emulator walk (debug only): no automated
+                                    // hand can solve the hosted challenge, so
+                                    // exchange the configured test token for the
+                                    // server verdict through the same call a
+                                    // solved widget makes. Nothing is marked
+                                    // verified locally — Continue still waits
+                                    // for the backend's verificationId.
+                                    submitToken(testToken)
+                                } else {
+                                    showChallenge = true
+                                }
+                            },
                             enabled = !state.humanVerifying,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {

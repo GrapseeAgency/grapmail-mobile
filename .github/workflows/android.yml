@@ -221,8 +221,18 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
+        env:
+          # Human-verification test token for the emulator walk, compiled
+          # into the DEBUG build only (app/build.gradle.kts forces "" in
+          # release). The backend service must carry the same value as
+          # HUMAN_VERIFICATION_TEST_TOKEN or it rejects the token — setting
+          # only one side leaves the walk red at the verdict call.
+          GRAPMAIL_HUMAN_VERIFICATION_TEST_TOKEN: ${{ secrets.ANDROID_HUMAN_VERIFICATION_TEST_TOKEN }}
         run: |
           chmod +x gradlew
+          if [ -z "$GRAPMAIL_HUMAN_VERIFICATION_TEST_TOKEN" ]; then
+            echo "::warning title=Human-verification test token unset::ANDROID_HUMAN_VERIFICATION_TEST_TOKEN secret is not set — the emulator walk has no solvable challenge and will abort at human verification. Set it to a random value and set the same value as HUMAN_VERIFICATION_TEST_TOKEN on the backend service."
+          fi
           ./gradlew assembleDebug --no-daemon
 
       - name: Free disk space (emulator needs ~10GB)

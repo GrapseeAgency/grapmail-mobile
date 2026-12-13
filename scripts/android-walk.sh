@@ -229,29 +229,60 @@ echo "· human verification (verify-before-register — before any account exist
 # the verification id at Create Account, so the wizard demands the server
 # verdict at this step and treats Terms as the second half. There is no skip
 # in this build — Continue unlocks only after the verdict lands.
+#
+# The screen opens on an intro card; the hosted widget (and, in the debug
+# walk build, the test-token exchange) starts only from its verify button
+# (HumanVerifyScreen's showChallenge). The walk used to sleep here expecting
+# a WebView that could not load itself and then tap the disabled Continue
+# ten times — the gate never had a chance to open. Tap the button a person
+# would tap, then poll with find_nodes: in the challenge state the Continue
+# node is gone, and a wait_nodes poll would scroll through it and burn a
+# timeout per round.
+#
+# A failed gate aborts NOW (hv_abort): every later step runs against this
+# same unadvanced screen, so continuing only rediscovered the one failure
+# as a terms timeout, an agree timeout, a create timeout and eight-in-a-row
+# interactions — half an hour of runner time for one finding.
+hv_abort() {
+  echo "ABORT: $1" >&2
+  echo "ABORT: foreground —" >&2
+  adb shell dumpsys activity activities 2>/dev/null | grep -iE "topResumedActivity|mResumedActivity|ResumedActivity:" | head -3 >&2
+  echo "ABORT: last verify/human log lines —" >&2
+  adb logcat -d 2>/dev/null | grep -iE "verify|human" | tail -15 >&2
+  echo "ABORT: prerequisites — ANDROID_HUMAN_VERIFICATION_TEST_TOKEN secret set for this build AND the same value deployed as HUMAN_VERIFICATION_TEST_TOKEN on the backend service; either side missing/mismatched rejects the verdict call." >&2
+  exit 1
+}
 if wait_nodes "n.get('text','')=='Verify your account'" >/dev/null; then
   echo "  ✓ human verification screen reached"
 else
   echo "FAIL: human verification never appeared after the password step" >&2
   FAILURES=$((FAILURES + 1))
+  hv_abort "human verification screen never appeared after the password step"
 fi
-sleep 8   # the checkpoint WebView loads the widget
 shot 07-human-verify-light
+must_tap "Verify I’m human"
+sleep 1
 # Continue stays disabled until the verdict, and a disabled Material button's
 # child text still reports enabled=true in uiautomator (the same trap as
-# Create Account below), so poll: tap by position, then ask the next screen —
-# the Terms heading — whether the gate actually opened.
+# Create Account below), so poll: tap Continue when present, then ask the
+# next screen — the Terms heading — whether the gate actually opened. A
+# challenge/verdict error returns to the intro with the button relabelled
+# "Try again"; tapping it is the retry a person there gets, and the bounded
+# loop keeps a persistent rejection from becoming a second cascade.
 HV_PASSED=0
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  must_tap_low "Continue" $((SH / 2))
-  sleep 3
+for _ in $(seq 1 20); do
   if [ -n "$(find_nodes "n.get('text','')=='GrapMail Terms of Service'" | head -1)" ]; then HV_PASSED=1; break; fi
+  if [ -n "$(find_nodes "n.get('text','')=='Try again'" | head -1)" ]; then tap_text "Try again" || true; fi
+  HV_CONTINUE="$(find_nodes "n.get('text','')=='Continue'" | head -1)"
+  [ -n "$HV_CONTINUE" ] && tap_xy "$HV_CONTINUE"
+  sleep 2
 done
 if [ "$HV_PASSED" = 1 ]; then
   echo "  ✓ checkpoint verdict passed — Terms reached"
 else
-  echo "FAIL: human verification never passed — widget unsolved (test keys not configured / no hand to solve it) or the verdict call failed" >&2
+  echo "FAIL: human verification never passed — widget unsolved (test token not configured on build+backend / no hand to solve it) or the verdict call failed" >&2
   FAILURES=$((FAILURES + 1))
+  hv_abort "human verification never passed (see FAIL above)"
 fi
 
 echo "· step 5 — terms → real account"

@@ -12,7 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -93,19 +101,25 @@ internal fun BundledAnimation(
     // effect that owned the WebView, and destroyed the view one frame after it
     // was created (blank hero, "destroy() called while still attached" in logcat).
     val holder = remember { arrayOfNulls<WebView>(1) }
+    val context = LocalContext.current
 
-    Box(
-        modifier = modifier.semantics {
-            contentDescription = description
-        }
-    ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { viewContext ->
-                // 51 KB read once, on the main thread: the same call the resource
-                // system would make to open a drawable, and cheaper than a
-                // temporary thread hand-off that would flash an empty frame.
-                val html = viewContext.assets
+    // The themed document, read off the main thread and only after the first
+    // frames have drawn. This used to happen inside the AndroidView factory
+    // below: a 51 KB asset read plus the recolor pass, synchronously on the
+    // main thread during the first composition of the welcome screen - the
+    // same composition that owns the buttons a first tap lands on. The
+    // WebView constructor itself must stay on the main thread, but it no
+    // longer has to share that first frame: the surrounding box already
+    // paints the screen's backdrop colour, so one empty frame reads as the
+    // page it is about to become. A failed read leaves the hero empty
+    // instead of crashing the screen over a decorative illustration.
+    var themedHtml by remember(asset, accent, backdrop, still) { mutableStateOf<String?>(null) }
+    LaunchedEffect(asset, accent, backdrop, still) {
+        withFrameMillis { }
+        withFrameMillis { }
+        themedHtml = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets
                     .open(asset)
                     .bufferedReader()
                     .use { themeAnimationHtml(it.readText(), accent) }
@@ -120,7 +134,19 @@ internal fun BundledAnimation(
                         // picture remains. A page without the call is unchanged.
                         if (still) themed.replaceFirst(TOUR_START, TOUR_SKIPPED) else themed
                     }
+            }.getOrNull()
+        }
+    }
 
+    Box(
+        modifier = modifier.semantics {
+            contentDescription = description
+        }
+    ) {
+        themedHtml?.let { html ->
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
                 WebView(viewContext).apply {
                     // Opaque, not transparent. A transparent WebView forces
                     // Chromium to composite the whole document into an
@@ -208,6 +234,7 @@ internal fun BundledAnimation(
                 view.destroy()
             },
         )
+        }
     }
 
     // A WebView keeps running timers while it believes it is visible; pausing it

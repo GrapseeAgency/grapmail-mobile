@@ -67,11 +67,35 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Same Gradle cache android.yml's unit-tests job and quality.yml's
+      # android-build job already use. Without it this was the one job that
+      # resolved every dependency from repo.maven.apache.org on every run,
+      # so one Maven Central 429 (run 48995614460) killed the APK build -
+      # and with it the scan - before MobSF ever saw the app.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Bounded retry with backoff: the cache above covers repeat runs,
+          # this covers a cold runner hitting a rate-limited Maven Central.
+          # A real compile error still fails the step, just after the last
+          # attempt instead of the first - the scan gate below is unchanged.
+          attempt=1
+          max_attempts=4
+          delay=30
+          until ./gradlew assembleDebug --no-daemon; do
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "::error::assembleDebug failed after $max_attempts attempts"
+              exit 1
+            fi
+            echo "::warning::assembleDebug attempt $attempt failed; retrying in ${delay}s"
+            sleep "$delay"
+            attempt=$((attempt + 1))
+            delay=$((delay * 2))
+          done
 
       - name: Wait for MobSF to accept API calls
         run: |

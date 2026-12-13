@@ -60,6 +60,17 @@ android {
         versionName = "0.0.1"
         // Real account API â€” same contract the website uses.
         buildConfigField("String", "API_BASE", "\"https://grapsee.com/api\"")
+        // Emulator-walk test token for human verification, sourced from the
+        // GRAPMAIL_HUMAN_VERIFICATION_TEST_TOKEN environment variable (CI sets
+        // it from the ANDROID_HUMAN_VERIFICATION_TEST_TOKEN repository secret)
+        // or -PgrapmailHumanVerificationTestToken. Blank is the default and
+        // the production behaviour. The release build type below forces ""
+        // unconditionally, and HumanVerifyScreen additionally requires
+        // BuildConfig.DEBUG, so this value cannot ship in a release artifact.
+        val humanVerificationTestToken = (System.getenv("GRAPMAIL_HUMAN_VERIFICATION_TEST_TOKEN")?.takeIf { it.isNotBlank() }
+            ?: project.findProperty("grapmailHumanVerificationTestToken")?.toString()?.takeIf { it.isNotBlank() }
+            ?: "").replace("\\", "").replace("\"", "").replace("\n", "").replace("\r", "")
+        buildConfigField("String", "HUMAN_VERIFICATION_TEST_TOKEN", "\"$humanVerificationTestToken\"")
         // Play Integrity's cloud project number, provisioned outside the repo
         // the way the Firebase client config is: a blank value is an
         // UNCONFIGURED deployment, and the integrity client treats it as a
@@ -130,6 +141,10 @@ android {
             // publishes to the Releases page now reads the manifest to prove it
             // is not one.
             isDebuggable = false
+            // A test token in a release build would be a standing bypass of
+            // the signup bot check, so release always carries "" here even
+            // if the build job happens to have the env var set.
+            buildConfigField("String", "HUMAN_VERIFICATION_TEST_TOKEN", "\"\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (ciKeystore != null) signingConfig = signingConfigs.getByName("ci")
         }
