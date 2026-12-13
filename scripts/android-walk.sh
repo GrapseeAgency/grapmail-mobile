@@ -65,8 +65,13 @@ must() { # must <description> <cmd...> — a failed interaction fails the walk
     if [ "$MUST_MISS" -ge 8 ]; then
       echo "ABORT: $MUST_MISS interactions in a row failed at '$desc'." >&2
       echo "ABORT: foreground dump —" >&2
-      adb shell dumpsys activity activities 2>/dev/null | grep -iE "topResumedActivity|mResumedActivity|ResumedActivity:" | head -3 >&2
-      adb shell dumpsys window 2>/dev/null | grep -iE "mCurrentFocus|mFocusedApp" | head -3 >&2
+      # Every adb call on an abort path is time-bounded: on a lost emulator
+      # (device not found / offline) `adb logcat -d` blocked indefinitely in
+      # runs 49081180311 (pixel_6/pixel_c hung 30-63 min after printing the
+      # crash-buffer header, until the run was cancelled). Diagnostics must
+      # never be able to hang the job they were printed to explain.
+      timeout 15 adb shell dumpsys activity activities 2>/dev/null | grep -iE "topResumedActivity|mResumedActivity|ResumedActivity:" | head -3 >&2
+      timeout 15 adb shell dumpsys window 2>/dev/null | grep -iE "mCurrentFocus|mFocusedApp" | head -3 >&2
       # Is it even installed, and did it crash on the way up? The launcher on
       # screen with our activity never visible has exactly two explanations — the
       # package is not there, or it died after starting — and both are readable
@@ -74,17 +79,17 @@ must() { # must <description> <cmd...> — a failed interaction fails the walk
       # that names the cause and a run that ends with a screenshot of someone
       # else's home screen, which is what the last three did.
       echo "ABORT: install/state —" >&2
-      adb shell pm list packages "$PKG" >&2
-      adb shell dumpsys package "$PKG" 2>/dev/null | grep -m2 -E "versionName|codePath" >&2
+      timeout 15 adb shell pm list packages "$PKG" >&2
+      timeout 15 adb shell dumpsys package "$PKG" 2>/dev/null | grep -m2 -E "versionName|codePath" >&2
       echo "ABORT: crash buffer —" >&2
       # The exception CLASS and MESSAGE are the answer, and they sit at the TOP of
       # a FATAL block: `tail -40` kept the bottom of the stack and threw the answer
       # away, so the run that named `NoSuchMethodException: MailboxViewModel.<init>
       # [class android.app.Application]` had to be dug out of the raw log by hand
       # afterwards. Grab the block by its header and keep enough of it to read.
-      adb logcat -d -b crash 2>/dev/null | grep -A24 "FATAL EXCEPTION" | tail -80 >&2
+      timeout 15 adb logcat -d -b crash 2>/dev/null | grep -A24 "FATAL EXCEPTION" | tail -80 >&2
       echo "ABORT: last 25 lines of the main buffer for $PKG —" >&2
-      adb logcat -d 2>/dev/null | grep -E "$PKG|AndroidRuntime|FATAL" | tail -25 >&2
+      timeout 15 adb logcat -d 2>/dev/null | grep -E "$PKG|AndroidRuntime|FATAL" | tail -25 >&2
       exit 1
     fi
   else
@@ -246,9 +251,14 @@ echo "· human verification (verify-before-register — before any account exist
 hv_abort() {
   echo "ABORT: $1" >&2
   echo "ABORT: foreground —" >&2
-  adb shell dumpsys activity activities 2>/dev/null | grep -iE "topResumedActivity|mResumedActivity|ResumedActivity:" | head -3 >&2
-  echo "ABORT: last verify/human log lines —" >&2
-  adb logcat -d 2>/dev/null | grep -iE "verify|human" | tail -15 >&2
+  timeout 15 adb shell dumpsys activity activities 2>/dev/null | grep -iE "topResumedActivity|mResumedActivity|ResumedActivity:" | head -3 >&2
+  echo "ABORT: last verify/human log lines (app pid only; a bare grep also matches system 'verifyAndGetBypass' noise) —" >&2
+  app_pid="$(timeout 15 adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$app_pid" ]; then
+    timeout 15 adb logcat -d --pid="$app_pid" 2>/dev/null | grep -iE "verify|human|checkpoint|challenge" | tail -15 >&2 || true
+  else
+    timeout 15 adb logcat -d 2>/dev/null | grep -iE "verify|human" | grep -v "verifyAndGetBypass" | tail -15 >&2 || true
+  fi
   echo "ABORT: prerequisites — ANDROID_HUMAN_VERIFICATION_TEST_TOKEN secret set for this build AND the same value deployed as HUMAN_VERIFICATION_TEST_TOKEN on the backend service; either side missing/mismatched rejects the verdict call." >&2
   exit 1
 }

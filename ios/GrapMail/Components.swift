@@ -276,10 +276,11 @@ struct AppTextField: View {
             // Round 8 — B: a new-password field tells the password manager the
             // server's rules, so a generated password is never one the server
             // then refuses. A no-op for every other field. The hook must
-            // never intercept touches: pinned to the corner and hit-test-off,
-            // because centred in the field it sat exactly where a tap on the
-            // field lands and swallowed it (CI walk: 'tapping secure field
-            // Create a strong password never raised the keyboard').
+            // never intercept touches: pinned to the corner and hit-test-off.
+            // (The CI walk's 'secure field never raised the keyboard' was NOT
+            // this hook — the recording shows the tap focusing the field and
+            // iOS presenting its "Use Strong Password?" AutoFill sheet in
+            // place of the keyboard; the walk dismisses that sheet itself.)
             .background(alignment: .topLeading) {
                 if contentType == .newPassword { GMPasswordRulesHook().frame(width: 1, height: 1).allowsHitTesting(false) }
             }

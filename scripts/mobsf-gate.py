@@ -41,7 +41,7 @@ SEVERITY_ORDER = {"info": 0, "secure": 0, "good": 0, "hotspot": 1,
 ALLOWLIST_REQUIRED = ("id", "reason", "owner", "review_by")
 
 # A debug APK is debuggable and signed with the Android debug key by
-# definition. With --debug-build those two findings are reported as
+# definition. With --debug-build those findings are reported as
 # "expected (debug build)" instead of blocking. Everything else still gates.
 # The release job in android.yml separately proves the release manifest is not
 # debuggable and that the APK carries the real upload certificate.
@@ -49,6 +49,20 @@ DEBUG_ONLY_PATTERNS = (
     re.compile(r"debuggable|debug\s+enabled", re.I),
     re.compile(r"debug\s+certificate|signed\s+with\s+(a\s+)?debug", re.I),
 )
+
+# Code-analysis rules that fire on a debug APK for the same definitional
+# reason, and only there:
+#   android_aar_jar_debug_enabled — the debug build's debuggable flag
+#     (the release build type sets isDebuggable = false).
+#   android_webview_debug — MainActivity enables WebView debugging only
+#     under `if (BuildConfig.DEBUG)`, so a release build never enables it.
+# A release scan (no --debug-build) still blocks on both. Named explicitly,
+# not by pattern, so a future debug-flavoured code rule blocks loudly
+# instead of being silently exempted.
+DEBUG_ONLY_CODE_RULES = frozenset({
+    "android_aar_jar_debug_enabled",
+    "android_webview_debug",
+})
 
 
 def slug(text: object, limit: int = 80) -> str:
@@ -374,8 +388,11 @@ def main() -> int:
         if sev_rank(f.severity) < threshold:
             continue
         text = f"{f.id} {f.title}"
-        if args.debug_build and f.section in ("manifest_analysis", "certificate_analysis") \
-                and any(p.search(text) for p in DEBUG_ONLY_PATTERNS):
+        if args.debug_build and (
+                (f.section in ("manifest_analysis", "certificate_analysis")
+                 and any(p.search(text) for p in DEBUG_ONLY_PATTERNS))
+                or (f.section == "code_analysis"
+                    and f.id.split(":", 1)[-1] in DEBUG_ONLY_CODE_RULES)):
             f.status, f.note = "expected (debug build)", "release job proves the release artifact"
             expected.append(f)
             continue

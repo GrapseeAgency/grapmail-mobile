@@ -62,17 +62,53 @@ final class ScreenshotWalkUITests: XCTestCase {
     /// what killed a whole green-capable run at its very first field. The
     /// keyboard appearing IS the proof of focus, so wait for it and retry the
     /// tap rather than typing blind and losing the run to a race.
-    private func focusAndType(_ field: XCUIElement, _ what: String, _ value: String) {
+    private func focusAndType(_ field: XCUIElement, _ what: String, _ value: String,
+                              dismissStrongPasswordSheet: Bool = false) {
         for attempt in 1...4 {
             tap(field, what)
             if waitForKeyboard(timeout: 3) {
                 field.typeText(value)
                 return
             }
+            if dismissStrongPasswordSheet {
+                dismissStrongPasswordSheetIfPresent()
+                if waitForKeyboard(timeout: 3) {
+                    field.typeText(value)
+                    return
+                }
+            }
             print("WALK-KEYBOARD \(what): no keyboard after tap \(attempt)")
             usleep(300_000)
         }
         XCTFail("tapping \(what) never raised the keyboard")
+    }
+
+    /// iOS answers focus in a `.newPassword` field with its "Use Strong
+    /// Password?" AutoFill sheet (username field present, password rules
+    /// set) INSTEAD of the keyboard: the field visibly takes focus (caret
+    /// and focus ring in the walk's screen recording) but `app.keyboards`
+    /// stays empty until the sheet is dismissed — which is what timed out
+    /// the walk at the password step ('no keyboard after tap'). Dismiss
+    /// it the way a person would (the sheet's ×), never via "Fill Strong
+    /// Password", which would replace the walk's password with a
+    /// generated one. The × has no reliable accessibility label from the
+    /// test runner, so when the sheet's own controls are not in the
+    /// app's snapshot, tap its measured position — top-right corner of
+    /// the sheet as presented on the walk's simulator (frames from the
+    /// failing run's screen recording). Only ever called for secure
+    /// fields (typeIntoSecureField), where an absent keyboard after a
+    /// focusing tap is this sheet.
+    private func dismissStrongPasswordSheetIfPresent() {
+        let fillButton = app.buttons["Fill Strong Password"].firstMatch
+        let heading = app.staticTexts["Use Strong Password?"].firstMatch
+        if fillButton.waitForExistence(timeout: 0.5) || heading.exists {
+            let closeButton = app.buttons["Close"].firstMatch
+            if closeButton.exists {
+                closeButton.tap()
+                return
+            }
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.57)).tap()
     }
 
     private func waitForKeyboard(timeout: TimeInterval) -> Bool {
@@ -777,6 +813,7 @@ final class ScreenshotWalkUITests: XCTestCase {
     }
 
     private func typeIntoSecureField(_ identifier: String, _ value: String) {
-        focusAndType(app.secureTextFields[identifier].firstMatch, "secure field \(identifier)", value)
+        focusAndType(app.secureTextFields[identifier].firstMatch, "secure field \(identifier)", value,
+                     dismissStrongPasswordSheet: true)
     }
 }
