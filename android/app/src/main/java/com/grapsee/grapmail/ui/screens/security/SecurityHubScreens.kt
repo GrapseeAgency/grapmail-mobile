@@ -838,7 +838,7 @@ fun TwoFactorEmailScreen(
 
     AccountScreen(
         onBack = onBack,
-        illustration = "ill_sec_phone",
+        illustration = if (needsEmail) "ill_sec_recovery_email" else "ill_sec_email_code",
         illustrationWidth = 170,
         title = if (needsEmail) stringResource(R.string.acct_add_a_recovery_email_2) else stringResource(R.string.acct_check_your_email),
         body = when {
