@@ -39,7 +39,7 @@ struct AuthenticatorAppView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_sec_2fa",
+            illustration: enabled ? "ill_sec_authenticator_enabled" : "ill_sec_authenticator",
             illustrationWidth: 150,
             title: String(localized: "Authenticator app", comment: "Screen title (authenticator app screen)"),
             subtitle: enabled

@@ -60,7 +60,7 @@ fun DeleteAccountScreen(onBack: () -> Unit, onDeleted: () -> Unit) {
 
     AccountScreen(
         onBack = onBack,
-        illustration = "ill_sec_2fa_off_confirm",
+        illustration = "ill_sec_delete_account",
         illustrationWidth = 150,
         title = stringResource(R.string.acct_delete_account),
         body = stringResource(R.string.acct_deleting_this_account_is_permanent),

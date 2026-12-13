@@ -52,7 +52,7 @@ struct RecoveryEmailView: View {
     private var emailScreen: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_account_forgot",
+            illustration: "ill_sec_recovery_email",
             eyebrow: String(localized: "Recovery email", comment: "Small label above the screen title (recovery email screen)"),
             title: String(localized: "Add a recovery email", comment: "Screen title (recovery email screen)"),
             subtitle: String(localized: "If you ever forget your password, we'll send a reset link here. Use an address outside GrapMail.", comment: "Screen description under the title (recovery email screen)"),
@@ -111,7 +111,7 @@ struct RecoveryEmailView: View {
     private var codeScreen: some View {
         AccountScreen(
             onBack: { verificationToken = nil; code = ""; error = nil; notice = nil },
-            illustration: "ill_account_recovery_code",
+            illustration: "ill_sec_email_code",
             eyebrow: String(localized: "Verify recovery email", comment: "Small label above the screen title (recovery email screen)"),
             title: String(localized: "Enter the 6-digit code", comment: "Screen title (recovery email screen)"),
             subtitle: String(localized: "We sent a code to \(maskedEmail ?? String(localized: "your email", comment: "Used in place of the masked address when it is not known")). Enter it to confirm this address.", comment: "Screen description under the title; the argument is the masked recovery email"),
@@ -167,7 +167,7 @@ struct RecoveryEmailView: View {
 
     private var confirmedScreen: some View {
         AccountScreen(
-            illustration: "ill_account_pending",
+            illustration: "ill_sec_recovery_email_ok",
             content: {
                 StatusChip(text: String(localized: "Recovery email confirmed", comment: "Status chip (recovery email screen)"), tone: .success)
                 Text("You're covered")

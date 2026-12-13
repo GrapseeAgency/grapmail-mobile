@@ -193,7 +193,7 @@ fun AuthenticatorAppScreen(onBack: () -> Unit) {
 
     AccountScreen(
         onBack = onBack,
-        illustration = "ill_sec_2fa",
+        illustration = if (enabled) "ill_sec_authenticator_enabled" else "ill_sec_authenticator",
         illustrationWidth = 150,
         title = stringResource(R.string.acct_authenticator_app),
         body = if (enabled) stringResource(R.string.acct_authenticator_on_body)

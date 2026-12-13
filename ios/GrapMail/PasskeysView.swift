@@ -31,7 +31,7 @@ struct PasskeysView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_sec_hub",
+            illustration: "ill_sec_passkeys",
             illustrationWidth: 150,
             title: String(localized: "Passkeys", comment: "Screen title (passkeys screen)"),
             subtitle: String(localized: "Sign in with your face, fingerprint or device passcode — no password to type, leak or reuse.", comment: "Screen description under the title (passkeys screen)")

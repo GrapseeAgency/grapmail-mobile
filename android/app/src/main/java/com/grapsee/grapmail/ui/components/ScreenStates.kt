@@ -317,9 +317,8 @@ fun EmptyState(
     body: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    artwork: String? = null,
 ) {
-    val scene = artwork ?: when (icon) {
+    val scene = when (icon) {
         GrapGlyph.Label.vector -> "mail_empty_labels"
         GrapGlyph.Contacts.vector -> "mail_empty_contacts"
         GrapGlyph.Attachment.vector -> "mail_empty_files"
@@ -328,6 +327,21 @@ fun EmptyState(
     }
     StateLayout(icon, LocalPalette.current.primarySolid, title, body, actionLabel, onAction,
         modifier, "states-empty", scene)
+}
+
+/** Explicit scene override where two empty states share the same icon. */
+@Composable
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    artwork: String,
+    modifier: Modifier = Modifier,
+    body: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    StateLayout(icon, LocalPalette.current.primarySolid, title, body, actionLabel, onAction,
+        modifier, "states-empty", artwork)
 }
 
 /**

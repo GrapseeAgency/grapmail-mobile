@@ -124,7 +124,10 @@ private class ArtPainter(
     fun scene(name: String) {
         ellipse(46.0f, 13.0f, 228.0f, 134.0f, "halo", "none", 2.0f)
         ellipse(68.0f, 126.0f, 184.0f, 12.0f, "shadow", "none", 2.0f)
-        when (name) {
+        // Older account screen IDs used ill_account_*; normalize explicitly.
+        val sceneName = if (name.startsWith("ill_account_"))
+            "account-" + name.removePrefix("ill_account_").replace('_', '-') else name
+        when (sceneName) {
             "welcome", "hero" -> {
                 at(144.0f, 78.0f, 1.1f).mail()
                 at(218.0f, 84.0f, 0.67f).shield()
@@ -369,6 +372,81 @@ private class ArtPainter(
             }
             "state_offline" -> {
                 at(160.0f, 81.0f, 1.3f).signalOff()
+            }
+            "ill_sec_passkeys" -> {
+                at(132.0f, 81.0f, 0.99f).phone()
+                at(194.0f, 64.0f, 0.92f).fingerprint()
+                at(228.0f, 101.0f, 0.65f).key()
+            }
+            "ill_sec_authenticator" -> {
+                at(128.0f, 80.0f, 1.0f).phone()
+                at(199.0f, 75.0f, 0.83f).codes()
+                at(224.0f, 108.0f, 0.54f).clock()
+            }
+            "ill_sec_authenticator_enabled" -> {
+                at(126.0f, 80.0f, 0.95f).phone()
+                at(197.0f, 75.0f, 0.83f).codes()
+                at(233.0f, 106.0f, 0.75f).done()
+            }
+            "ill_sec_delete_account" -> {
+                at(131.0f, 89.0f, 0.81f).tray()
+                at(216.0f, 83.0f, 0.91f).emptyBin()
+                at(242.0f, 43.0f, 0.73f).stop()
+            }
+            "ill_sec_app_passwords" -> {
+                at(125.0f, 81.0f, 1.0f).appTiles()
+                at(204.0f, 87.0f, 0.82f).password()
+                at(224.0f, 47.0f, 0.56f).key()
+            }
+            "ill_sec_recovery_email_ok" -> {
+                at(145.0f, 82.0f, 1.12f).mail()
+                at(222.0f, 47.0f, 1.03f).done()
+            }
+            "account-recovery-sms" -> {
+                at(127.0f, 81.0f, 0.97f).phone()
+                at(204.0f, 81.0f, 0.85f).codes()
+            }
+            "account-reset-link" -> {
+                at(143.0f, 81.0f, 1.04f).mail()
+                at(215.0f, 58.0f, 0.76f).key()
+            }
+            "account-recovery-pending" -> {
+                at(145.0f, 81.0f, 0.96f).identity()
+                at(220.0f, 56.0f, 0.94f).clock()
+            }
+            "ill_sec_trusted_devices" -> {
+                at(127.0f, 82.0f, 0.9f).device()
+                at(199.0f, 88.0f, 0.78f).phone()
+                at(235.0f, 48.0f, 0.66f).key()
+            }
+            "ill_sec_notifications" -> {
+                at(142.0f, 80.0f, 1.05f).bellSetting()
+                at(217.0f, 82.0f, 0.77f).togglePanel()
+            }
+            "ill_sec_codes_ready" -> {
+                at(136.0f, 80.0f, 1.04f).backup()
+                at(218.0f, 75.0f, 0.85f).key()
+            }
+            "ill_sec_secure_review" -> {
+                at(132.0f, 80.0f, 0.94f).shield()
+                at(211.0f, 80.0f, 0.74f).timeline()
+            }
+            "ill_sec_activity_empty" -> {
+                at(146.0f, 81.0f, 1.02f).emptyRows()
+                at(222.0f, 51.0f, 0.76f).clock()
+            }
+            "ill_sec_load_error" -> {
+                at(139.0f, 81.0f, 0.92f).timeline()
+                at(215.0f, 54.0f, 0.91f).warning()
+            }
+            "ill_sec_recovery_options" -> {
+                at(128.0f, 78.0f, 1.0f).key()
+                at(200.0f, 83.0f, 0.8f).mail()
+                at(231.0f, 96.0f, 0.52f).phone()
+            }
+            "ill_sec_device_proof" -> {
+                at(140.0f, 80.0f, 1.05f).phone()
+                at(214.0f, 76.0f, 1.02f).fingerprint()
             }
             // Unknown or future names must not falsely depict a successful
             // verification, recovery, or security operation.
@@ -1197,5 +1275,81 @@ private class ArtPainter(
         rect(-34.0f, 7.0f, 64.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
         ellipse(-49.0f, 21.0f, 8.0f, 8.0f, "none", "edge", 1.4f)
         rect(-34.0f, 23.0f, 64.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
+    }
+
+    private fun fingerprint() {
+        ellipse(-39.0f, -39.0f, 78.0f, 78.0f, "paper", "accent", 2.1f)
+        path("none", "accent", 2.7f) {
+            moveTo(px(-25.0f), py(4.0f))
+            lineTo(px(-25.0f), py(-1.0f))
+            cubicTo(px(-25.0f), py(-18.0f), px(-14.0f), py(-27.0f), px(0.0f), py(-27.0f))
+            cubicTo(px(17.0f), py(-27.0f), px(27.0f), py(-13.0f), px(27.0f), py(4.0f))
+            quadraticBezierTo(px(27.0f), py(17.0f), px(21.0f), py(26.0f))
+        }
+        path("none", "accent", 2.7f) {
+            moveTo(px(-17.0f), py(21.0f))
+            quadraticBezierTo(px(-13.0f), py(10.0f), px(-13.0f), py(-1.0f))
+            cubicTo(px(-13.0f), py(-20.0f), px(15.0f), py(-21.0f), px(16.0f), py(-1.0f))
+            quadraticBezierTo(px(18.0f), py(14.0f), px(10.0f), py(29.0f))
+        }
+        path("none", "accent", 2.7f) {
+            moveTo(px(-5.0f), py(30.0f))
+            quadraticBezierTo(px(2.0f), py(15.0f), px(2.0f), py(1.0f))
+            quadraticBezierTo(px(2.0f), py(-6.0f), px(-2.0f), py(-6.0f))
+        }
+        path("none", "accent", 2.7f) {
+            moveTo(px(-26.0f), py(14.0f))
+            quadraticBezierTo(px(-26.0f), py(18.0f), px(-28.0f), py(23.0f))
+        }
+        path("none", "edge", 2.0f) {
+            moveTo(px(-17.0f), py(-30.0f))
+            quadraticBezierTo(px(0.0f), py(-39.0f), px(17.0f), py(-30.0f))
+        }
+    }
+
+    private fun appTiles() {
+        ellipse(-57.0f, 47.0f, 114.0f, 8.0f, "shadow", "none", 2.0f)
+        rect(-56.0f, -47.0f, 112.0f, 94.0f, 12.0f, "paper", "accent", 2.3f)
+        rect(-46.0f, -37.0f, 92.0f, 10.0f, 4.0f, "soft", "none", 2.0f)
+        rect(-40.0f, -16.0f, 22.0f, 22.0f, 5.0f, "soft", "edge", 1.4f)
+        rect(-40.0f, 14.0f, 22.0f, 22.0f, 5.0f, "soft", "edge", 1.4f)
+        rect(-10.0f, -16.0f, 22.0f, 22.0f, 5.0f, "soft", "edge", 1.4f)
+        rect(-10.0f, 14.0f, 22.0f, 22.0f, 5.0f, "soft", "edge", 1.4f)
+        rect(20.0f, -16.0f, 22.0f, 22.0f, 5.0f, "soft", "edge", 1.4f)
+        rect(20.0f, 14.0f, 22.0f, 22.0f, 5.0f, "soft", "edge", 1.4f)
+        rect(-10.0f, -16.0f, 22.0f, 22.0f, 5.0f, "brand", "none", 2.0f)
+        rect(20.0f, 14.0f, 22.0f, 22.0f, 5.0f, "brand", "none", 2.0f)
+    }
+
+    private fun bellSetting() {
+        ellipse(-43.0f, 44.0f, 86.0f, 7.0f, "shadow", "none", 2.0f)
+        path("brand", "accent", 2.1f) {
+            moveTo(px(0.0f), py(-42.0f))
+            cubicTo(px(-21.0f), py(-42.0f), px(-32.0f), py(-27.0f), px(-32.0f), py(-9.0f))
+            lineTo(px(-32.0f), py(4.0f))
+            quadraticBezierTo(px(-33.0f), py(18.0f), px(-45.0f), py(27.0f))
+            lineTo(px(45.0f), py(27.0f))
+            quadraticBezierTo(px(33.0f), py(18.0f), px(32.0f), py(4.0f))
+            lineTo(px(32.0f), py(-9.0f))
+            cubicTo(px(32.0f), py(-27.0f), px(21.0f), py(-42.0f), px(0.0f), py(-42.0f))
+            close()
+        }
+        path("none", "white", 2.0f) {
+            moveTo(px(-21.0f), py(-8.0f))
+            quadraticBezierTo(px(-21.0f), py(-29.0f), px(-4.0f), py(-32.0f))
+        }
+        ellipse(-12.0f, 29.0f, 24.0f, 16.0f, "accent", "none", 2.0f)
+        rect(-5.0f, -50.0f, 10.0f, 11.0f, 5.0f, "accent", "none", 2.0f)
+    }
+
+    private fun togglePanel() {
+        rect(-42.0f, -36.0f, 84.0f, 72.0f, 11.0f, "paper", "accent", 2.1f)
+        rect(-30.0f, -24.0f, 30.0f, 5.0f, 2.5f, "edge", "none", 2.0f)
+        rect(9.0f, -29.0f, 22.0f, 14.0f, 7.0f, "brand", "none", 2.0f)
+        ellipse(22.0f, -27.0f, 10.0f, 10.0f, "white", "none", 2.0f)
+        rect(-30.0f, 0.0f, 25.0f, 5.0f, 2.5f, "edge", "none", 2.0f)
+        rect(9.0f, -5.0f, 22.0f, 14.0f, 7.0f, "soft", "edge", 1.3f)
+        ellipse(11.0f, -3.0f, 10.0f, 10.0f, "muted", "none", 2.0f)
+        rect(-30.0f, 21.0f, 35.0f, 4.0f, 2.0f, "edge", "none", 2.0f)
     }
 }

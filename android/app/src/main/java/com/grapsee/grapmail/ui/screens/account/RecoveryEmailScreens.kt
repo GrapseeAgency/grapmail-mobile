@@ -146,7 +146,7 @@ fun RecoveryEmailScreen(
     when {
         confirmed -> AccountScreen(
             onBack = null,
-            illustration = "account-pending",
+            illustration = "ill_sec_recovery_email_ok",
             footer = {
                 GradientButton(stringResource(R.string.acct_continue), onClick = onDone)
                 Spacer(Modifier.height(4.dp))
@@ -171,7 +171,7 @@ fun RecoveryEmailScreen(
 
         verificationToken != null -> AccountScreen(
             onBack = { verificationToken = null; code = ""; error = null; notice = null },
-            illustration = "account-recovery-code",
+            illustration = "ill_sec_email_code",
             eyebrow = stringResource(R.string.acct_verify_recovery_email),
             title = stringResource(R.string.acct_enter_the_6_digit_code),
             body = maskedEmail?.let { stringResource(R.string.acct_recovery_email_code_sent_to, it) }
@@ -223,7 +223,7 @@ fun RecoveryEmailScreen(
 
         else -> AccountScreen(
             onBack = onBack,
-            illustration = "account-forgot",
+            illustration = "ill_sec_recovery_email",
             eyebrow = stringResource(R.string.acct_recovery_email),
             title = stringResource(R.string.acct_add_a_recovery_email),
             body = stringResource(R.string.acct_if_you_ever_forget_your_password),

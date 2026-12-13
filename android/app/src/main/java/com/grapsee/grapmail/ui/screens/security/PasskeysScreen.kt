@@ -166,7 +166,7 @@ fun PasskeysScreen(onBack: () -> Unit) {
 
     AccountScreen(
         onBack = onBack,
-        illustration = "ill_sec_sessions",
+        illustration = "ill_sec_passkeys",
         illustrationWidth = 150,
         title = stringResource(R.string.acct_passkeys),
         body = stringResource(R.string.acct_sign_in_with_a_biometric_credential),

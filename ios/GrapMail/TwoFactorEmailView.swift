@@ -85,7 +85,7 @@ struct TwoFactorEmailView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_sec_phone",
+            illustration: needsEmail ? "ill_sec_recovery_email" : "ill_sec_email_code",
             illustrationWidth: 170,
             title: needsEmail ? String(localized: "Add a Recovery Email", comment: "Screen title (two factor email screen)") : String(localized: "Check Your Email", comment: "Screen title (two factor email screen)"),
             subtitle: needsEmail

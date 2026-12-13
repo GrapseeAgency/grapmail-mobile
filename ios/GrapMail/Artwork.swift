@@ -216,7 +216,11 @@ private struct ArtPainter {
     func scene(_ name: String) {
         ellipse(46, 13, 228, 134, "halo", "none", 2)
         ellipse(68, 126, 184, 12, "shadow", "none", 2)
-        switch name {
+        // Legacy account-screen names must resolve to their actual scene.
+        let sceneName = name.hasPrefix("ill_account_")
+            ? "account-" + String(name.dropFirst("ill_account_".count)).replacingOccurrences(of: "_", with: "-")
+            : name
+        switch sceneName {
         case "welcome", "hero":
             at(144, 78, 1.1).mail()
             at(218, 84, 0.67).shield()
@@ -402,6 +406,64 @@ private struct ArtPainter {
             at(212, 58, 1.05).warning()
         case "state_offline":
             at(160, 81, 1.3).signalOff()
+        case "ill_sec_passkeys":
+            at(132, 81, 0.99).phone()
+            at(194, 64, 0.92).fingerprint()
+            at(228, 101, 0.65).key()
+        case "ill_sec_authenticator":
+            at(128, 80, 1).phone()
+            at(199, 75, 0.83).codes()
+            at(224, 108, 0.54).clock()
+        case "ill_sec_authenticator_enabled":
+            at(126, 80, 0.95).phone()
+            at(197, 75, 0.83).codes()
+            at(233, 106, 0.75).done()
+        case "ill_sec_delete_account":
+            at(131, 89, 0.81).tray()
+            at(216, 83, 0.91).emptyBin()
+            at(242, 43, 0.73).stop()
+        case "ill_sec_app_passwords":
+            at(125, 81, 1).appTiles()
+            at(204, 87, 0.82).password()
+            at(224, 47, 0.56).key()
+        case "ill_sec_recovery_email_ok":
+            at(145, 82, 1.12).mail()
+            at(222, 47, 1.03).done()
+        case "account-recovery-sms":
+            at(127, 81, 0.97).phone()
+            at(204, 81, 0.85).codes()
+        case "account-reset-link":
+            at(143, 81, 1.04).mail()
+            at(215, 58, 0.76).key()
+        case "account-recovery-pending":
+            at(145, 81, 0.96).identity()
+            at(220, 56, 0.94).clock()
+        case "ill_sec_trusted_devices":
+            at(127, 82, 0.9).device()
+            at(199, 88, 0.78).phone()
+            at(235, 48, 0.66).key()
+        case "ill_sec_notifications":
+            at(142, 80, 1.05).bellSetting()
+            at(217, 82, 0.77).togglePanel()
+        case "ill_sec_codes_ready":
+            at(136, 80, 1.04).backup()
+            at(218, 75, 0.85).key()
+        case "ill_sec_secure_review":
+            at(132, 80, 0.94).shield()
+            at(211, 80, 0.74).timeline()
+        case "ill_sec_activity_empty":
+            at(146, 81, 1.02).emptyRows()
+            at(222, 51, 0.76).clock()
+        case "ill_sec_load_error":
+            at(139, 81, 0.92).timeline()
+            at(215, 54, 0.91).warning()
+        case "ill_sec_recovery_options":
+            at(128, 78, 1).key()
+            at(200, 83, 0.8).mail()
+            at(231, 96, 0.52).phone()
+        case "ill_sec_device_proof":
+            at(140, 80, 1.05).phone()
+            at(214, 76, 1.02).fingerprint()
         default:
             at(160, 80, 1).mail()
         }
@@ -1228,5 +1290,81 @@ private struct ArtPainter {
         rect(-34, 7, 64, 4, 2, "edge", "none", 2)
         ellipse(-49, 21, 8, 8, "none", "edge", 1.4)
         rect(-34, 23, 64, 4, 2, "edge", "none", 2)
+    }
+
+    private func fingerprint() {
+        ellipse(-39, -39, 78, 78, "paper", "accent", 2.1)
+        path("none", "accent", 2.7) { p in
+            p.move(to: pt(-25, 4))
+            p.addLine(to: pt(-25, -1))
+            p.addCurve(to: pt(0, -27), control1: pt(-25, -18), control2: pt(-14, -27))
+            p.addCurve(to: pt(27, 4), control1: pt(17, -27), control2: pt(27, -13))
+            p.addQuadCurve(to: pt(21, 26), control: pt(27, 17))
+        }
+        path("none", "accent", 2.7) { p in
+            p.move(to: pt(-17, 21))
+            p.addQuadCurve(to: pt(-13, -1), control: pt(-13, 10))
+            p.addCurve(to: pt(16, -1), control1: pt(-13, -20), control2: pt(15, -21))
+            p.addQuadCurve(to: pt(10, 29), control: pt(18, 14))
+        }
+        path("none", "accent", 2.7) { p in
+            p.move(to: pt(-5, 30))
+            p.addQuadCurve(to: pt(2, 1), control: pt(2, 15))
+            p.addQuadCurve(to: pt(-2, -6), control: pt(2, -6))
+        }
+        path("none", "accent", 2.7) { p in
+            p.move(to: pt(-26, 14))
+            p.addQuadCurve(to: pt(-28, 23), control: pt(-26, 18))
+        }
+        path("none", "edge", 2) { p in
+            p.move(to: pt(-17, -30))
+            p.addQuadCurve(to: pt(17, -30), control: pt(0, -39))
+        }
+    }
+
+    private func appTiles() {
+        ellipse(-57, 47, 114, 8, "shadow", "none", 2)
+        rect(-56, -47, 112, 94, 12, "paper", "accent", 2.3)
+        rect(-46, -37, 92, 10, 4, "soft", "none", 2)
+        rect(-40, -16, 22, 22, 5, "soft", "edge", 1.4)
+        rect(-40, 14, 22, 22, 5, "soft", "edge", 1.4)
+        rect(-10, -16, 22, 22, 5, "soft", "edge", 1.4)
+        rect(-10, 14, 22, 22, 5, "soft", "edge", 1.4)
+        rect(20, -16, 22, 22, 5, "soft", "edge", 1.4)
+        rect(20, 14, 22, 22, 5, "soft", "edge", 1.4)
+        rect(-10, -16, 22, 22, 5, "brand", "none", 2)
+        rect(20, 14, 22, 22, 5, "brand", "none", 2)
+    }
+
+    private func bellSetting() {
+        ellipse(-43, 44, 86, 7, "shadow", "none", 2)
+        path("brand", "accent", 2.1) { p in
+            p.move(to: pt(0, -42))
+            p.addCurve(to: pt(-32, -9), control1: pt(-21, -42), control2: pt(-32, -27))
+            p.addLine(to: pt(-32, 4))
+            p.addQuadCurve(to: pt(-45, 27), control: pt(-33, 18))
+            p.addLine(to: pt(45, 27))
+            p.addQuadCurve(to: pt(32, 4), control: pt(33, 18))
+            p.addLine(to: pt(32, -9))
+            p.addCurve(to: pt(0, -42), control1: pt(32, -27), control2: pt(21, -42))
+            p.closeSubpath()
+        }
+        path("none", "white", 2) { p in
+            p.move(to: pt(-21, -8))
+            p.addQuadCurve(to: pt(-4, -32), control: pt(-21, -29))
+        }
+        ellipse(-12, 29, 24, 16, "accent", "none", 2)
+        rect(-5, -50, 10, 11, 5, "accent", "none", 2)
+    }
+
+    private func togglePanel() {
+        rect(-42, -36, 84, 72, 11, "paper", "accent", 2.1)
+        rect(-30, -24, 30, 5, 2.5, "edge", "none", 2)
+        rect(9, -29, 22, 14, 7, "brand", "none", 2)
+        ellipse(22, -27, 10, 10, "white", "none", 2)
+        rect(-30, 0, 25, 5, 2.5, "edge", "none", 2)
+        rect(9, -5, 22, 14, 7, "soft", "edge", 1.3)
+        ellipse(11, -3, 10, 10, "muted", "none", 2)
+        rect(-30, 21, 35, 4, 2, "edge", "none", 2)
     }
 }

@@ -160,7 +160,7 @@ fun AppPasswordsScreen(onBack: () -> Unit) {
 
     AccountScreen(
         onBack = { if (state.secret != null) leaving = true else onBack() },
-        illustration = "ill_sec_sessions",
+        illustration = "ill_sec_app_passwords",
         illustrationWidth = 150,
         title = stringResource(R.string.acct_app_passwords_title),
         body = stringResource(R.string.acct_app_passwords_body),

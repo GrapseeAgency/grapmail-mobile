@@ -427,7 +427,7 @@ struct TwoFactorView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_account_2fa",
+            illustration: backupOnly ? "account-backup" : (isTotp ? "ill_sec_authenticator" : (model.factorDestination != nil ? "ill_sec_email_code" : "account-recovery-sms")),
             eyebrow: factorEyebrow,
             title: factorTitle,
             subtitle: factorSubtitle,

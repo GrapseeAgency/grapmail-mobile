@@ -141,7 +141,7 @@ struct RecoveryCodeView: View {
     var body: some View {
         AccountScreen(
             onBack: onBack,
-            illustration: "ill_account_recovery_code",
+            illustration: "account-recovery-sms",
             eyebrow: String(localized: "Verify recovery code", comment: "Small label above the screen title (recovery code screen)"),
             title: String(localized: "Enter the 6-digit code", comment: "Screen title (recovery code screen)"),
             subtitle: String(localized: "We've sent a 6-digit verification code to your verified phone number. Please enter the code to continue.", comment: "Screen description under the title (recovery code screen)"),
@@ -408,7 +408,7 @@ struct RecoveryPendingView: View {
 
     var body: some View {
         AccountScreen(
-            illustration: "ill_account_pending",
+            illustration: model.resetChannel == "email" ? "account-reset-link" : "account-recovery-pending",
             content: {
                 let emailed = model.resetChannel == "email"
                 StatusChip(text: emailed ? String(localized: "Reset link sent", comment: "Status chip (recovery pending screen)") : String(localized: "Account Recovery Pending", comment: "Status chip (recovery pending screen)"), tone: emailed ? .success : .warning)
