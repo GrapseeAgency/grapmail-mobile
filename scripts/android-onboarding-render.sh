@@ -15,8 +15,13 @@ for scene in {1..5}; do
     frame="screenshots-release/onboarding-$scene.png"
     temporary_frame="${frame}.tmp"
     painted=false
-    for attempt in {1..6}; do
-        sleep 2
+    # First frame on the SwiftShader emulator is slow by construction: the
+    # themed 931 KB page loads async, then PMREM environment generation and
+    # physical-material shader compilation run before anything presents.
+    # 25 x 3s of polling (success breaks early) covers that latency without
+    # weakening the check - a frame either paints the accent or it does not.
+    for attempt in {1..25}; do
+        sleep 3
         if ! timeout --kill-after=3s 20s adb exec-out screencap -p > "$temporary_frame" || [[ ! -s "$temporary_frame" ]]; then
             echo "Onboarding scene $scene: capture attempt $attempt did not produce a frame" >&2
             rm -f "$temporary_frame"

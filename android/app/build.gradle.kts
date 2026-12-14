@@ -52,11 +52,12 @@ android {
         // sideloaded versionCode must uninstall it before installing 0.0.1; the
         // first Play upload used versionCode 1.
         //
-        // 4, not 3: 3 was uploaded to the closed testing track. A version code is
-        // spent by an upload, so the build that carries the launch-routing fix
-        // needs the next one. versionName stays 0.0.1 - it is the marketing
-        // version, shared with iOS, and Play keys releases on versionCode.
-        versionCode = 4
+        // 5, not 4: 4 was uploaded for the launch build (3 went to closed
+        // testing). A version code is spent by an upload, so this rebuilt
+        // final needs the next one. versionName stays 0.0.1 - it is the
+        // marketing version, shared with iOS, and Play keys releases on
+        // versionCode.
+        versionCode = 5
         versionName = "0.0.1"
         // Real account API â€” same contract the website uses.
         buildConfigField("String", "API_BASE", "\"https://grapsee.com/api\"")
