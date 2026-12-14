@@ -1,0 +1,23 @@
+name: Three.js onboarding preview bundle
+on:
+  push:
+    branches: ["preview/threejs-onboarding-20261214"]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact local runtime and scenes
+        run: |
+          mkdir -p preview
+          cp Onboarding_Scenes/three.min.js preview/
+          cp Onboarding_Scenes/THREE-LICENSE.txt preview/
+          cp Onboarding_Scenes/GrapMail_*.html preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grapmail-threejs-preview
+          path: preview/
+          retention-days: 2
