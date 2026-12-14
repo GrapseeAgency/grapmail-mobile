@@ -7,16 +7,15 @@ permissions:
 jobs:
   bundle:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Package exact local runtime and scenes
-        run: |
-          mkdir -p preview
-          cp Onboarding_Scenes/three.min.js preview/
-          cp Onboarding_Scenes/THREE-LICENSE.txt preview/
-          cp Onboarding_Scenes/GrapMail_*.html preview/
+      - name: Install preview-only browser tools
+        run: python -m pip install playwright==1.51.0 pillow==11.1.0
+      - name: Render exact Three.js assets
+        run: python .github/threejs-preview.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: grapmail-threejs-preview
           path: preview/
