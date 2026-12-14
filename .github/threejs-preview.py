@@ -21,6 +21,10 @@ with sync_playwright() as pw:
         info=page.evaluate("({revision:GrapMail3D.revision,webgl:GrapMail3D.webgl,meshes:GrapMail3D.meshes,duration:GrapMail3D.duration,render:GrapMail3D.renderer,caption:document.getElementById('caption').textContent})")
         page.evaluate("GrapMail3D.seek(GrapMail3D.duration)")
         page.screenshot(path=str(out/f"final{i}.png"))
+        if i==4:
+            im=Image.open(out/"final4.png").convert("RGB")
+            pale=sum(1 for r,g,b in im.crop((35,45,250,370)).getdata() if r>180 and g>180 and b>180)
+            assert pale>8000, "Phone light-mode screen is occluded"
         page.evaluate("GrapMail3D.seek(GrapMail3D.duration*.4)")
         page.screenshot(path=str(out/f"mid{i}.png"))
         page.evaluate("GrapMail3D.seek(GrapMail3D.duration)")
