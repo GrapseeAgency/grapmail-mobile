@@ -2638,9 +2638,9 @@ GRADLE = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
 PYML = (ROOT / "ios/project.yml").read_text(encoding="utf-8")
 pin("the first public store release is 0.0.1 on both platforms",
     'versionName = "0.0.1"' in GRADLE
-    and re.search(r'^\s*versionCode = 5\s*$', GRADLE, re.MULTILINE) is not None
+    and re.search(r'^\s*versionCode = 6\s*$', GRADLE, re.MULTILINE) is not None
     and 'WANT=0.0.1' in WF_TEXT
-    and "versionCode='5'" in WF_TEXT
+    and "versionCode='6'" in WF_TEXT
     and 'MARKETING_VERSION: "0.0.1"' in PYML
     and 'CURRENT_PROJECT_VERSION: "1"' in PYML)
 
