@@ -113,9 +113,6 @@ fun OnboardingScreen(
     onFinish: () -> Unit,
     /** Test-only: the snapshot host opens directly on one scene. */
     initialScene: Int = 0,
-    /** Test-only: snapshot host asks for a software-composited hero so the
-     *  emulator's screencap captures the WebView (see BundledAnimation). */
-    testCapture: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val short = gmIsShortWindow()
@@ -146,7 +143,6 @@ fun OnboardingScreen(
                         description = stringResource(R.string.acct_onboarding_animated_scene, stringResource(scene.title)),
                         interactive = true,
                         still = reduced,
-                        testCapture = testCapture,
                         onOpenMailbox = onFinish.takeIf { sceneIndex == ONBOARDING_SCENES.lastIndex },
                         modifier = Modifier
                             .width(width)
