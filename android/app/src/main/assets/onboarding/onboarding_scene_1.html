@@ -112,7 +112,7 @@ function setup1(){
    const f=cue(t,.18,1.38),r=cue(t,1.30,3.05),s=cue(t,3.05,4.55),land=cue(t,4.55,5.12);
    e.g.rotation.y=rad(lerp(-10,0,cue(t,0,1.7)));
    e.g.rotation.x=rad(lerp(-6,0,cue(t,0,1.7)));
-   e.flap.rotation.x=lerp(-.30,-3.02,f);
+   e.flap.rotation.x=lerp(-.30,-3.34,f);
    card.visible=t>=.72;card.position.set(0,lerp(-.015,1.98,r),lerp(.085,.04,r));card.rotation.set(rad(-8*Math.sin(Math.PI*r)),rad(5*Math.sin(Math.PI*r)),rad(-3*Math.sin(Math.PI*r)));
    stamp.visible=t>=3.03;stamp.position.set(lerp(2.52,.98,s),lerp(1.75,card.position.y-.68,s),lerp(1.55,.15,s));stamp.rotation.set(rad(lerp(-22,0,s)),rad(lerp(68,0,s)),rad(lerp(35,0,s)));stamp.scale.setScalar(lerp(.76,1,s)*(1+.055*Math.sin(Math.PI*land)));
    say(t<.72?'A space of your own':t<1.38?'Open your new mailbox':t<3.05?'Your personal address':t<4.55?'Your address is being prepared':'Your address is ready');
@@ -170,6 +170,8 @@ function setup3(){
  const center=tray(sceneRoot,.10,-1.67,2.17,1.29,'KEEP');
  // The right-hand feed gate controls FUTURE issues; the current issue remains in Keep.
  const feed=group(sceneRoot,1.91,-.46,-.13);
+ slab(feed,1.71,.15,.75,.07,mat.deep,0,-1.68,.07,.024);
+ for(const x of [-.68,.68])slab(feed,.19,.74,.34,.06,mat.edge,x,-1.40,.03,.024);
  slab(feed,1.95,3.05,.19,.15,mat.deep,0,.45,-.18,.037);
  slab(feed,1.78,2.86,.04,.10,mat.pocket,0,.45,-.05,.014);
  for(const x of [-.86,.86])slab(feed,.12,2.84,.27,.04,mat.edge,x,.45,.06,.018);
@@ -276,6 +278,7 @@ function setup5(){
  const desk=group(sceneRoot,1.66,-1.12,-.16);
  slab(desk,1.98,2.72,.18,.14,mat.deep,0,.50,0,.035);desk.rotation.z=rad(-8);desk.rotation.x=rad(-7);
  slab(desk,1.75,.13,.35,.05,mat.edge,0,-.77,.16,.018);
+ slab(desk,1.64,.16,.70,.07,mat.deep,0,-1.12,.09,.025);for(const x of [-.65,.65])slab(desk,.15,.57,.28,.05,mat.edge,x,-.93,.02,.018);
  const note=paper(sceneRoot,1.77,2.49,'','', '#466ca5','blank');
  const p=pen(sceneRoot);p.scale.setScalar(.72);
  const ready=seal(sceneRoot,.23);const line=slab(note,1.08,.016,.012,.004,mat.blue,-.02,-.68,.053,.003);line.scale.x=.001;
