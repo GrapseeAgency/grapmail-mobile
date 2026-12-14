@@ -1746,62 +1746,42 @@ struct SupportView: View {
     ]
 
     var body: some View {
-        MailScaffold(title: String(localized: "Help & support"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Answers to the questions this product actually raises, and how to reach a person.")
-                        .gmFont(13).foregroundColor(GM.textTertiary)
-                        .padding(.vertical, 8)
-                    ForEach(faq, id: \.0) { q, a in
+        SettingsCanvas(page: .help, back: onBack) {
+            SettingsCard {
+                ForEach(supportLinks) { link in
+                    SettingsLink(glyph: link.url.contains("/cases") ? .label : (link.url.contains("/request") ? .chat : .help),
+                                 title: link.label, external: true) { openExternal(link.url) }
+                    if link.id != supportLinks.last?.id { Divider().padding(.horizontal, 12) }
+                }
+            }
+            SettingsCard(heading: "Common questions") {
+                ForEach(faq, id: \.0) { q, answer in
+                    Button { open = open == q ? nil : q } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 8) {
-                                Text(open == q ? "−" : "+")
-                                    .gmFont(15, .bold)
-                                    .foregroundColor(GM.primarySolid)
-                                Text(q).gmFont(14, .medium)
-                                    .foregroundColor(GM.textPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            HStack {
+                                Text(q).gmFont(15).frame(maxWidth: .infinity, alignment: .leading)
+                                GrapSymbol(open == q ? .collapse : .expand, size: 16).foregroundColor(GM.textSecondary)
                             }
                             if open == q {
-                                Text(a).gmFont(13).foregroundColor(GM.textSecondary)
-                                    .lineSpacing(4)
+                                Text(answer).gmFont(14).foregroundColor(GM.textSecondary).lineSpacing(4)
                             }
                         }
+                        .frame(minHeight: 44).padding(.horizontal, 16).padding(.vertical, 4)
                         .contentShape(Rectangle())
-                        .onTapGesture { open = (open == q) ? nil : q }
-                        .padding(.vertical, 12)
+                    }.buttonStyle(.plain).multilineTextAlignment(.leading)
                         .accessibilityIdentifier("gm-faq-item")
-                    }
-                    AccountSectionLabel(text: "Get help from GrapMail")
-                    ForEach(supportLinks) { link in
-                        Button { openExternal(link.url) } label: {
-                            Text(link.label)
-                                .gmFont(14, .semibold)
-                                .foregroundColor(GM.primarySolid)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 14)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Text("Recovery screens, in the order that fixes things:")
-                        .gmFont(13).foregroundColor(GM.textSecondary)
-                        .padding(.top, 6)
-                    ForEach([("Forgot password", onForgot), ("Change my phone", onPhone),
-                             ("Manage addresses", onAddresses)], id: \.0) { label, go in
-                        Button(action: go) {
-                            // `label` stays the English key so the identifier below does
-                            // not change with the language; the row draws its translation.
-                            Text(LocalizedStringKey(label)).gmFont(14).foregroundColor(GM.primarySolid)
-                                .padding(.vertical, 6)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("gm-support-\(label)")
-                    }
-                    Spacer().frame(height: 24)
+                    if q != faq.last?.0 { Divider().padding(.horizontal, 12) }
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+            }
+            SettingsCard(heading: "Quick links") {
+                SettingsLink(glyph: .lock, title: String(localized: "Forgot password"), action: onForgot)
+                    .accessibilityIdentifier("gm-support-Forgot password")
+                Divider().padding(.horizontal, 12)
+                SettingsLink(glyph: .phone, title: String(localized: "Change my phone"), action: onPhone)
+                    .accessibilityIdentifier("gm-support-Change my phone")
+                Divider().padding(.horizontal, 12)
+                SettingsLink(glyph: .address, title: String(localized: "Manage addresses"), action: onAddresses)
+                    .accessibilityIdentifier("gm-support-Manage addresses")
             }
         }
     }

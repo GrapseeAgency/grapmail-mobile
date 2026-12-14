@@ -1,35 +1,32 @@
 package com.grapsee.grapmail.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,82 +53,147 @@ fun GrapIconBadge(glyph: GrapGlyph, tone: GrapIconTone, compact: Boolean = false
     }
 }
 
-@Composable
-fun GrapSettingsIdentity(address: String) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(24.dp)
-    val compact = gmPrefersStackedRows()
-    Row(
-        Modifier.fillMaxWidth().background(palette.softFill, shape)
-            .border(1.dp, palette.borderSoft, shape).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
-    ) {
-        GrapIconBadge(GrapGlyph.Mail, GrapIconTone.Blue, compact)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            GMCompactLabel(stringResource(R.string.mail_settings_grapmail_address), 13f, palette.textSecondary)
-            GMCompactLabel(address, 17f, palette.textPrimary, weight = FontWeight.SemiBold)
-        }
-    }
+internal enum class SettingsPage(val label: Int, val art: Int, val tile: Int = 0, val tint: Long = 0) {
+    Home(R.string.mail_settings_settings, R.drawable.gm_tile_plane),
+    Account(R.string.mail_settings_group_account, R.drawable.gm_fold_account),
+    Mail(R.string.mail_settings_group_mail, R.drawable.gm_fold_mail, R.drawable.gm_tile_mail, 0xFFDBE5FF),
+    Notifications(R.string.mail_settings_group_notifications, R.drawable.gm_fold_notifications, R.drawable.gm_tile_notifications, 0xFFFFF4CF),
+    Privacy(R.string.mail_settings_group_privacy, R.drawable.gm_fold_privacy, R.drawable.gm_tile_privacy, 0xFFDDF9F1),
+    Device(R.string.mail_settings_group_device, R.drawable.gm_fold_device, R.drawable.gm_tile_device, 0xFFEAE4FF),
+    Tools(R.string.mail_settings_group_tools, R.drawable.gm_fold_tools),
+    Help(R.string.mail_settings_help_support, R.drawable.gm_fold_help)
 }
 
 @Composable
-fun GrapSettingsGroup(
-    key: String,
-    glyph: GrapGlyph,
-    tone: GrapIconTone,
-    title: String,
-    subtitle: String,
-    content: @Composable () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(20.dp)
-    var expanded by rememberSaveable(key) { mutableStateOf(false) }
-    val stateLabel = stringResource(if (expanded) R.string.mail_settings_expanded else R.string.mail_settings_collapsed)
-    val compact = gmPrefersStackedRows()
-    Column(Modifier.fillMaxWidth().clip(shape).background(palette.card).border(1.dp, palette.borderSoft, shape)) {
-        Row(
-            Modifier.fillMaxWidth().testTag("mail-settings-group-$key")
-                .semantics { stateDescription = stateLabel }
-                .clickable(role = Role.Button) { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-        ) {
-            GrapIconBadge(glyph, tone, compact)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                GMCompactLabel(title, 16f, palette.textPrimary, weight = FontWeight.SemiBold)
-                GMCompactLabel(subtitle, 13f, palette.textSecondary)
+internal fun SettingsCanvas(page: SettingsPage, onBack: () -> Unit, search: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    val home = page == SettingsPage.Home
+    val paper = if (p.isDark) p.bg else if (home) Color(0xFFF5F8FF) else Color(0xFFECF2FC)
+    Column(Modifier.fillMaxSize().background(paper).statusBarsPadding().navigationBarsPadding().imePadding().gmMaxWidth(GMLayout.Form)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = p.textPrimary) }
+            Text(if (home) stringResource(page.label) else "GrapMail", Modifier.weight(1f),
+                fontSize = if (home) 27.sp else 17.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+            if (search != null) IconButton(onClick = search) {
+                Icon(GrapGlyph.Search.vector, stringResource(R.string.settings_search), tint = p.textPrimary)
             }
-            Icon(GrapGlyph.Expand.vector, null, tint = palette.textSecondary,
-                modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f))
         }
-        if (expanded) {
-            HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = palette.borderSoft)
-            Column(Modifier.padding(vertical = 4.dp)) { content() }
+        OfflineBanner()
+        androidx.compose.runtime.key(page) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp).padding(top = 8.dp, bottom = 28.dp)) {
+                if (!home) Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val title = stringResource(page.label)
+                    val size = if (title.length > 11) 30 else 36
+                    Text(title, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.Bold,
+                        fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = (-1).sp, color = p.textPrimary)
+                    Image(painterResource(page.art), null, Modifier.fillMaxWidth(.33f).aspectRatio(1.37f))
+                }
+                content()
+            }
         }
     }
 }
 
 @Composable
-fun GrapSettingsAction(
-    glyph: GrapGlyph,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = LocalPalette.current.textPrimary,
-) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier.fillMaxWidth().clip(shape)
-            .background(palette.card).border(1.dp, palette.borderSoft, shape)
-            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(glyph.vector, null, tint = color, modifier = Modifier.size(20.dp))
-        GMCompactLabel(label, 15f, color, modifier = Modifier.weight(1f), weight = FontWeight.Medium)
+internal fun SettingsProfile(name: String?, address: String, onOpen: (() -> Unit)? = null) {
+    val p = LocalPalette.current
+    val title = name?.takeIf { it.isNotBlank() } ?: address.substringBefore('@')
+    val surface = if (onOpen != null) Modifier.clip(RoundedCornerShape(22.dp)).background(p.infoFill)
+        .testTag("mail-settings-group-account").clickable(role = Role.Button, onClick = onOpen) else Modifier
+    Row(Modifier.fillMaxWidth().then(surface).padding(horizontal = if (onOpen == null) 6.dp else 13.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        Box(Modifier.size(if (onOpen == null) 62.dp else 56.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.drawable.gm_tile_avatar), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Text(title.take(title.offsetByCodePoints(0, if (title.isEmpty()) 0 else 1)).uppercase(), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 20.sp, color = p.textPrimary, fontWeight = FontWeight.Bold)
+            Text(address, fontSize = 14.sp, color = p.textSecondary)
+        }
+        if (onOpen != null) {
+            if (!gmPrefersStackedRows()) Image(painterResource(R.drawable.gm_tile_plane), null, Modifier.width(64.dp).aspectRatio(1.4f))
+            Text("↗", Modifier.align(Alignment.Top), fontSize = 19.sp, color = p.primaryText)
+        }
     }
+}
+
+@Composable
+internal fun SettingsTiles(open: (SettingsPage) -> Unit) {
+    val p = LocalPalette.current
+    val stacked = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 320 ||
+        androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f
+    Spacer(Modifier.height(20.dp))
+    SettingsPage.entries.filter { it.tile != 0 }.chunked(if (stacked) 1 else 2).forEach { pair ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { item ->
+                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp))
+                    .background(if (p.isDark) Color(item.tint).copy(alpha = .15f) else Color(item.tint))
+                    .testTag("mail-settings-group-" + item.name.lowercase())
+                    .clickable(role = Role.Button) { open(item) }.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(item.label), Modifier.weight(1f), color = p.textPrimary,
+                            fontSize = if (item == SettingsPage.Privacy) 14.sp else 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.35).sp)
+                        Text("↗", fontSize = 18.sp, color = p.primaryText)
+                    }
+                    Image(painterResource(item.tile), null, Modifier.fillMaxWidth().height(102.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+internal fun SettingsCard(label: Int? = null, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    if (label != null) SettingsHeading(label)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.card), content = content)
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+internal fun SettingsHeading(label: Int) {
+    Text(stringResource(label), Modifier.padding(start = 6.dp, top = 6.dp, bottom = 10.dp).semantics { heading() },
+        color = LocalPalette.current.textSecondary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+}
+
+@Composable
+internal fun SettingsLine(icon: ImageVector, title: String, subtitle: String = "", checked: Boolean? = null,
+    destructive: Boolean = false, external: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val p = LocalPalette.current
+    val action = when {
+        checked != null -> Modifier.toggleable(checked, enabled = onClick != null, role = Role.Switch) { onClick?.invoke() }
+        onClick != null -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        else -> Modifier
+    }
+    Row(modifier.fillMaxWidth().then(action).heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(23.dp), tint = if (destructive) p.error else if (p.isDark) p.primaryText else Color(0xFF112FA4))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = if (destructive) p.error else p.textPrimary)
+            if (subtitle.isNotBlank()) Text(subtitle, fontSize = 13.sp, lineHeight = 17.sp, color = p.textSecondary)
+        }
+        if (checked != null) Switch(checked, onCheckedChange = null, enabled = onClick != null,
+            colors = SwitchDefaults.colors(checkedTrackColor = p.primarySolid))
+        else if (external) Text("↗", color = p.textSecondary, fontSize = 18.sp)
+        else if (onClick != null && !destructive) Icon(GrapGlyph.Chevron.vector, null, Modifier.size(16.dp), tint = p.textSecondary)
+    }
+    if (!destructive) HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = .5.dp, color = p.borderSoft)
+}
+
+@Composable
+internal fun SettingsDetail(title: String, value: String) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(title, Modifier.weight(1f), fontSize = 15.sp, color = p.textPrimary)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (value.equals("active", ignoreCase = true)) {
+                Box(Modifier.size(8.dp).background(p.successInk, CircleShape))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(value, textAlign = androidx.compose.ui.text.style.TextAlign.End, fontSize = 14.sp, color = p.textSecondary)
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = .5.dp, color = p.borderSoft)
 }

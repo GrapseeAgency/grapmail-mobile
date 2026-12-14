@@ -1,6 +1,6 @@
 package com.grapsee.grapmail.ui.screens.mail
 
-import com.grapsee.grapmail.ui.components.GMCompactLabel
+import com.grapsee.grapmail.ui.components.*
 
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import android.net.Uri
@@ -1268,48 +1268,37 @@ fun SupportScreen(
     }
     var open by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.load() }
-    MailScaffold(stringResource(R.string.mail_support_help_support), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
-            Text(stringResource(R.string.mail_support_answers_questions_product_actually), fontSize = 13.sp, color = palette.textTertiary,
-                modifier = Modifier.padding(vertical = 8.dp))
-            faq.forEach { (q, a) ->
-                Column(Modifier.fillMaxWidth().testTag("gm-faq-item")
-                    .clickable { open = if (open == q) null else q }.padding(vertical = 12.dp)) {
-                    Row {
-                        Text(if (open == q) "−" else "+", fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, color = palette.primarySolid)
-                        Spacer(Modifier.width(8.dp))
-                        Text(q, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary, modifier = Modifier.weight(1f))
-                    }
-                    if (open == q) Text(a, fontSize = 13.sp, color = palette.textSecondary,
-                        lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-            SectionLabel(stringResource(R.string.mail_support_case_section), palette)
+    SettingsCanvas(SettingsPage.Help, onBack) {
+        SettingsCard {
             listOf(
-                R.string.mail_support_browse_help to "https://grapsee.com/help/products/grapmail",
-                R.string.mail_support_open_case to "https://grapsee.com/help/request?product=grapmail",
-                R.string.mail_support_track_case to "https://grapsee.com/help/cases",
-            ).forEach { (label, url) ->
-                Text(stringResource(label), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    color = palette.primarySolid,
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable { openExternal(vm.getApplication(), url) }
-                        .padding(vertical = 14.dp))
+                Triple(GrapGlyph.Help, R.string.mail_support_browse_help, "https://grapsee.com/help/products/grapmail"),
+                Triple(GrapGlyph.Chat, R.string.mail_support_open_case, "https://grapsee.com/help/request?product=grapmail"),
+                Triple(GrapGlyph.Label, R.string.mail_support_track_case, "https://grapsee.com/help/cases"),
+            ).forEach { (icon, label, url) ->
+                SettingsLine(icon.vector, stringResource(label), external = true) { openExternal(vm.getApplication(), url) }
             }
-            Text(stringResource(R.string.mail_support_recovery_screens_order_fixes), fontSize = 13.sp,
-                color = palette.textSecondary, modifier = Modifier.padding(top = 6.dp))
-            listOf(stringResource(R.string.mail_support_forgot_password) to onForgot, stringResource(R.string.mail_support_change_my_phone) to onPhone,
-                stringResource(R.string.mail_support_manage_addresses) to onAddresses).forEach { (label, go) ->
-                Text(label, fontSize = 14.sp, color = palette.primarySolid,
-                    modifier = Modifier.clickable(onClick = go).padding(vertical = 6.dp))
+        }
+        SettingsCard(R.string.settings_questions) {
+            faq.forEach { (q, answer) ->
+                Column(Modifier.fillMaxWidth().testTag("gm-faq-item")
+                    .clickable { open = if (open == q) null else q }
+                    .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(q, fontSize = 15.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Icon((if (open == q) GrapGlyph.Collapse else GrapGlyph.Expand).vector,
+                            stringResource(if (open == q) R.string.mail_settings_expanded else R.string.mail_settings_collapsed),
+                            Modifier.size(18.dp), tint = palette.textSecondary)
+                    }
+                    if (open == q) Text(answer, fontSize = 14.sp, color = palette.textSecondary,
+                        lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
+                }
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = palette.borderSoft)
             }
-            Spacer(Modifier.height(24.dp))
+        }
+        SettingsCard(R.string.settings_quick) {
+            SettingsLine(GrapGlyph.Lock.vector, stringResource(R.string.mail_support_forgot_password), onClick = onForgot)
+            SettingsLine(GrapGlyph.Phone.vector, stringResource(R.string.mail_support_change_my_phone), onClick = onPhone)
+            SettingsLine(GrapGlyph.Address.vector, stringResource(R.string.mail_support_manage_addresses), onClick = onAddresses)
         }
     }
 }

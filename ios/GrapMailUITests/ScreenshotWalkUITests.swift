@@ -550,7 +550,7 @@ final class ScreenshotWalkUITests: XCTestCase {
             // can be wrong without the screen being wrong, and this one waited on
             // text the view never draws.
             "mail-attachment-preview": "invoice-q3.pdf",
-            "mail-settings": "GrapMail address",
+            "mail-settings": "Settings",
             "mail-screener": "Waiting in the queue",
             // A seeded label's NAME, so it appears only once the labels arrive.
             // "Manage labels" is a drawer row: the previous marker waited on text

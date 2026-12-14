@@ -9,11 +9,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +35,6 @@ import com.grapsee.grapmail.ui.theme.Body
 import com.grapsee.grapmail.ui.theme.BodyMedium
 import com.grapsee.grapmail.ui.theme.Caption
 import com.grapsee.grapmail.ui.theme.LocalPalette
-import com.grapsee.grapmail.ui.theme.Title
 
 /**
  * The sign-out confirmation (round8-spec §2.4): "Sign out of {address}?"
@@ -45,6 +50,7 @@ import com.grapsee.grapmail.ui.theme.Title
  * call MainActivity's sign-out; that owner shows this dialog in front of it
  * — see docs/design/round8-wiring-android-B.md.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SignOutConfirmDialog(
     address: String,
@@ -53,14 +59,11 @@ fun SignOutConfirmDialog(
 ) {
     val palette = LocalPalette.current
     var remove by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = palette.card,
-        titleContentColor = palette.textPrimary,
-        textContentColor = palette.textSecondary,
-        title = { Text(stringResource(R.string.wb_signout_title, address), style = Title) },
-        text = {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = palette.card) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Text(stringResource(R.string.settings_leave), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+            Text(address, style = Body, color = palette.textSecondary)
+            Spacer(Modifier.heightIn(min = 24.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -84,16 +87,20 @@ fun SignOutConfirmDialog(
                     Text(stringResource(R.string.wb_signout_also_remove_helper), style = Caption, color = palette.textSecondary)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(remove) }) {
-                Text(stringResource(R.string.wb_signout_confirm), style = BodyMedium, color = palette.error)
+            Spacer(Modifier.heightIn(min = 24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.softFill, contentColor = palette.textPrimary)) {
+                    Text(stringResource(R.string.wb_cancel), style = BodyMedium)
+                }
+                Button(onClick = { onConfirm(remove) }, modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color(0xFFD92D2D),
+                        contentColor = androidx.compose.ui.graphics.Color.White)) {
+                    Text(stringResource(R.string.wb_signout_confirm), style = BodyMedium)
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.wb_cancel), style = BodyMedium, color = palette.textPrimary)
-            }
-        },
-    )
+        }
+    }
 }

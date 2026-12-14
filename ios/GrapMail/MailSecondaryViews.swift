@@ -875,25 +875,75 @@ struct MailSettingsView: View {
         }
     }
 
-    var body: some View {
-        MailScaffold(title: String(localized: "Settings"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    GrapSettingsIdentity(address: vm.state.accountAddress ?? String(localized: "Not loaded"))
-                    accountSettings
-                    mailSettings
-                    notificationsSettings
-                    privacySettings
-                    deviceSettings
-                    toolsSettings
-                    GrapSettingsAction(glyph: .help, title: "Help & Support", action: onHelp)
-                    GrapSettingsAction(glyph: .signOut, title: "Sign out", destructive: true, action: onSignOut)
-                        .accessibilityIdentifier("mail-sign-out")
+    @State private var page = SettingsPage.home
+    @State private var searching = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    private func open(_ destination: SettingsPage) {
+        searching = false
+        query = ""
+        if destination == .help { onHelp() } else { page = destination }
+    }
+
+    private func back() {
+        if searching || page != .home { open(.home) } else { onBack() }
+    }
+
+    private var address: String { vm.state.accountAddress ?? String(localized: "Not loaded") }
+
+    private var dashboard: some View {
+        VStack(spacing: 0) {
+            Button { open(.account) } label: {
+                SettingsProfile(name: vm.state.accountName, address: address, linked: true)
+            }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                .accessibilityIdentifier("mail-settings-group-account")
+            SettingsTiles(open: open).padding(.vertical, 20)
+            SettingsLink(glyph: .edit, title: SettingsPage.tools.title, detail: SettingsPage.tools.hints) { open(.tools) }
+                .accessibilityIdentifier("mail-settings-group-tools")
+            Divider()
+            SettingsLink(glyph: .help, title: SettingsPage.help.title, detail: SettingsPage.help.hints, action: onHelp)
+            Divider()
+            SettingsLink(glyph: .signOut, title: String(localized: "Sign out"), destructive: true, action: onSignOut)
+                .accessibilityIdentifier("mail-sign-out")
+        }
+    }
+
+    private var results: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pages = SettingsPage.allCases.filter {
+            $0 != .home && (term.isEmpty || ($0.title + " " + $0.hints).localizedCaseInsensitiveContains(term))
+        }
+        return VStack(alignment: .leading, spacing: 12) {
+            TextField("Search settings", text: $query)
+                .focused($searchFocused).textFieldStyle(.roundedBorder)
+                .onAppear { searchFocused = true }
+            SettingsCard {
+                if pages.isEmpty { Text("No matching settings").padding() }
+                ForEach(pages) { item in
+                    SettingsLink(glyph: .search, title: item.title, detail: item.hints) { open(item) }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .secondaryColumn(GMLayout.form)
             }
+        }
+    }
+
+    var body: some View {
+        SettingsCanvas(page: page, back: back, search: page == .home && !searching ? { searching = true } : nil) {
+            switch page {
+            case .home:
+                if searching { results } else { dashboard }
+            case .account: accountSettings
+            case .mail: mailSettings
+            case .notifications: notificationsSettings
+            case .privacy: privacySettings
+            case .device: deviceSettings
+            case .tools: toolsSettings
+            case .help: EmptyView() // Presented by the existing support route.
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { readNotificationStatus() }
         }
         .sheet(isPresented: $showPlan) { PlanView(onClose: { showPlan = false }) }
         .sheet(isPresented: $showNotificationFilters) { NotificationFiltersView() }
@@ -907,23 +957,31 @@ struct MailSettingsView: View {
         }
     }
 
-    private var accountSettings: some View {
-        GrapSettingsGroup(id: "account", glyph: .account, tone: .blue,
-                          title: "Account", detail: "Profile, addresses and plan") {
-            SettingRow(icon: .account, title: String(localized: "Personal info"),
-                       value: String(localized: "Name, birthday, photo"), onClick: onProfile)
-            SettingRow(icon: .address, title: String(localized: "Addresses"),
-                       value: String(localized: "Your main address and any extras"), onClick: onAddresses)
-            SettingRow(icon: .link, title: String(localized: "Connected accounts"),
-                       value: String(localized: "Apps that can use this sign-in"), onClick: onConnections)
-            SettingRow(icon: .star, title: String(localized: "Your plan"),
-                       value: String(localized: "Monthly sending allowance"), onClick: { showPlan = true })
-            SectionLabel(text: "Account")
-            SettingRow(icon: .inbox, title: String(localized: "Mailbox status"),
-                       value: vm.state.accountStatus ?? String(localized: "Not reported"))
-            SettingRow(icon: .clock, title: String(localized: "Member since"),
-                       value: vm.state.memberSince ?? String(localized: "Not reported"))
-            SectionLabel(text: "Sending as")
+    @ViewBuilder private var accountSettings: some View {
+        SettingsProfile(name: vm.state.accountName, address: address)
+        SettingsCard {
+            SettingsLink(glyph: .account, title: String(localized: "Personal info"),
+                       detail: String(localized: "Name, birthday, photo"), action: onProfile)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .address, title: String(localized: "Addresses"),
+                       detail: String(localized: "Your main address and any extras"), action: onAddresses)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .link, title: String(localized: "Connected accounts"),
+                       detail: String(localized: "Apps that can use this sign-in"), action: onConnections)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .star, title: String(localized: "Your plan"),
+                       detail: String(localized: "Monthly sending allowance"), action: { showPlan = true })
+        }
+        SettingsCard(heading: "Account details") {
+            SettingsDetail(title: "Mailbox status", value: vm.state.accountStatus ?? String(localized: "Not reported"))
+            Divider().padding(.horizontal, 12)
+            SettingsDetail(title: "Member since", value: vm.state.memberSince ?? String(localized: "Not reported"))
+            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                Divider().padding(.horizontal, 12)
+                SettingsDetail(title: "App version", value: version)
+            }
+        }
+        SettingsCard(heading: "Sending as") {
             switch vm.aliasesState.read {
             case .notRead, .reading:
                 Text("Checking…")
@@ -952,87 +1010,104 @@ struct MailSettingsView: View {
                     }
                 }
             }
-
         }
     }
 
-    private var mailSettings: some View {
-        GrapSettingsGroup(id: "mail", glyph: .inbox, tone: .mint,
-                          title: "Mail", detail: "Inbox, signature and connected mailboxes") {
-            SettingRow(icon: .mail, title: String(localized: "Writing & inbox"),
-                       value: String(localized: "Signatures, automatic replies and inbox display"), onClick: onPrefs)
-            SettingRow(icon: .label, title: String(localized: "Labels"),
-                       value: String(localized: "Filters for the inbox"), onClick: onLabels)
-            SettingRow(icon: .subscription, title: String(localized: "Subscriptions"),
-                       value: String(localized: "Senders that mail you most"), onClick: onSubscriptions)
-            SettingRow(icon: .clock, title: String(localized: "Scheduled"),
-                       value: String(localized: "Messages you’ve set to send later"), onClick: onScheduled)
-            SettingRow(icon: .allMail, title: String(localized: "Connected mailboxes"),
-                       value: String(localized: "Read mail from other email accounts"), onClick: onProviders)
-            SettingRow(icon: .importMail, title: String(localized: "Import mail"),
-                       value: String(localized: "Bring in messages from another mailbox"),
-                       onClick: { showImport = true })
+    @ViewBuilder private var mailSettings: some View {
+        SettingsCard(heading: "Inbox") {
+            SettingsLink(glyph: .mail, title: String(localized: "Writing & inbox"),
+                       detail: String(localized: "Signatures, automatic replies and inbox display"), action: onPrefs)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .label, title: String(localized: "Labels"),
+                       detail: String(localized: "Filters for the inbox"), action: onLabels)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .subscription, title: String(localized: "Subscriptions"),
+                       detail: String(localized: "Senders that mail you most"), action: onSubscriptions)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .clock, title: String(localized: "Scheduled"),
+                       detail: String(localized: "Messages you’ve set to send later"), action: onScheduled)
+        }
+        SettingsCard(heading: "Other mailboxes") {
+            SettingsLink(glyph: .allMail, title: String(localized: "Connected mailboxes"),
+                       detail: String(localized: "Read mail from other email accounts"), action: onProviders)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .importMail, title: String(localized: "Import mail"),
+                       detail: String(localized: "Bring in messages from another mailbox"),
+                       action: { showImport = true })
                 .accessibilityIdentifier("mail-import-row")
         }
     }
 
-    private var notificationsSettings: some View {
-        GrapSettingsGroup(id: "notifications", glyph: .bell, tone: .amber,
-                          title: "Notifications", detail: "Alerts, previews and quiet hours") {
-            SettingRow(icon: .bell, title: String(localized: "New mail notifications"),
-                       value: notificationValue,
-                       onClick: { askNotifications() })
+    @ViewBuilder private var notificationsSettings: some View {
+        SettingsCard(heading: "On this device") {
+            SettingsLink(glyph: .bell, title: String(localized: "New mail notifications"),
+                       detail: notificationValue,
+                       external: true, action: { askNotifications() })
                 .accessibilityIdentifier("mail-notifications-row")
-            SettingRow(icon: .settings, title: String(localized: "Notification preferences"),
-                       value: String(localized: "Mail, security and account alerts"),
-                       onClick: onNotificationPrefs)
+        }
+        SettingsCard(heading: "Choose your alerts") {
+            SettingsLink(glyph: .settings, title: String(localized: "Notification preferences"),
+                       detail: String(localized: "Mail, security and account alerts"),
+                       action: onNotificationPrefs)
                 .accessibilityIdentifier("mail-notification-prefs-row")
-            SettingRow(icon: .muted, title: String(localized: "Per-account notifications"),
-                       value: String(localized: "Silence one signed-in account on this device"),
-                       onClick: onPerAccountNotifications)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .muted, title: String(localized: "Per-account notifications"),
+                       detail: String(localized: "Silence one signed-in account on this device"),
+                       action: onPerAccountNotifications)
                 .accessibilityIdentifier("mail-per-account-notifications-row")
-            SettingRow(icon: .filter, title: String(localized: "Notification filters"),
-                       value: String(localized: "Priority only, VIP senders, quiet hours, lock-screen previews"),
-                       onClick: { showNotificationFilters = true })
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .filter, title: String(localized: "Notification filters"),
+                       detail: String(localized: "Priority only, VIP senders, quiet hours, lock-screen previews"),
+                       action: { showNotificationFilters = true })
                 .accessibilityIdentifier("mail-notification-filters-row")
         }
     }
 
-    private var privacySettings: some View {
-        GrapSettingsGroup(id: "privacy", glyph: .shield, tone: .mint,
-                          title: "Privacy & security", detail: "Password, app lock and encryption") {
-            SettingRow(icon: .shield, title: String(localized: "Account security"),
-                       value: String(localized: "Password, two-step, sessions"), onClick: onSecurity)
-            SettingRow(icon: .filter, title: String(localized: "Review new senders"),
-                       value: String(localized: "Choose whether to hold mail from unfamiliar senders"), onClick: onScreener)
-            SettingRow(icon: .shield, title: String(localized: "Data & privacy"),
-                       value: String(localized: "What is kept, what you control"), onClick: onPrivacy)
-            SettingRow(icon: .lock, title: String(localized: "Encryption"),
-                       value: String(localized: "Set up private, end-to-end encrypted mail"), onClick: onEncryption)
+    @ViewBuilder private var privacySettings: some View {
+        SettingsCard(heading: "Access") {
+            SettingsLink(glyph: .shield, title: String(localized: "Account security"),
+                       detail: String(localized: "Password, two-step, sessions"), action: onSecurity)
+            Divider().padding(.horizontal, 12)
             AppLockRow()
         }
-    }
-
-    private var deviceSettings: some View {
-        GrapSettingsGroup(id: "device", glyph: .appearance, tone: .blue,
-                          title: "This device", detail: "Error reports") {
-            SettingRow(icon: .settings, title: String(localized: "Send crash reports"),
-                       value: crashReports ? String(localized: "On — app version, device and the error, never your mail")
-                                           : String(localized: "Off — crashes are not reported"),
-                       onClick: { crashReports.toggle(); CrashReporter.enabled = crashReports })
-                .accessibilityIdentifier("mail-crash-reports-row")
+        SettingsCard(heading: "Mail privacy") {
+            SettingsLink(glyph: .filter, title: String(localized: "Review new senders"),
+                       detail: String(localized: "Choose whether to hold mail from unfamiliar senders"), action: onScreener)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .shield, title: String(localized: "Data & privacy"),
+                       detail: String(localized: "What is kept, what you control"), action: onPrivacy)
+            Divider().padding(.horizontal, 12)
+            SettingsLink(glyph: .lock, title: String(localized: "Encryption"),
+                       detail: String(localized: "Set up private, end-to-end encrypted mail"), action: onEncryption)
         }
     }
 
-    private var toolsSettings: some View {
-        GrapSettingsGroup(id: "tools", glyph: .spark, tone: .amber,
-                          title: "Mail tools", detail: "Notes and tasks") {
-            SettingRow(icon: .note, title: String(localized: "Notes"),
-                       value: String(localized: "Kept on the account"), onClick: onNotes)
-            SettingRow(icon: .task, title: String(localized: "Tasks"),
-                       value: String(localized: "The list beside the mailbox"), onClick: onTasks)
+    @ViewBuilder private var deviceSettings: some View {
+        SettingsCard(heading: "Privacy & diagnostics") {
+            Toggle(isOn: Binding(get: { crashReports }, set: { enabled in
+                crashReports = enabled
+                CrashReporter.enabled = enabled
+            })) {
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Send crash reports").gmFont(16, .semibold)
+                        Text("Share app and device error details").gmFont(13).foregroundColor(GM.textSecondary)
+                    }
+                } icon: { GrapSymbol(.warning).foregroundColor(GM.primaryText) }
+            }
+            .tint(GM.primarySolid).padding(16)
+            .accessibilityIdentifier("mail-crash-reports-row")
         }
     }
+
+    @ViewBuilder private var toolsSettings: some View {
+        HStack(spacing: 10) {
+            SettingsCard { SettingsLink(glyph: .note, title: String(localized: "Notes"), action: onNotes) }
+            SettingsCard { SettingsLink(glyph: .task, title: String(localized: "Tasks"), action: onTasks) }
+        }
+        SettingsCard { MailFeatureSettingsSection().padding(.horizontal, 14).padding(.bottom, 12) }
+    }
+
 }
 
 // ── 80a per-account notifications ────────────────────────────────────────────

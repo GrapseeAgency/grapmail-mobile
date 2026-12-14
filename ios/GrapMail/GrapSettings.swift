@@ -36,94 +36,207 @@ struct GrapIconBadge: View {
     }
 }
 
-struct GrapSettingsIdentity: View {
-    let address: String
-    var body: some View {
-        HStack(spacing: 10) {
-            GrapIconBadge(glyph: .mail, tone: .blue)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("GrapMail address").font(.footnote).foregroundStyle(GM.textSecondary)
-                    .lineLimit(1).minimumScaleFactor(0.85)
-                Text(address).font(.headline).foregroundStyle(GM.textPrimary)
-                    .lineLimit(1).minimumScaleFactor(0.85)
-                    .textSelection(.enabled)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case home, account, mail, notifications, privacy, device, tools, help
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .home: return String(localized: "Settings")
+        case .account: return String(localized: "Account")
+        case .mail: return String(localized: "Mail")
+        case .notifications: return String(localized: "Notifications")
+        case .privacy: return String(localized: "Privacy & security")
+        case .device: return String(localized: "This device")
+        case .tools: return String(localized: "Mail tools")
+        case .help: return String(localized: "Help & Support")
         }
-        .padding(16)
-        .background(GM.softFill, in: RoundedRectangle(cornerRadius: 24))
-        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(GM.borderSoft).allowsHitTesting(false) }
+    }
+    var hints: String {
+        switch self {
+        case .home: return ""
+        case .account: return String(localized: "Profile, addresses and plan")
+        case .mail: return String(localized: "Inbox, signature and connected mailboxes")
+        case .notifications: return String(localized: "Alerts, previews and quiet hours")
+        case .privacy: return String(localized: "Password, app lock and encryption")
+        case .device: return String(localized: "Error reports")
+        case .tools: return String(localized: "Notes, tasks and smart features")
+        case .help: return String(localized: "Get help or send feedback")
+        }
+    }
+    var tint: Color {
+        switch self {
+        case .mail: return GM.color(light: 0xDBE5FF, dark: 0x192748)
+        case .notifications: return GM.color(light: 0xFFF4CF, dark: 0x372B12)
+        case .privacy: return GM.color(light: 0xDDF9F1, dark: 0x10362E)
+        case .device: return GM.color(light: 0xEAE4FF, dark: 0x302449)
+        default: return GM.infoFill
+        }
     }
 }
 
-struct GrapSettingsGroup<Content: View>: View {
-    let id: String
-    let glyph: GrapGlyph
-    let tone: GrapIconTone
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-    @ViewBuilder let content: () -> Content
-    @State private var expanded = false
-    @Environment(\.dynamicTypeSize) private var dts
+struct SettingsCanvas<Content: View>: View {
+    let page: SettingsPage
+    let back: () -> Void
+    var search: (() -> Void)? = nil
+    @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack(spacing: dts >= .xxLarge ? 8 : 12) {
-                    GrapIconBadge(glyph: glyph, tone: tone, compact: dts >= .xxLarge)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.headline).foregroundStyle(GM.textPrimary)
-                            .lineLimit(1).minimumScaleFactor(0.85)
-                        Text(detail).font(.footnote).foregroundStyle(GM.textSecondary)
-                            .lineLimit(1).minimumScaleFactor(0.85)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    GrapSymbol(.expand, size: 17)
-                        .rotationEffect(.degrees(expanded ? 180 : 0))
-                        .foregroundStyle(GM.textSecondary)
-                        .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Button(action: back) {
+                    GrapSymbol(.back, size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("Back")
+                Text(page == .home ? page.title : "GrapMail")
+                    .gmFont(page == .home ? 27 : 17, .bold)
+                Spacer()
+                if let search {
+                    Button(action: search) {
+                        GrapSymbol(.search, size: 24).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.accessibilityLabel("Search settings")
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
-            .accessibilityIdentifier("mail-settings-group-\(id)")
-
-            if expanded {
-                Divider().overlay(GM.borderSoft).padding(.horizontal, 14)
-                VStack(spacing: 0, content: content).padding(.vertical, 4)
-            }
+            .buttonStyle(.plain).padding(.horizontal, 8).padding(.vertical, 5)
+            GMOfflineBanner()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if page != .home {
+                        HStack(spacing: 2) {
+                            Text(page.title)
+                                .gmFont(page.title.count > 11 ? 30 : 36, .bold)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.isHeader)
+                            Image("gm_fold_" + page.rawValue).resizable().scaledToFit()
+                                .frame(maxWidth: 116, maxHeight: 88).accessibilityHidden(true)
+                        }.padding(.leading, 6)
+                    }
+                    content
+                }
+                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 26)
+            }.id(page)
         }
-        .background(GM.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(GM.borderSoft).allowsHitTesting(false) }
+        .foregroundColor(GM.textPrimary)
+        .gmMaxWidth(GMLayout.form)
+        .background(GM.color(light: page == .home ? 0xF5F8FF : 0xECF2FC, dark: 0x0A0A0C).ignoresSafeArea())
+        .accessibilityIdentifier("gm-mail-\(page.title)")
     }
 }
 
-struct GrapSettingsAction: View {
-    let glyph: GrapGlyph
-    let title: LocalizedStringKey
-    var destructive = false
-    let action: () -> Void
+struct SettingsProfile: View {
+    let name: String?
+    let address: String
+    var linked = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var title: String {
+        if let name, !name.isEmpty { return name }
+        return String(address.prefix { $0 != "@" })
+    }
+    var body: some View {
+        HStack(spacing: 12) {
+            Image("gm_tile_avatar").resizable().scaledToFill()
+                .frame(width: 58, height: 58).clipShape(Circle())
+                .overlay(Text(String(title.prefix(1)).uppercased()).font(.title.bold()).foregroundColor(.white))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).gmFont(21, .bold)
+                Text(address).gmFont(14).foregroundColor(GM.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if linked {
+                if !typeSize.isAccessibilitySize {
+                    Image("gm_tile_plane").resizable().scaledToFit().frame(width: 58).accessibilityHidden(true)
+                }
+                Image(systemName: "arrow.up.right").foregroundColor(GM.primaryText)
+                    .frame(minHeight: 54, alignment: .top).accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, linked ? 12 : 6).padding(.vertical, 12)
+        .background(linked ? GM.infoFill : Color.clear, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+struct SettingsTiles: View {
+    let open: (SettingsPage) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                GrapSymbol(glyph).accessibilityHidden(true)
-                Text(title).font(.subheadline.weight(.medium))
-                    .lineLimit(1).minimumScaleFactor(0.85)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                 count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
+            ForEach([SettingsPage.mail, .notifications, .privacy, .device]) { page in
+                Button { open(page) } label: {
+                    VStack(spacing: 5) {
+                        HStack(alignment: .top, spacing: 3) {
+                            Text(page.title).gmFont(page == .privacy ? 15 : 16, .bold)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "arrow.up.right").foregroundColor(GM.primaryText).accessibilityHidden(true)
+                        }
+                        Image("gm_tile_" + page.id).resizable().scaledToFit().frame(height: 102).accessibilityHidden(true)
+                    }
+                    .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(page.tint, in: RoundedRectangle(cornerRadius: 18))
+                    .contentShape(Rectangle())
+                }.accessibilityIdentifier("mail-settings-group-" + page.id)
             }
-            .foregroundStyle(destructive ? GM.error : GM.textPrimary)
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .background(GM.card, in: RoundedRectangle(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(GM.borderSoft).allowsHitTesting(false) }
-            .contentShape(Rectangle())
-            .multilineTextAlignment(.leading)
+        }.buttonStyle(.plain).multilineTextAlignment(.leading)
+    }
+}
+
+struct SettingsCard<Content: View>: View {
+    var heading: LocalizedStringKey? = nil
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let heading {
+                Text(heading).gmFont(15, .semibold).foregroundColor(GM.textSecondary)
+                    .padding(.leading, 6).accessibilityAddTraits(.isHeader)
+            }
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(GM.card, in: RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.plain)
+    }
+}
+
+struct SettingsLink: View {
+    let glyph: GrapGlyph
+    let title: String
+    var detail = ""
+    var external = false
+    var destructive = false
+    let action: (() -> Void)?
+    var body: some View {
+        Button { action?() } label: {
+            HStack(spacing: 12) {
+                GrapSymbol(glyph, size: 22).foregroundColor(destructive ? GM.error : GM.primaryText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).gmFont(16, .semibold).foregroundColor(destructive ? GM.error : GM.textPrimary)
+                    if !detail.isEmpty { Text(detail).gmFont(13).foregroundColor(GM.textSecondary) }
+                }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if !destructive && action != nil {
+                    Image(systemName: external ? "arrow.up.right.square" : "chevron.forward")
+                        .font(.footnote).foregroundColor(GM.textSecondary).accessibilityHidden(true)
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 12)
+                .frame(minHeight: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain).multilineTextAlignment(.leading)
+            .disabled(action == nil)
+    }
+}
+
+struct SettingsDetail: View {
+    let title: LocalizedStringKey
+    let value: String
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).gmFont(15)
+            Spacer()
+            if value.lowercased() == "active" {
+                Circle().fill(GM.success).frame(width: 8, height: 8)
+            }
+            Text(value).gmFont(14).foregroundColor(GM.textSecondary)
+        }.padding(.horizontal, 16).padding(.vertical, 12)
     }
 }

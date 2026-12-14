@@ -896,6 +896,10 @@ else
 fi
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+if [ -n "$(find_nodes "$NOTIFICATIONS_GROUP" | head -1)" ]; then
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+fi
 
 # ── 7. the background read, through the exact worker the scheduler owns ──
 # The real periodic schedule was already proven above by the JobScheduler store:
@@ -1092,7 +1096,7 @@ for spec in "two-factor-on:40-sec-two-factor-on" \
     mail-thread-images) settled="mail-show-images" ;;
     mail-contacts|mail-contact-detail) settled="amira@northwind.example" ;;
     mail-files|mail-attachment-preview) settled="invoice-q3.pdf" ;;
-    mail-settings) settled="GrapMail address" ;;
+    mail-settings) settled="Notifications" ;;
     mail-screener) settled="Waiting in the queue" ;;
     # "Bills" is a seeded label NAME: it exists only once the labels have landed,
     # which is what makes it a marker. "Manage labels" is a drawer row and never

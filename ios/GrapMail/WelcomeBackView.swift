@@ -1044,55 +1044,47 @@ struct SignOutConfirmSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Sign out of \(address)?", tableName: "WelcomeBack")
-                    .gmFont(.h2)
-                    .foregroundColor(GM.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Toggle(isOn: $removeFromDevice) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Also remove from this device", tableName: "WelcomeBack")
-                            .gmFont(.bodyMedium)
-                            .foregroundColor(GM.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("You'll need to type your address next time.", tableName: "WelcomeBack")
-                            .gmFont(.caption)
-                            .foregroundColor(GM.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Sign out?").gmFont(32, .bold).foregroundColor(GM.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(address).gmFont(15).foregroundColor(GM.textSecondary)
                 }
-                // §1.2: switches take `primaryText` (#8EA8FF on dark).
-                .tint(GM.primaryText)
-                .frame(minHeight: 44)
+                Button { removeFromDevice.toggle() } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        GrapSymbol(removeFromDevice ? .squareCheck : .square, size: 22)
+                            .foregroundColor(removeFromDevice ? GM.primaryText : GM.textSecondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Also remove from this device", tableName: "WelcomeBack")
+                                .gmFont(.bodyMedium).foregroundColor(GM.textPrimary)
+                            Text("You'll need to type your address next time.", tableName: "WelcomeBack")
+                                .gmFont(.caption).foregroundColor(GM.textSecondary)
+                        }
+                    }.frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).multilineTextAlignment(.leading)
+                .accessibilityValue(removeFromDevice ? Text("Checked") : Text("Unchecked"))
                 .accessibilityIdentifier("sign-out-remove-from-device")
-                Button { onConfirm(removeFromDevice) } label: {
-                    Text("Sign out")
-                        .gmFont(.bodyMedium)
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        // `errorFill` (#D92D2D in both themes): white on the
-                        // dark `error` ink (#F87171) is under 3:1.
-                        .background(RoundedRectangle(cornerRadius: GMShape.button, style: .continuous).fill(GM.errorFill))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("sign-out-confirm")
-                Button(action: onCancel) {
-                    Text("Cancel")
-                        .gmFont(.bodyMedium)
-                        .foregroundColor(GM.primaryText)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("sign-out-cancel")
+                HStack(spacing: 10) {
+                    Button(action: onCancel) {
+                        Text("Cancel").foregroundColor(GM.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(GM.color(light: 0xE5E8EF, dark: 0x252630), in: RoundedRectangle(cornerRadius: 12))
+                    }.accessibilityIdentifier("sign-out-cancel")
+                    Button { onConfirm(removeFromDevice) } label: {
+                        Text("Sign out").foregroundColor(.white)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(GM.errorFill, in: RoundedRectangle(cornerRadius: 12))
+                    }.accessibilityIdentifier("sign-out-confirm")
+                }.buttonStyle(.plain).gmFont(.bodyMedium)
             }
             .padding(24)
             .gmMaxWidth(GMLayout.form)
         }
         .background(GM.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 

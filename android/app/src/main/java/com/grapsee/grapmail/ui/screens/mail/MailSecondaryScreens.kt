@@ -1,13 +1,11 @@
 package com.grapsee.grapmail.ui.screens.mail
 
-import com.grapsee.grapmail.ui.components.GMCompactLabel
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.focusRequester
+import com.grapsee.grapmail.ui.components.*
 
 import androidx.compose.foundation.layout.offset
 import com.grapsee.grapmail.ui.components.GrapGlyph
-import com.grapsee.grapmail.ui.components.GrapIconTone
-import com.grapsee.grapmail.ui.components.GrapSettingsAction
-import com.grapsee.grapmail.ui.components.GrapSettingsGroup
-import com.grapsee.grapmail.ui.components.GrapSettingsIdentity
 import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
 import com.grapsee.grapmail.ui.components.gmMaxWidth
 import com.grapsee.grapmail.ui.components.GMLayout
@@ -744,35 +742,87 @@ fun MailSettingsScreen(
     )
     LaunchedEffect(Unit) { vm.loadAliases() }
 
-    MailScaffold(stringResource(R.string.mail_settings_settings), onBack, maxContentWidth = GMLayout.Form) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            GrapSettingsIdentity(account.first ?: stringResource(R.string.mail_settings_not_loaded))
-            GrapSettingsGroup("account", GrapGlyph.Account, GrapIconTone.Blue,
-                stringResource(R.string.mail_settings_group_account),
-                stringResource(R.string.mail_settings_group_account_detail)) {
-                SettingRow(GrapGlyph.Account.vector, stringResource(R.string.mail_settings_personal_info),
-                    stringResource(R.string.mail_settings_name_birthday_photo), palette, onClick = onProfile)
-                SettingRow(GrapGlyph.Address.vector, stringResource(R.string.mail_settings_addresses),
-                    stringResource(R.string.mail_settings_extra_addresses), palette, onClick = onAddresses)
-                SettingRow(GrapGlyph.Link.vector, stringResource(R.string.mail_settings_connected_accounts),
-                    stringResource(R.string.mail_settings_apps_can_use_sign), palette, onClick = onConnections)
-                SettingRow(GrapGlyph.Star.vector, stringResource(R.string.mail_settings_plan),
-                    stringResource(R.string.mail_settings_monthly_sending_allowance_upgrades), palette, onClick = onPlan)
-                SectionLabel(stringResource(R.string.mail_settings_account), palette)
-                SettingRow(GrapGlyph.Inbox.vector, stringResource(R.string.mail_settings_mailbox_status),
-                    account.second ?: stringResource(R.string.mail_settings_not_reported), palette)
-                SettingRow(GrapGlyph.Clock.vector, stringResource(R.string.mail_settings_member_since),
-                    account.third ?: stringResource(R.string.mail_settings_not_reported), palette)
-                // Which build is installed, visible on the phone. Without it a
-                // tester cannot tell a sideloaded new APK from the Play one
-                // that predates it, and "nothing changed" is unanswerable.
-                SettingRow(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_version),
-                    com.grapsee.grapmail.BuildConfig.VERSION_NAME + " (" + com.grapsee.grapmail.BuildConfig.VERSION_CODE + ")",
-                    palette)
-                SectionLabel(stringResource(R.string.mail_settings_sending), palette)
+    val name by remember(vm) { vm.state.map { it.accountName }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = vm.state.value.accountName)
+    val address = account.first ?: stringResource(R.string.mail_settings_not_loaded)
+    var page by rememberSaveable { mutableStateOf(SettingsPage.Home) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val back: () -> Unit = {
+        when {
+            searching -> { searching = false; query = "" }
+            page != SettingsPage.Home -> page = SettingsPage.Home
+            else -> onBack()
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = searching || page != SettingsPage.Home, onBack = back)
+    val open: (SettingsPage) -> Unit = {
+        searching = false
+        query = ""
+        if (it == SettingsPage.Help) onHelp() else page = it
+    }
+    SettingsCanvas(page, back, if (page == SettingsPage.Home && !searching) ({ searching = true }) else null) {
+        when (page) {
+            SettingsPage.Home -> if (searching) {
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                androidx.compose.material3.OutlinedTextField(query, { query = it },
+                    Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                    label = { Text(stringResource(R.string.settings_search)) })
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Spacer(Modifier.height(12.dp))
+                SettingsCard {
+                    var found = false
+                    SettingsPage.entries.drop(1).forEach { destination ->
+                        val label = stringResource(destination.label)
+                        val detail = stringResource(when (destination) {
+                            SettingsPage.Account -> R.string.mail_settings_group_account_detail
+                            SettingsPage.Mail -> R.string.mail_settings_group_mail_detail
+                            SettingsPage.Notifications -> R.string.mail_settings_group_notifications_detail
+                            SettingsPage.Privacy -> R.string.mail_settings_group_privacy_detail
+                            SettingsPage.Device -> R.string.mail_settings_group_device_detail
+                            SettingsPage.Tools -> R.string.mail_settings_group_tools_detail
+                            else -> R.string.settings_help
+                        })
+                        if ("$label $detail".contains(query.trim(), ignoreCase = true)) {
+                            found = true
+                            SettingsLine(GrapGlyph.Search.vector, label, detail) { open(destination) }
+                        }
+                    }
+                    if (!found) Text(stringResource(R.string.settings_empty), Modifier.padding(16.dp), color = palette.textSecondary)
+                }
+            } else {
+                SettingsProfile(name, address) { open(SettingsPage.Account) }
+                SettingsTiles(open)
+                Spacer(Modifier.height(12.dp))
+                SettingsLine(GrapGlyph.Edit.vector, stringResource(SettingsPage.Tools.label),
+                    stringResource(R.string.mail_settings_group_tools_detail),
+                    modifier = Modifier.testTag("mail-settings-group-tools")) { open(SettingsPage.Tools) }
+                SettingsLine(GrapGlyph.Help.vector, stringResource(SettingsPage.Help.label),
+                    stringResource(R.string.settings_help), onClick = onHelp)
+                SettingsLine(GrapGlyph.SignOut.vector, stringResource(R.string.mail_settings_sign_out),
+                    destructive = true, modifier = Modifier.testTag("mail-sign-out"), onClick = onSignOut)
+            }
+            SettingsPage.Account -> {
+                SettingsProfile(name, address)
+                SettingsCard {
+                    SettingsLine(GrapGlyph.Account.vector, stringResource(R.string.mail_settings_personal_info),
+                        stringResource(R.string.mail_settings_name_birthday_photo), onClick = onProfile)
+                    SettingsLine(GrapGlyph.Address.vector, stringResource(R.string.mail_settings_addresses),
+                        stringResource(R.string.mail_settings_extra_addresses), onClick = onAddresses)
+                    SettingsLine(GrapGlyph.Link.vector, stringResource(R.string.mail_settings_connected_accounts),
+                        stringResource(R.string.mail_settings_apps_can_use_sign), onClick = onConnections)
+                    SettingsLine(GrapGlyph.Star.vector, stringResource(R.string.mail_settings_plan),
+                        stringResource(R.string.mail_settings_monthly_sending_allowance_upgrades), onClick = onPlan)
+                }
+                SettingsCard(R.string.settings_details) {
+                    SettingsDetail(stringResource(R.string.mail_settings_mailbox_status),
+                        account.second ?: stringResource(R.string.mail_settings_not_reported))
+                    SettingsDetail(stringResource(R.string.mail_settings_member_since),
+                        account.third ?: stringResource(R.string.mail_settings_not_reported))
+                    SettingsDetail(stringResource(R.string.mail_settings_version),
+                        com.grapsee.grapmail.BuildConfig.VERSION_NAME + " (" + com.grapsee.grapmail.BuildConfig.VERSION_CODE + ")")
+                }
+                SettingsHeading(R.string.mail_settings_sending)
                 when {
                     aliases.read == com.grapsee.grapmail.data.AssignmentsRead.Reading ||
                         aliases.read == com.grapsee.grapmail.data.AssignmentsRead.NotRead ->
@@ -792,209 +842,221 @@ fun MailSettingsScreen(
                         // .ts:131-152`), so this list can only say what the
                         // mailbox receives as. The Addresses screen shows paused —
                         // the profile's alias rows DO answer `isActive`.
-                        SettingRow(GrapGlyph.Address.vector, a.label, a.address, palette)
+                        SettingsLine(GrapGlyph.Address.vector, a.label, a.address)
                     }
                 }
             }
-            GrapSettingsGroup("mail", GrapGlyph.Inbox, GrapIconTone.Mint,
-                stringResource(R.string.mail_settings_group_mail),
-                stringResource(R.string.mail_settings_group_mail_detail)) {
-                SettingRow(GrapGlyph.Mail.vector, stringResource(R.string.mail_settings_writing_inbox),
-                    stringResource(R.string.mail_settings_writing_inbox_detail), palette, onClick = onPrefs)
-                SettingRow(GrapGlyph.Label.vector, stringResource(R.string.mail_settings_labels),
-                    stringResource(R.string.mail_settings_filters_inbox), palette, onClick = onLabels)
-                SettingRow(GrapGlyph.Subscription.vector, stringResource(R.string.mail_settings_subscriptions),
-                    stringResource(R.string.mail_settings_senders_mail_most), palette, onClick = onSubscriptions)
-                SettingRow(GrapGlyph.AllMail.vector, stringResource(R.string.mail_providers_title),
-                    stringResource(R.string.mail_settings_connect_mailboxes_detail), palette, onClick = onProviders)
-                var showImport by remember { mutableStateOf(false) }
-                SettingRow(GrapGlyph.ImportMail.vector, stringResource(R.string.mail_settings_import_mail),
-                    stringResource(R.string.mail_settings_import_mail_detail), palette, onClick = { showImport = true })
-                if (showImport) ImportMailDialog(onDismiss = { showImport = false })
-            }
-            GrapSettingsGroup("notifications", GrapGlyph.Bell, GrapIconTone.Amber,
-                stringResource(R.string.mail_settings_group_notifications),
-                stringResource(R.string.mail_settings_group_notifications_detail)) {
-                val notifyContext = androidx.compose.ui.platform.LocalContext.current
-                var notifyAllowed by androidx.compose.runtime.remember {
-                    mutableStateOf(com.grapsee.grapmail.logic.Notifications.allowed(notifyContext))
+            SettingsPage.Mail -> {
+                SettingsCard(R.string.settings_inbox) {
+                    SettingsLine(GrapGlyph.Mail.vector, stringResource(R.string.mail_settings_writing_inbox),
+                        stringResource(R.string.mail_settings_writing_inbox_detail), onClick = onPrefs)
+                    SettingsLine(GrapGlyph.Label.vector, stringResource(R.string.mail_settings_labels),
+                        stringResource(R.string.mail_settings_filters_inbox), onClick = onLabels)
+                    SettingsLine(GrapGlyph.Subscription.vector, stringResource(R.string.mail_settings_subscriptions),
+                        stringResource(R.string.mail_settings_senders_mail_most), onClick = onSubscriptions)
                 }
-                val notificationLifecycle = LocalLifecycleOwner.current.lifecycle
-                DisposableEffect(notificationLifecycle, notifyContext) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            notifyAllowed = com.grapsee.grapmail.logic.Notifications.allowed(notifyContext)
+                SettingsCard(R.string.settings_other) {
+                    SettingsLine(GrapGlyph.AllMail.vector, stringResource(R.string.mail_providers_title),
+                        stringResource(R.string.mail_settings_connect_mailboxes_detail), onClick = onProviders)
+                    var showImport by remember { mutableStateOf(false) }
+                    SettingsLine(GrapGlyph.ImportMail.vector, stringResource(R.string.mail_settings_import_mail),
+                        stringResource(R.string.mail_settings_import_mail_detail), onClick = { showImport = true })
+                    if (showImport) ImportMailDialog(onDismiss = { showImport = false })
+                }
+            }
+            SettingsPage.Notifications -> {
+                SettingsCard(R.string.settings_local) {
+                    val notifyContext = androidx.compose.ui.platform.LocalContext.current
+                    var notifyAllowed by androidx.compose.runtime.remember {
+                        mutableStateOf(com.grapsee.grapmail.logic.Notifications.allowed(notifyContext))
+                    }
+                    val notificationLifecycle = LocalLifecycleOwner.current.lifecycle
+                    DisposableEffect(notificationLifecycle, notifyContext) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                notifyAllowed = com.grapsee.grapmail.logic.Notifications.allowed(notifyContext)
+                            }
+                        }
+                        notificationLifecycle.addObserver(observer)
+                        onDispose { notificationLifecycle.removeObserver(observer) }
+                    }
+                    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    ) {
+                        notifyAllowed = com.grapsee.grapmail.logic.Notifications.allowed(notifyContext)
+                        if (notifyAllowed) {
+                            com.grapsee.grapmail.logic.PushSync.registerAsync(notifyContext.applicationContext)
                         }
                     }
-                    notificationLifecycle.addObserver(observer)
-                    onDispose { notificationLifecycle.removeObserver(observer) }
-                }
-                val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
-                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-                ) {
-                    notifyAllowed = com.grapsee.grapmail.logic.Notifications.allowed(notifyContext)
-                    if (notifyAllowed) {
-                        com.grapsee.grapmail.logic.PushSync.registerAsync(notifyContext.applicationContext)
+                    SettingsLine(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_new_mail_notifications),
+                        if (notifyAllowed) stringResource(R.string.mail_settings_grapmail_checks_new_mail)
+                        else stringResource(R.string.mail_settings_off_tap_allow_new),
+                        onClick = {
+                            val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(
+                                    notifyContext, android.Manifest.permission.POST_NOTIFICATIONS,
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (!needsPermission) {
+                                val open = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, notifyContext.packageName)
+                                runCatching { notifyContext.startActivity(open) }
+                            } else {
+                                askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        })
+                    var hideMailPreviews by remember {
+                        mutableStateOf(PushSync.genericPreviews(notifyContext))
                     }
+                    SettingsLine(GrapGlyph.Mail.vector, stringResource(R.string.settings_preview),
+                        if (hideMailPreviews) stringResource(R.string.mail_settings_hidden_device) else stringResource(R.string.mail_settings_show_sender_subject),
+                        checked = !hideMailPreviews,
+                        onClick = {
+                            hideMailPreviews = !hideMailPreviews
+                            PushSync.setGenericPreviews(notifyContext, hideMailPreviews)
+                        })
                 }
-                SettingRow(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_new_mail_notifications),
-                    if (notifyAllowed) stringResource(R.string.mail_settings_grapmail_checks_new_mail)
-                    else stringResource(R.string.mail_settings_off_tap_allow_new),
-                    palette,
-                    onClick = {
-                        val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
-                            androidx.core.content.ContextCompat.checkSelfPermission(
-                                notifyContext, android.Manifest.permission.POST_NOTIFICATIONS,
-                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                        if (!needsPermission) {
-                            val open = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, notifyContext.packageName)
-                            runCatching { notifyContext.startActivity(open) }
-                        } else {
-                            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    })
-                var hideMailPreviews by remember {
-                    mutableStateOf(PushSync.genericPreviews(notifyContext))
+                SettingsCard(R.string.settings_alerts) {
+                    // The account-level rows: what the server sends for this account
+                    // (mail, security, account scopes) and its quiet-hours window —
+                    // per-account state, unlike the two rows above, which are per-device.
+                    SettingsLine(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_notification_preferences),
+                        stringResource(R.string.mail_settings_mail_security_account_alerts),
+                        onClick = onNotificationPrefs)
+                    // The per-account mute: which signed-in account may alert at all
+                    // on this handset. The row above shapes the alerts one account
+                    // sends; this one is the off switch per account.
+                    SettingsLine(GrapGlyph.Muted.vector, stringResource(R.string.mail_settings_per_account_notifications),
+                        stringResource(R.string.mail_settings_silence_one_signed_account),
+                        onClick = onPerAccountNotifications)
+                    // Client-side filtering (priority only, VIP senders, lock-screen
+                    // previews) — a different layer from the server's per-scope alerts.
+                    var showNotificationFilters by remember { mutableStateOf(false) }
+                    SettingsLine(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_notification_filters),
+                        stringResource(R.string.mail_settings_priority_only_vip_senders),
+                        onClick = { showNotificationFilters = true })
+                    if (showNotificationFilters) NotificationFiltersDialog(onDismiss = { showNotificationFilters = false })
                 }
-                SettingRow(GrapGlyph.Lock.vector, stringResource(R.string.mail_settings_mail_notification_previews),
-                    if (hideMailPreviews) stringResource(R.string.mail_settings_hidden_device) else stringResource(R.string.mail_settings_show_sender_subject),
-                    palette,
-                    onClick = {
-                        hideMailPreviews = !hideMailPreviews
-                        PushSync.setGenericPreviews(notifyContext, hideMailPreviews)
-                    })
-                // The account-level rows: what the server sends for this account
-                // (mail, security, account scopes) and its quiet-hours window —
-                // per-account state, unlike the two rows above, which are per-device.
-                SettingRow(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_notification_preferences),
-                    stringResource(R.string.mail_settings_mail_security_account_alerts),
-                    palette, onClick = onNotificationPrefs)
-                // The per-account mute: which signed-in account may alert at all
-                // on this handset. The row above shapes the alerts one account
-                // sends; this one is the off switch per account.
-                SettingRow(GrapGlyph.Muted.vector, stringResource(R.string.mail_settings_per_account_notifications),
-                    stringResource(R.string.mail_settings_silence_one_signed_account),
-                    palette, onClick = onPerAccountNotifications)
-                // Client-side filtering (priority only, VIP senders, lock-screen
-                // previews) — a different layer from the server's per-scope alerts.
-                var showNotificationFilters by remember { mutableStateOf(false) }
-                SettingRow(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_notification_filters),
-                    stringResource(R.string.mail_settings_priority_only_vip_senders),
-                    palette, onClick = { showNotificationFilters = true })
-                if (showNotificationFilters) NotificationFiltersDialog(onDismiss = { showNotificationFilters = false })
             }
-            GrapSettingsGroup("privacy", GrapGlyph.Shield, GrapIconTone.Mint,
-                stringResource(R.string.mail_settings_group_privacy),
-                stringResource(R.string.mail_settings_group_privacy_detail)) {
-                SettingRow(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_account_security),
-                    stringResource(R.string.mail_settings_password_two_step_sessions), palette, onClick = onSecurity)
-                SettingRow(GrapGlyph.Filter.vector, stringResource(R.string.mail_settings_sender_review),
-                    stringResource(R.string.mail_settings_sender_review_detail), palette, onClick = onScreener)
-                SettingRow(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_data_privacy),
-                    stringResource(R.string.mail_settings_what_kept_what_control), palette, onClick = onPrivacy)
-                SettingRow(GrapGlyph.Lock.vector, stringResource(R.string.mail_settings_encryption),
-                    stringResource(R.string.mail_settings_protect_messages), palette, onClick = onEncryption)
-                val notifyContext = androidx.compose.ui.platform.LocalContext.current
-                var appLockOn by remember {
-                    mutableStateOf(com.grapsee.grapmail.logic.AppLock.isEnabled(notifyContext))
-                }
-                val appLockUsable = remember {
-                    com.grapsee.grapmail.logic.AppLock.available(notifyContext)
-                }
-                // Both directions go through the platform prompt. Turning the lock
-                // off without it would let anyone holding an unlocked phone remove
-                // the one thing standing between them and the mailbox; turning it on
-                // without it could lock out a person whose fingerprint is not enrolled
-                // the way they think it is.
-                val lockActivity = remember(notifyContext) {
-                    generateSequence(notifyContext) { (it as? android.content.ContextWrapper)?.baseContext }
-                        .filterIsInstance<androidx.fragment.app.FragmentActivity>()
-                        .firstOrNull()
-                }
-                val toggleAppLock: () -> Unit = {
-                    val want = !appLockOn
-                    val activity = lockActivity
-                    if (activity != null) {
-                        com.grapsee.grapmail.logic.AppLock.prompt(activity) { verified ->
-                            if (verified) {
-                                appLockOn = want
-                                com.grapsee.grapmail.logic.AppLock.setEnabled(notifyContext, want)
+            SettingsPage.Privacy -> {
+                SettingsCard(R.string.settings_access) {
+                    SettingsLine(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_account_security),
+                        stringResource(R.string.mail_settings_password_two_step_sessions), onClick = onSecurity)
+                    val notifyContext = androidx.compose.ui.platform.LocalContext.current
+                    var appLockOn by remember {
+                        mutableStateOf(com.grapsee.grapmail.logic.AppLock.isEnabled(notifyContext))
+                    }
+                    val appLockUsable = remember {
+                        com.grapsee.grapmail.logic.AppLock.available(notifyContext)
+                    }
+                    // Both directions go through the platform prompt. Turning the lock
+                    // off without it would let anyone holding an unlocked phone remove
+                    // the one thing standing between them and the mailbox; turning it on
+                    // without it could lock out a person whose fingerprint is not enrolled
+                    // the way they think it is.
+                    val lockActivity = remember(notifyContext) {
+                        generateSequence(notifyContext) { (it as? android.content.ContextWrapper)?.baseContext }
+                            .filterIsInstance<androidx.fragment.app.FragmentActivity>()
+                            .firstOrNull()
+                    }
+                    val toggleAppLock: () -> Unit = {
+                        val want = !appLockOn
+                        val activity = lockActivity
+                        if (activity != null) {
+                            com.grapsee.grapmail.logic.AppLock.prompt(activity) { verified ->
+                                if (verified) {
+                                    appLockOn = want
+                                    com.grapsee.grapmail.logic.AppLock.setEnabled(notifyContext, want)
+                                }
                             }
                         }
                     }
+                    SettingsLine(
+                        GrapGlyph.Lock.vector, stringResource(R.string.mail_settings_app_lock),
+                        when {
+                            !appLockUsable -> stringResource(R.string.mail_settings_not_available_device)
+                            appLockOn -> stringResource(R.string.mail_settings_asks_fingerprint_face_when)
+                            else -> stringResource(R.string.mail_settings_require_unlock_when_grapmail)
+                        },
+                        checked = appLockOn,
+                        onClick = toggleAppLock.takeIf { appLockUsable },
+                    )
                 }
-                SettingRow(
-                    GrapGlyph.Lock.vector, stringResource(R.string.mail_settings_app_lock),
-                    when {
-                        !appLockUsable -> stringResource(R.string.mail_settings_not_available_device)
-                        appLockOn -> stringResource(R.string.mail_settings_asks_fingerprint_face_when)
-                        else -> stringResource(R.string.mail_settings_require_unlock_when_grapmail)
-                    },
-                    palette,
-                    onClick = toggleAppLock.takeIf { appLockUsable },
-                )
+                SettingsCard(R.string.settings_privacy) {
+                    SettingsLine(GrapGlyph.Filter.vector, stringResource(R.string.mail_settings_sender_review),
+                        stringResource(R.string.mail_settings_sender_review_detail), onClick = onScreener)
+                    SettingsLine(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_data_privacy),
+                        stringResource(R.string.mail_settings_what_kept_what_control), onClick = onPrivacy)
+                    SettingsLine(GrapGlyph.Lock.vector, stringResource(R.string.mail_settings_encryption),
+                        stringResource(R.string.mail_settings_protect_messages), onClick = onEncryption)
+                }
             }
-            GrapSettingsGroup("device", GrapGlyph.Appearance, GrapIconTone.Blue,
-                stringResource(R.string.mail_settings_group_device),
-                stringResource(R.string.mail_settings_group_device_detail)) {
+            SettingsPage.Device -> {
                 val notifyContext = androidx.compose.ui.platform.LocalContext.current
-                if (android.os.Build.VERSION.SDK_INT >= 31) MatchWallpaperRow(palette)
-                // FLAG_SECURE while signed in (security/ScreenPrivacy.kt). Per
-                // device, default off; MainActivity applies it to the window.
-                val allowShots by com.grapsee.grapmail.security.ScreenPrivacy
-                    .allowScreenshotsFlow(notifyContext).collectAsState()
-                SettingRow(
-                    GrapGlyph.Lock.vector,
-                    androidx.compose.ui.res.stringResource(com.grapsee.grapmail.R.string.acct_allow_screenshots_title),
-                    if (allowShots) androidx.compose.ui.res.stringResource(com.grapsee.grapmail.R.string.acct_allow_screenshots_on)
-                    else androidx.compose.ui.res.stringResource(com.grapsee.grapmail.R.string.acct_allow_screenshots_off),
-                    palette,
-                    onClick = {
-                        com.grapsee.grapmail.security.ScreenPrivacy.setAllowScreenshots(notifyContext, !allowShots)
-                    },
-                )
-                // Crash and hang reports to GrapMail's own server (logic/CrashReporter.kt):
-                // app version, device model and the stack trace, never the account or mail.
-                var crashReports by remember { mutableStateOf(com.grapsee.grapmail.logic.CrashReporter.enabled(notifyContext)) }
-                SettingRow(
-                    GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_send_crash_reports),
-                    if (crashReports) stringResource(R.string.mail_settings_app_version_device_error)
-                    else stringResource(R.string.mail_settings_off_crashes_not_reported),
-                    palette,
-                    onClick = {
-                        crashReports = !crashReports
-                        com.grapsee.grapmail.logic.CrashReporter.setEnabled(notifyContext, crashReports)
-                    },
-                )
-                // Android 13's per-app language: the system owns the picker; this
-                // row opens its page for this app. The languages it lists are what
-                // the app actually ships copy for — res/xml/locales_config.xml.
-                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                    SettingRow(
-                        GrapGlyph.Language.vector, stringResource(R.string.mail_settings_app_language),
-                        stringResource(R.string.mail_settings_opens_systems_page_apps),
-                        palette,
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    SettingsCard(R.string.settings_appearance) {
+                        MatchWallpaperRow(palette)
+                        // Android 13's per-app language: the system owns the picker; this
+                        // row opens its page for this app. The languages it lists are what
+                        // the app actually ships copy for — res/xml/locales_config.xml.
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            SettingsLine(
+                                GrapGlyph.Language.vector, stringResource(R.string.mail_settings_app_language),
+                                stringResource(R.string.mail_settings_opens_systems_page_apps), external = true,
+                                onClick = {
+                                    val open = android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS)
+                                        .setData(android.net.Uri.parse("package:${notifyContext.packageName}"))
+                                    runCatching { notifyContext.startActivity(open) }
+                                },
+                            )
+                        }
+                    }
+                }
+                SettingsCard(R.string.settings_diagnostics) {
+                    // FLAG_SECURE while signed in (security/ScreenPrivacy.kt). Per
+                    // device, default off; MainActivity applies it to the window.
+                    val allowShots by com.grapsee.grapmail.security.ScreenPrivacy
+                        .allowScreenshotsFlow(notifyContext).collectAsState()
+                    SettingsLine(
+                        GrapGlyph.Camera.vector,
+                        androidx.compose.ui.res.stringResource(com.grapsee.grapmail.R.string.acct_allow_screenshots_title),
+                        if (allowShots) androidx.compose.ui.res.stringResource(com.grapsee.grapmail.R.string.acct_allow_screenshots_on)
+                        else androidx.compose.ui.res.stringResource(com.grapsee.grapmail.R.string.acct_allow_screenshots_off),
+                        checked = allowShots,
                         onClick = {
-                            val open = android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS)
-                                .setData(android.net.Uri.parse("package:${notifyContext.packageName}"))
-                            runCatching { notifyContext.startActivity(open) }
+                            com.grapsee.grapmail.security.ScreenPrivacy.setAllowScreenshots(notifyContext, !allowShots)
+                        },
+                    )
+                    // Crash and hang reports to GrapMail's own server (logic/CrashReporter.kt):
+                    // app version, device model and the stack trace, never the account or mail.
+                    var crashReports by remember { mutableStateOf(com.grapsee.grapmail.logic.CrashReporter.enabled(notifyContext)) }
+                    SettingsLine(
+                        GrapGlyph.Warning.vector, stringResource(R.string.mail_settings_send_crash_reports),
+                        if (crashReports) stringResource(R.string.mail_settings_app_version_device_error)
+                        else stringResource(R.string.mail_settings_off_crashes_not_reported),
+                        checked = crashReports,
+                        onClick = {
+                            crashReports = !crashReports
+                            com.grapsee.grapmail.logic.CrashReporter.setEnabled(notifyContext, crashReports)
                         },
                     )
                 }
             }
-            GrapSettingsGroup("tools", GrapGlyph.Spark, GrapIconTone.Amber,
-                stringResource(R.string.mail_settings_group_tools),
-                stringResource(R.string.mail_settings_group_tools_detail)) {
-                SettingRow(GrapGlyph.Note.vector, stringResource(R.string.mail_settings_notes),
-                    stringResource(R.string.mail_settings_kept_account), palette, onClick = onNotes)
-                SettingRow(GrapGlyph.Task.vector, stringResource(R.string.mail_settings_tasks),
-                    stringResource(R.string.mail_settings_list_beside_mailbox), palette, onClick = onTasks)
+            SettingsPage.Tools -> {
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(Triple(GrapGlyph.Note, R.string.mail_settings_notes, onNotes),
+                        Triple(GrapGlyph.Task, R.string.mail_settings_tasks, onTasks)).forEach { (icon, label, go) ->
+                        Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp))
+                            .background(palette.card).clickable(onClick = go).padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(icon.vector, null, tint = palette.primaryText)
+                            Text(stringResource(label), color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
                 com.grapsee.grapmail.ui.mailfeatures.MailFeatureSettingsSection()
             }
-            GrapSettingsAction(GrapGlyph.Help, stringResource(R.string.mail_settings_help_support), onHelp)
-            GrapSettingsAction(GrapGlyph.SignOut, stringResource(R.string.mail_settings_sign_out), onSignOut,
-                modifier = Modifier.testTag("mail-sign-out"), color = palette.error)
+            SettingsPage.Help -> Unit // Owned by the existing support route.
         }
     }
 }

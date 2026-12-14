@@ -24,4 +24,21 @@
     <string name="mail_settings_group_tools_detail">Notes, tasks and smart features</string>
     <string name="mail_settings_expanded">Expanded</string>
     <string name="mail_settings_collapsed">Collapsed</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_details">Account details</string>
+    <string name="settings_inbox">Inbox</string>
+    <string name="settings_other">Other mailboxes</string>
+    <string name="settings_local">On this device</string>
+    <string name="settings_alerts">Choose your alerts</string>
+    <string name="settings_access">Access</string>
+    <string name="settings_privacy">Mail privacy</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_diagnostics">Privacy &amp; diagnostics</string>
+    <string name="settings_smart">Smart features</string>
+    <string name="settings_questions">Common questions</string>
+    <string name="settings_quick">Quick links</string>
+    <string name="settings_leave">Sign out?</string>
+    <string name="settings_help">Get help or send feedback</string>
+    <string name="settings_preview">Show mail previews</string>
+    <string name="settings_empty">No matching settings</string>
 </resources>

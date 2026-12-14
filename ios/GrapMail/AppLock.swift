@@ -195,31 +195,22 @@ struct AppLockRow: View {
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
 
     var body: some View {
-        HStack(spacing: 14) {
-            GrapInterfaceIcon("faceid")
-                .gmFont(17)
-                .foregroundColor(Color.secondary)
-                .frame(width: iconWidth)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("App lock")
-                    .gmFont(15)
-                    .foregroundColor(Color.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(value)
-                    .gmFont(12)
-                    .foregroundColor(Color.secondary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            if lock.authenticating {
-                ProgressView().controlSize(.small)
+        Toggle(isOn: Binding(get: { lock.enabled }, set: { requested in
+            if requested != lock.enabled && !lock.authenticating { toggle() }
+        })) {
+            HStack(spacing: 12) {
+                GrapSymbol(.lock, size: 22).foregroundColor(GM.primaryText)
+                    .frame(width: iconWidth).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("App lock").gmFont(16, .semibold).foregroundColor(GM.textPrimary)
+                    Text(value).gmFont(13).foregroundColor(GM.textSecondary)
+                }.fixedSize(horizontal: false, vertical: true)
+                if lock.authenticating { ProgressView().controlSize(.small) }
             }
         }
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { toggle() }
+        .tint(GM.primaryText)
+        .disabled(lock.authenticating)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .accessibilityIdentifier("mail-app-lock-row")
     }
 

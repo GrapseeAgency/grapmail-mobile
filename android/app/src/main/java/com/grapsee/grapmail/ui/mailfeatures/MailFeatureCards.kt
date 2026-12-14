@@ -1,6 +1,8 @@
 package com.grapsee.grapmail.ui.mailfeatures
 
 import com.grapsee.grapmail.ui.components.GrapGlyph
+import com.grapsee.grapmail.ui.components.SettingsCard
+import com.grapsee.grapmail.ui.components.SettingsLine
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -534,92 +536,60 @@ fun MailFeatureSettingsSection() {
     var showFollowUps by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
 
-    val palette = LocalPalette.current
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
-            .background(palette.card, RoundedCornerShape(20.dp))
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        com.grapsee.grapmail.ui.screens.mail.SectionLabel(stringResource(R.string.mail_features_section), palette)
-        MailFeatureSwitchRow(
+    SettingsCard(R.string.settings_smart) {
+        SettingsLine(GrapGlyph.Spark.vector,
             stringResource(R.string.mail_features_smart_title),
             stringResource(R.string.mail_features_smart_body),
             smart,
         ) {
-            smart = it
-            prefs.smartFeaturesEnabled = it
+            smart = !smart
+            prefs.smartFeaturesEnabled = smart
         }
-        MailFeatureSwitchRow(
+        SettingsLine(GrapGlyph.Shield.vector,
             stringResource(R.string.mail_features_shield_title),
             stringResource(R.string.mail_features_shield_body),
             shield,
         ) {
-            shield = it
-            prefs.trackerShieldEnabled = it
+            shield = !shield
+            prefs.trackerShieldEnabled = shield
         }
-        MailFeatureSwitchRow(
+        SettingsLine(GrapGlyph.Square.vector,
             stringResource(R.string.mail_features_qr_title),
             stringResource(R.string.mail_features_qr_body),
             qr,
         ) {
-            qr = it
-            prefs.qrWarningsEnabled = it
+            qr = !qr
+            prefs.qrWarningsEnabled = qr
         }
-        MailFeatureSwitchRow(
+        SettingsLine(GrapGlyph.Mail.vector,
             stringResource(R.string.mail_features_receipts_title),
             stringResource(R.string.mail_features_receipts_body),
             receipts,
         ) {
-            receipts = it
-            prefs.readReceiptsEnabled = it
+            receipts = !receipts
+            prefs.readReceiptsEnabled = receipts
         }
-        ReadReceiptModeSetting()
-        MailFeatureSwitchRow(
+        var showMode by remember { mutableStateOf(false) }
+        SettingsLine(GrapGlyph.Settings.vector, stringResource(R.string.mail_receipt_mode_title)) { showMode = !showMode }
+        if (showMode) ReadReceiptModeSetting()
+        SettingsLine(GrapGlyph.Calendar.vector,
             stringResource(R.string.mail_features_followups_title),
             stringResource(R.string.mail_features_followups_body),
             followups,
         ) {
-            followups = it
-            prefs.followUpsEnabled = it
+            followups = !followups
+            prefs.followUpsEnabled = followups
         }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TextButton(onClick = { showFollowUps = true }) { Text(stringResource(R.string.mail_features_followup_center), fontSize = 13.sp) }
-            TextButton(onClick = { showImport = true }) { Text(stringResource(R.string.mail_features_import_assistant), fontSize = 13.sp) }
-        }
+    }
+    SettingsCard {
+        SettingsLine(GrapGlyph.Folder.vector, stringResource(R.string.mail_features_followup_center)) { showFollowUps = true }
+        SettingsLine(GrapGlyph.ImportMail.vector, stringResource(R.string.mail_features_import_assistant)) { showImport = true }
     }
     if (showFollowUps) {
         FollowUpCenterScreen(onClose = { showFollowUps = false })
     }
     if (showImport) {
         ImportAssistantScreen(onClose = { showImport = false })
-    }
-}
-
-@Composable
-private fun MailFeatureSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
-            Text(subtitle, fontSize = 13.sp, color = palette.textSecondary)
-        }
-        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
