@@ -910,17 +910,131 @@ struct MailSettingsView: View {
         }
     }
 
+    // Reuse each destination's label, icon and action in search.
+    private var profileLink: SettingsLink {
+        SettingsLink(glyph: .account, title: String(localized: "Personal info"),
+                   detail: String(localized: "Name, birthday, photo"), action: onProfile)
+    }
+    private var addressesLink: SettingsLink {
+        SettingsLink(glyph: .address, title: String(localized: "Addresses"),
+                   detail: String(localized: "Your main address and any extras"), action: onAddresses)
+    }
+    private var connectionsLink: SettingsLink {
+        SettingsLink(glyph: .link, title: String(localized: "Connected accounts"),
+                   detail: String(localized: "Apps that can use this sign-in"), action: onConnections)
+    }
+    private var planLink: SettingsLink {
+        SettingsLink(glyph: .star, title: String(localized: "Your plan"),
+                   detail: String(localized: "Monthly sending allowance"), action: { showPlan = true })
+    }
+    private var writingLink: SettingsLink {
+        SettingsLink(glyph: .mail, title: String(localized: "Writing & inbox"),
+                   detail: String(localized: "Signatures, automatic replies and inbox display"), action: onPrefs)
+    }
+    private var labelsLink: SettingsLink {
+        SettingsLink(glyph: .label, title: String(localized: "Labels"),
+                   detail: String(localized: "Filters for the inbox"), action: onLabels)
+    }
+    private var subscriptionsLink: SettingsLink {
+        SettingsLink(glyph: .subscription, title: String(localized: "Subscriptions"),
+                   detail: String(localized: "Senders that mail you most"), action: onSubscriptions)
+    }
+    private var scheduledLink: SettingsLink {
+        SettingsLink(glyph: .clock, title: String(localized: "Scheduled"),
+                   detail: String(localized: "Messages you’ve set to send later"), action: onScheduled)
+    }
+    private var providersLink: SettingsLink {
+        SettingsLink(glyph: .allMail, title: String(localized: "Connected mailboxes"),
+                   detail: String(localized: "Read mail from other email accounts"), action: onProviders)
+    }
+    private var importMailLink: SettingsLink {
+        SettingsLink(glyph: .importMail, title: String(localized: "Import mail"),
+                   detail: String(localized: "Bring in messages from another mailbox"),
+                   action: { showImport = true })
+    }
+    private var preferencesLink: SettingsLink {
+        SettingsLink(glyph: .settings, title: String(localized: "Notification preferences"),
+                   detail: String(localized: "Mail, security and account alerts"),
+                   action: onNotificationPrefs)
+    }
+    private var muteLink: SettingsLink {
+        SettingsLink(glyph: .muted, title: String(localized: "Per-account notifications"),
+                   detail: String(localized: "Silence one signed-in account on this device"),
+                   action: onPerAccountNotifications)
+    }
+    private var filtersLink: SettingsLink {
+        SettingsLink(glyph: .filter, title: String(localized: "Notification filters"),
+                   detail: String(localized: "Priority only, VIP senders, quiet hours, lock-screen previews"),
+                   action: { showNotificationFilters = true })
+    }
+    private var securityLink: SettingsLink {
+        SettingsLink(glyph: .shield, title: String(localized: "Account security"),
+                   detail: String(localized: "Password, two-step, sessions"), action: onSecurity)
+    }
+    private var screenerLink: SettingsLink {
+        SettingsLink(glyph: .filter, title: String(localized: "Review new senders"),
+                   detail: String(localized: "Choose whether to hold mail from unfamiliar senders"), action: onScreener)
+    }
+    private var privacyLink: SettingsLink {
+        SettingsLink(glyph: .shield, title: String(localized: "Data & privacy"),
+                   detail: String(localized: "What is kept, what you control"), action: onPrivacy)
+    }
+    private var encryptionLink: SettingsLink {
+        SettingsLink(glyph: .lock, title: String(localized: "Encryption"),
+                   detail: String(localized: "Set up private, end-to-end encrypted mail"), action: onEncryption)
+    }
+
+    private var shortcuts: [(SettingsLink, String)] {
+        [
+            (profileLink, "profile avatar"),
+            (addressesLink, "aliases alias sending as"),
+            (connectionsLink, ""),
+            (planLink, ""),
+            (writingLink, "signature auto reply auto-reply vacation out of office forwarding layout density"),
+            (labelsLink, ""),
+            (subscriptionsLink, "unsubscribe"),
+            (scheduledLink, ""),
+            (providersLink, "imap outlook"),
+            (importMailLink, ""),
+            (preferencesLink, "quiet hours"),
+            (muteLink, "mute silence"),
+            (filtersLink, "vip priority preview"),
+            (securityLink, "2fa two factor login devices"),
+            (screenerLink, "screener"),
+            (privacyLink, ""),
+            (encryptionLink, "e2ee"),
+            (SettingsLink(glyph: .note, title: String(localized: "Notes"), action: onNotes), ""),
+            (SettingsLink(glyph: .task, title: String(localized: "Tasks"), action: onTasks), "")
+        ]
+    }
+
     private var results: some View {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pages = SettingsPage.allCases.filter {
-            $0 != .home && (term.isEmpty || ($0.title + " " + $0.hints).localizedCaseInsensitiveContains(term))
+        let terms = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        func matches(_ text: String) -> Bool {
+            terms.allSatisfy { text.localizedCaseInsensitiveContains($0) }
+        }
+        let links = shortcuts.filter { link, synonyms in
+            !terms.isEmpty && link.action != nil && matches(link.title + " " + link.detail + " " + synonyms)
+        }.map { $0.0 }
+        let pages = SettingsPage.allCases.filter { item in
+            let extra = item == .tools ? " tracker shield receipts follow-up swipe" : ""
+            return item != .home && (matches(item.title) ||
+                (links.isEmpty && matches(item.title + " " + item.hints + extra)))
         }
         return VStack(alignment: .leading, spacing: 12) {
-            TextField("Search settings", text: $query)
-                .focused($searchFocused).textFieldStyle(.roundedBorder)
-                .onAppear { searchFocused = true }
+            HStack {
+                TextField("Search settings", text: $query)
+                    .focused($searchFocused).textFieldStyle(.roundedBorder)
+                    .onAppear { searchFocused = true }
+                if !query.isEmpty {
+                    Button { query = ""; searchFocused = true } label: {
+                        GrapSymbol(.close).frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear")
+                }
+            }
             SettingsCard {
-                if pages.isEmpty { Text("No matching settings").padding() }
+                if pages.isEmpty && links.isEmpty { Text("No matching settings").padding() }
+                ForEach(links, id: \.title) { link in link }
                 ForEach(pages) { item in
                     SettingsLink(glyph: .search, title: item.title, detail: item.hints) { open(item) }
                 }
@@ -960,17 +1074,13 @@ struct MailSettingsView: View {
     @ViewBuilder private var accountSettings: some View {
         SettingsProfile(name: vm.state.accountName, address: address)
         SettingsCard {
-            SettingsLink(glyph: .account, title: String(localized: "Personal info"),
-                       detail: String(localized: "Name, birthday, photo"), action: onProfile)
+            profileLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .address, title: String(localized: "Addresses"),
-                       detail: String(localized: "Your main address and any extras"), action: onAddresses)
+            addressesLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .link, title: String(localized: "Connected accounts"),
-                       detail: String(localized: "Apps that can use this sign-in"), action: onConnections)
+            connectionsLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .star, title: String(localized: "Your plan"),
-                       detail: String(localized: "Monthly sending allowance"), action: { showPlan = true })
+            planLink
         }
         SettingsCard(heading: "Account details") {
             SettingsDetail(title: "Mailbox status", value: vm.state.accountStatus ?? String(localized: "Not reported"))
@@ -1015,25 +1125,18 @@ struct MailSettingsView: View {
 
     @ViewBuilder private var mailSettings: some View {
         SettingsCard(heading: "Inbox") {
-            SettingsLink(glyph: .mail, title: String(localized: "Writing & inbox"),
-                       detail: String(localized: "Signatures, automatic replies and inbox display"), action: onPrefs)
+            writingLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .label, title: String(localized: "Labels"),
-                       detail: String(localized: "Filters for the inbox"), action: onLabels)
+            labelsLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .subscription, title: String(localized: "Subscriptions"),
-                       detail: String(localized: "Senders that mail you most"), action: onSubscriptions)
+            subscriptionsLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .clock, title: String(localized: "Scheduled"),
-                       detail: String(localized: "Messages you’ve set to send later"), action: onScheduled)
+            scheduledLink
         }
         SettingsCard(heading: "Other mailboxes") {
-            SettingsLink(glyph: .allMail, title: String(localized: "Connected mailboxes"),
-                       detail: String(localized: "Read mail from other email accounts"), action: onProviders)
+            providersLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .importMail, title: String(localized: "Import mail"),
-                       detail: String(localized: "Bring in messages from another mailbox"),
-                       action: { showImport = true })
+            importMailLink
                 .accessibilityIdentifier("mail-import-row")
         }
     }
@@ -1046,39 +1149,29 @@ struct MailSettingsView: View {
                 .accessibilityIdentifier("mail-notifications-row")
         }
         SettingsCard(heading: "Choose your alerts") {
-            SettingsLink(glyph: .settings, title: String(localized: "Notification preferences"),
-                       detail: String(localized: "Mail, security and account alerts"),
-                       action: onNotificationPrefs)
+            preferencesLink
                 .accessibilityIdentifier("mail-notification-prefs-row")
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .muted, title: String(localized: "Per-account notifications"),
-                       detail: String(localized: "Silence one signed-in account on this device"),
-                       action: onPerAccountNotifications)
+            muteLink
                 .accessibilityIdentifier("mail-per-account-notifications-row")
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .filter, title: String(localized: "Notification filters"),
-                       detail: String(localized: "Priority only, VIP senders, quiet hours, lock-screen previews"),
-                       action: { showNotificationFilters = true })
+            filtersLink
                 .accessibilityIdentifier("mail-notification-filters-row")
         }
     }
 
     @ViewBuilder private var privacySettings: some View {
         SettingsCard(heading: "Access") {
-            SettingsLink(glyph: .shield, title: String(localized: "Account security"),
-                       detail: String(localized: "Password, two-step, sessions"), action: onSecurity)
+            securityLink
             Divider().padding(.horizontal, 12)
             AppLockRow()
         }
         SettingsCard(heading: "Mail privacy") {
-            SettingsLink(glyph: .filter, title: String(localized: "Review new senders"),
-                       detail: String(localized: "Choose whether to hold mail from unfamiliar senders"), action: onScreener)
+            screenerLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .shield, title: String(localized: "Data & privacy"),
-                       detail: String(localized: "What is kept, what you control"), action: onPrivacy)
+            privacyLink
             Divider().padding(.horizontal, 12)
-            SettingsLink(glyph: .lock, title: String(localized: "Encryption"),
-                       detail: String(localized: "Set up private, end-to-end encrypted mail"), action: onEncryption)
+            encryptionLink
         }
     }
 

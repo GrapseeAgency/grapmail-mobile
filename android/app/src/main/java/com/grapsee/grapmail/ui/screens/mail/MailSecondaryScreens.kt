@@ -703,6 +703,20 @@ fun AttachmentPreviewScreen(vm: MailboxViewModel, attachmentId: String, onBack: 
 
 // ── 80 settings ──────────────────────────────────────────────────────────────
 
+// One definition for both the section row and its direct search result.
+private class SettingsShortcut(
+    val glyph: GrapGlyph,
+    val title: Int,
+    val detail: Int,
+    val action: () -> Unit,
+    val synonyms: String = "",
+) {
+    @Composable
+    fun Row() {
+        SettingsLine(glyph.vector, stringResource(title), stringResource(detail), onClick = action)
+    }
+}
+
 @Composable
 fun MailSettingsScreen(
     vm: MailboxViewModel,
@@ -761,17 +775,78 @@ fun MailSettingsScreen(
         query = ""
         if (it == SettingsPage.Help) onHelp() else page = it
     }
+    var showImport by rememberSaveable { mutableStateOf(false) }
+    var showNotificationFilters by rememberSaveable { mutableStateOf(false) }
+    if (showImport) ImportMailDialog(onDismiss = { showImport = false })
+    if (showNotificationFilters) NotificationFiltersDialog(onDismiss = { showNotificationFilters = false })
+
+    val profileLink = SettingsShortcut(GrapGlyph.Account, R.string.mail_settings_personal_info,
+        R.string.mail_settings_name_birthday_photo, onProfile, "profile avatar")
+    val addressesLink = SettingsShortcut(GrapGlyph.Address, R.string.mail_settings_addresses,
+        R.string.mail_settings_extra_addresses, onAddresses, "aliases alias sending as")
+    val connectionsLink = SettingsShortcut(GrapGlyph.Link, R.string.mail_settings_connected_accounts,
+        R.string.mail_settings_apps_can_use_sign, onConnections)
+    val planLink = SettingsShortcut(GrapGlyph.Star, R.string.mail_settings_plan,
+        R.string.mail_settings_monthly_sending_allowance_upgrades, onPlan)
+    val writingLink = SettingsShortcut(GrapGlyph.Mail, R.string.mail_settings_writing_inbox,
+        R.string.mail_settings_writing_inbox_detail, onPrefs, "signature auto reply auto-reply vacation out of office forwarding layout density")
+    val labelsLink = SettingsShortcut(GrapGlyph.Label, R.string.mail_settings_labels,
+        R.string.mail_settings_filters_inbox, onLabels)
+    val subscriptionsLink = SettingsShortcut(GrapGlyph.Subscription, R.string.mail_settings_subscriptions,
+        R.string.mail_settings_senders_mail_most, onSubscriptions, "unsubscribe")
+    val providersLink = SettingsShortcut(GrapGlyph.AllMail, R.string.mail_providers_title,
+        R.string.mail_settings_connect_mailboxes_detail, onProviders, "imap outlook")
+    val importMailLink = SettingsShortcut(GrapGlyph.ImportMail, R.string.mail_settings_import_mail,
+        R.string.mail_settings_import_mail_detail, { showImport = true })
+    val preferencesLink = SettingsShortcut(GrapGlyph.Bell, R.string.mail_settings_notification_preferences,
+        R.string.mail_settings_mail_security_account_alerts, onNotificationPrefs, "quiet hours")
+    val muteLink = SettingsShortcut(GrapGlyph.Muted, R.string.mail_settings_per_account_notifications,
+        R.string.mail_settings_silence_one_signed_account, onPerAccountNotifications, "mute silence")
+    val filtersLink = SettingsShortcut(GrapGlyph.Bell, R.string.mail_settings_notification_filters,
+        R.string.mail_settings_priority_only_vip_senders, { showNotificationFilters = true }, "vip priority preview")
+    val securityLink = SettingsShortcut(GrapGlyph.Shield, R.string.mail_settings_account_security,
+        R.string.mail_settings_password_two_step_sessions, onSecurity, "2fa two factor login devices")
+    val screenerLink = SettingsShortcut(GrapGlyph.Filter, R.string.mail_settings_sender_review,
+        R.string.mail_settings_sender_review_detail, onScreener, "screener")
+    val privacyLink = SettingsShortcut(GrapGlyph.Shield, R.string.mail_settings_data_privacy,
+        R.string.mail_settings_what_kept_what_control, onPrivacy)
+    val encryptionLink = SettingsShortcut(GrapGlyph.Lock, R.string.mail_settings_encryption,
+        R.string.mail_settings_protect_messages, onEncryption, "e2ee")
+
     SettingsCanvas(page, back, if (page == SettingsPage.Home && !searching) ({ searching = true }) else null) {
         when (page) {
             SettingsPage.Home -> if (searching) {
                 val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                 androidx.compose.material3.OutlinedTextField(query, { query = it },
                     Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                    label = { Text(stringResource(R.string.settings_search)) })
+                    label = { Text(stringResource(R.string.settings_search)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = ""; focus.requestFocus() }) {
+                            Icon(GrapGlyph.Close.vector, stringResource(R.string.mail_common_clear))
+                        }
+                    })
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 Spacer(Modifier.height(12.dp))
                 SettingsCard {
+                    val terms = query.trim().split(Regex("\\s+"))
+                    fun matches(text: String) = terms.all { text.contains(it, ignoreCase = true) }
+                    val shortcuts = listOf(
+                        profileLink, addressesLink, connectionsLink, planLink,
+                        writingLink, labelsLink, subscriptionsLink, providersLink,
+                        importMailLink, preferencesLink, muteLink, filtersLink,
+                        securityLink, screenerLink, privacyLink, encryptionLink,
+                        SettingsShortcut(GrapGlyph.Note, R.string.mail_settings_notes, R.string.mail_settings_group_tools, onNotes),
+                        SettingsShortcut(GrapGlyph.Task, R.string.mail_settings_tasks, R.string.mail_settings_group_tools, onTasks),
+                    )
                     var found = false
+                    if (query.isNotBlank()) shortcuts.forEach { link ->
+                        val text = stringResource(link.title) + " " + stringResource(link.detail)
+                        if (matches("$text ${link.synonyms}")) {
+                            link.Row()
+                            found = true
+                        }
+                    }
+                    val hasShortcut = found
                     SettingsPage.entries.drop(1).forEach { destination ->
                         val label = stringResource(destination.label)
                         val detail = stringResource(when (destination) {
@@ -783,7 +858,14 @@ fun MailSettingsScreen(
                             SettingsPage.Tools -> R.string.mail_settings_group_tools_detail
                             else -> R.string.settings_help
                         })
-                        if ("$label $detail".contains(query.trim(), ignoreCase = true)) {
+                        val extra = when (destination) {
+                            SettingsPage.Device -> "screenshots crash reports diagnostics" +
+                                (if (android.os.Build.VERSION.SDK_INT >= 31) " wallpaper" else "") +
+                                (if (android.os.Build.VERSION.SDK_INT >= 33) " language" else "")
+                            SettingsPage.Tools -> "tracker shield receipts follow-up qr code"
+                            else -> ""
+                        }
+                        if (matches(label) || (!hasShortcut && matches("$label $detail $extra"))) {
                             found = true
                             SettingsLine(GrapGlyph.Search.vector, label, detail) { open(destination) }
                         }
@@ -805,14 +887,10 @@ fun MailSettingsScreen(
             SettingsPage.Account -> {
                 SettingsProfile(name, address)
                 SettingsCard {
-                    SettingsLine(GrapGlyph.Account.vector, stringResource(R.string.mail_settings_personal_info),
-                        stringResource(R.string.mail_settings_name_birthday_photo), onClick = onProfile)
-                    SettingsLine(GrapGlyph.Address.vector, stringResource(R.string.mail_settings_addresses),
-                        stringResource(R.string.mail_settings_extra_addresses), onClick = onAddresses)
-                    SettingsLine(GrapGlyph.Link.vector, stringResource(R.string.mail_settings_connected_accounts),
-                        stringResource(R.string.mail_settings_apps_can_use_sign), onClick = onConnections)
-                    SettingsLine(GrapGlyph.Star.vector, stringResource(R.string.mail_settings_plan),
-                        stringResource(R.string.mail_settings_monthly_sending_allowance_upgrades), onClick = onPlan)
+                    profileLink.Row()
+                    addressesLink.Row()
+                    connectionsLink.Row()
+                    planLink.Row()
                 }
                 SettingsCard(R.string.settings_details) {
                     SettingsDetail(stringResource(R.string.mail_settings_mailbox_status),
@@ -848,20 +926,13 @@ fun MailSettingsScreen(
             }
             SettingsPage.Mail -> {
                 SettingsCard(R.string.settings_inbox) {
-                    SettingsLine(GrapGlyph.Mail.vector, stringResource(R.string.mail_settings_writing_inbox),
-                        stringResource(R.string.mail_settings_writing_inbox_detail), onClick = onPrefs)
-                    SettingsLine(GrapGlyph.Label.vector, stringResource(R.string.mail_settings_labels),
-                        stringResource(R.string.mail_settings_filters_inbox), onClick = onLabels)
-                    SettingsLine(GrapGlyph.Subscription.vector, stringResource(R.string.mail_settings_subscriptions),
-                        stringResource(R.string.mail_settings_senders_mail_most), onClick = onSubscriptions)
+                    writingLink.Row()
+                    labelsLink.Row()
+                    subscriptionsLink.Row()
                 }
                 SettingsCard(R.string.settings_other) {
-                    SettingsLine(GrapGlyph.AllMail.vector, stringResource(R.string.mail_providers_title),
-                        stringResource(R.string.mail_settings_connect_mailboxes_detail), onClick = onProviders)
-                    var showImport by remember { mutableStateOf(false) }
-                    SettingsLine(GrapGlyph.ImportMail.vector, stringResource(R.string.mail_settings_import_mail),
-                        stringResource(R.string.mail_settings_import_mail_detail), onClick = { showImport = true })
-                    if (showImport) ImportMailDialog(onDismiss = { showImport = false })
+                    providersLink.Row()
+                    importMailLink.Row()
                 }
             }
             SettingsPage.Notifications -> {
@@ -919,28 +990,19 @@ fun MailSettingsScreen(
                     // The account-level rows: what the server sends for this account
                     // (mail, security, account scopes) and its quiet-hours window —
                     // per-account state, unlike the two rows above, which are per-device.
-                    SettingsLine(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_notification_preferences),
-                        stringResource(R.string.mail_settings_mail_security_account_alerts),
-                        onClick = onNotificationPrefs)
+                    preferencesLink.Row()
                     // The per-account mute: which signed-in account may alert at all
                     // on this handset. The row above shapes the alerts one account
                     // sends; this one is the off switch per account.
-                    SettingsLine(GrapGlyph.Muted.vector, stringResource(R.string.mail_settings_per_account_notifications),
-                        stringResource(R.string.mail_settings_silence_one_signed_account),
-                        onClick = onPerAccountNotifications)
+                    muteLink.Row()
                     // Client-side filtering (priority only, VIP senders, lock-screen
                     // previews) — a different layer from the server's per-scope alerts.
-                    var showNotificationFilters by remember { mutableStateOf(false) }
-                    SettingsLine(GrapGlyph.Bell.vector, stringResource(R.string.mail_settings_notification_filters),
-                        stringResource(R.string.mail_settings_priority_only_vip_senders),
-                        onClick = { showNotificationFilters = true })
-                    if (showNotificationFilters) NotificationFiltersDialog(onDismiss = { showNotificationFilters = false })
+                    filtersLink.Row()
                 }
             }
             SettingsPage.Privacy -> {
                 SettingsCard(R.string.settings_access) {
-                    SettingsLine(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_account_security),
-                        stringResource(R.string.mail_settings_password_two_step_sessions), onClick = onSecurity)
+                    securityLink.Row()
                     val notifyContext = androidx.compose.ui.platform.LocalContext.current
                     var appLockOn by remember {
                         mutableStateOf(com.grapsee.grapmail.logic.AppLock.isEnabled(notifyContext))
@@ -982,12 +1044,9 @@ fun MailSettingsScreen(
                     )
                 }
                 SettingsCard(R.string.settings_privacy) {
-                    SettingsLine(GrapGlyph.Filter.vector, stringResource(R.string.mail_settings_sender_review),
-                        stringResource(R.string.mail_settings_sender_review_detail), onClick = onScreener)
-                    SettingsLine(GrapGlyph.Shield.vector, stringResource(R.string.mail_settings_data_privacy),
-                        stringResource(R.string.mail_settings_what_kept_what_control), onClick = onPrivacy)
-                    SettingsLine(GrapGlyph.Lock.vector, stringResource(R.string.mail_settings_encryption),
-                        stringResource(R.string.mail_settings_protect_messages), onClick = onEncryption)
+                    screenerLink.Row()
+                    privacyLink.Row()
+                    encryptionLink.Row()
                 }
             }
             SettingsPage.Device -> {
