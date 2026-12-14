@@ -60,6 +60,13 @@ PY
         # difference between guessing and knowing - keep it with the frames.
         adb logcat -d -v brief 2>/dev/null | grep -E "chromium|CONSOLE|WebGL|EGL|GLES|gpu|GPU|AndroidRuntime|cr_|viz|OpenGLRenderer|hwui|BufferQueue|GrapMail" > "screenshots-release/logcat-scene$scene.txt" || true
         tail -n 100 "screenshots-release/logcat-scene$scene.txt" || true
+        # Presentation-stack evidence: is the WebView a dropped HWC overlay
+        # in capture, and does a mirrored-virtual-display recording (which
+        # composites every layer) show what screencap cannot?
+        adb shell dumpsys SurfaceFlinger > "screenshots-release/surfaceflinger-$scene.txt" 2>/dev/null || true
+        adb shell dumpsys gfxinfo "$package" > "screenshots-release/gfxinfo-$scene.txt" 2>/dev/null || true
+        adb shell screencap -p /sdcard/gm-shell-cap.png && adb pull /sdcard/gm-shell-cap.png "screenshots-release/shellcap-$scene.png" >/dev/null 2>&1 || true
+        adb shell screenrecord --time-limit 3 --size 720x1600 "/sdcard/gm-rec-$scene.mp4" >/dev/null 2>&1 && adb pull "/sdcard/gm-rec-$scene.mp4" "screenshots-release/record-$scene.mp4" >/dev/null 2>&1 || true
         exit 1
     fi
 done

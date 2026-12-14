@@ -61,4 +61,5 @@ jobs:
           path: |
             screenshots-release/*.png
             screenshots-release/*.txt
+            screenshots-release/*.mp4
           if-no-files-found: warn
