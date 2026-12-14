@@ -245,13 +245,8 @@ struct MailHomeTopBar<Search: View>: View {
     let accountName: String?
     let accountAddress: String?
     let onMenu: () -> Void
-    let onProfile: () -> Void
-    let onSettings: () -> Void
-    let onSignOut: () -> Void
-    var onAddAccount: () -> Void = {}
-    var onSwitchAccount: (String) -> Void = { _ in }
+    let onAccount: () -> Void
     var accountPhoto: Data? = nil
-    @State private var accountOpen = false
     @Environment(\.dynamicTypeSize) private var dts
     @ViewBuilder let search: () -> Search
 
@@ -268,7 +263,7 @@ struct MailHomeTopBar<Search: View>: View {
 
                 search()
 
-                Button { accountOpen.toggle() } label: {
+                Button(action: onAccount) {
                     Group {
                         if accountPhoto != nil || accountName?.nilIfBlank() != nil || accountAddress?.nilIfBlank() != nil {
                             AccountAvatar(photo: accountPhoto, name: accountName ?? "",
@@ -282,18 +277,6 @@ struct MailHomeTopBar<Search: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Account")
-                .popover(isPresented: $accountOpen, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                    AccountSwitcher(
-                        activeAddress: accountAddress, accountName: accountName, accountPhoto: accountPhoto,
-                        onClose: { accountOpen = false },
-                        onSwitch: { accountOpen = false; onSwitchAccount($0) },
-                        onAdd: { accountOpen = false; onAddAccount() },
-                        onProfile: { accountOpen = false; onProfile() },
-                        onSettings: { accountOpen = false; onSettings() },
-                        onSignOut: { accountOpen = false; onSignOut() }
-                    )
-                    .accountSwitcherPresentation()
-                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)

@@ -575,4 +575,8 @@
     <!-- Compose drag and drop: the drop zone shown while something is dragged over the compose screen. -->
     <string name="mail_compose_drop_zone">সংযুক্ত করতে ফাইল, বা বার্তায় যোগ করতে টেক্সট এখানে ছাড়ুন</string>
     <string name="mail_compose_drop_release">এই বার্তায় যোগ করতে ছেড়ে দিন</string>
+    <string name="mail_hub_profile">প্রোফাইল পরিচালনা করুন</string>
+    <string name="mail_hub_switch">অ্যাকাউন্ট বদলান</string>
+    <string name="mail_hub_create">নতুন অ্যাকাউন্ট তৈরি করুন</string>
+    <string name="mail_hub_failed">অ্যাকাউন্ট বদলানো যায়নি। আবার চেষ্টা করুন।</string>
 </resources>

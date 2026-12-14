@@ -607,6 +607,7 @@ object Routes {
     const val MAIL_CONTACT = "mail/contact/{address}"
     const val MAIL_FILES = "mail/files"
     const val MAIL_ATTACHMENT = "mail/attachment/{id}"
+    const val ACCOUNT_HUB = "mail/account"
     const val MAIL_SETTINGS = "mail/settings"
     const val MAIL_SCREENER = "mail/screener"
     const val MAIL_SUBSCRIPTIONS = "mail/subscriptions"
@@ -1315,6 +1316,11 @@ fun GrapMailNav(
         }
     }
 
+    fun startRegistration() {
+        vm.update { SignUpViewModel.UiState() }
+        nav.navigate(Routes.STEP_NAME)
+    }
+
     // The real auto sign-in the website performs the moment the account
     // exists: same endpoint, same session storage. The result is reported to the
     // caller because a failure here must NOT walk the person into screens that
@@ -1437,7 +1443,7 @@ fun GrapMailNav(
     // their own tablet layouts (two panes / two columns, §2.2, §2.6, §3.1), so
     // they get the window's width like the mailbox home does.
     val currentRoute = backStack?.destination?.route ?: dest
-    val ownsWidth = onHome || currentRoute == Routes.WELCOME_BACK ||
+    val ownsWidth = onHome || currentRoute == Routes.ACCOUNT_HUB || currentRoute == Routes.WELCOME_BACK ||
         currentRoute == Routes.ACCOUNT_CHOOSER || currentRoute == Routes.SEC_CENTER
     SharedTransitionLayout {
     CompositionLocalProvider(
@@ -1458,7 +1464,7 @@ fun GrapMailNav(
     ) {
         composable(Routes.WELCOME) {
             WelcomeScreen(
-                onCreateAccount = { nav.navigate(Routes.STEP_NAME) },
+                onCreateAccount = { startRegistration() },
                 onSignIn = { nav.navigate(Routes.SIGN_IN) },
                 onLegal = { nav.navigate(Routes.legal(it)) },
             )
@@ -1474,7 +1480,7 @@ fun GrapMailNav(
                 flow = flow,
                 onSignedIn = { signedIn(it) },
                 onBack = { nav.popBackStack() },
-                onSignUp = { nav.navigate(Routes.STEP_NAME) },
+                onSignUp = { startRegistration() },
                 onForgotPassword = { nav.navigate(Routes.FORGOT_PASSWORD) },
                 onNeedSecondFactor = { nav.navigate(Routes.TWO_FACTOR) },
                 // Round 8 — B: a remembered, signed-out account takes over
@@ -1980,7 +1986,12 @@ fun GrapMailNav(
                             // passwords by email only, so this is the moment to
                             // ask. Skipping is fine; Account Security keeps
                             // reminding until an address is verified.
-                            nav.navigate(Routes.recoveryEmailSignup(address, name)) { popUpTo(Routes.STEP_NAME) { inclusive = true } }
+                            // The previous mailbox no longer owns the active session.
+                            e2e.clearForSignOut()
+                            com.grapsee.grapmail.ui.screens.security.SecurityFlow.reset()
+                            nav.navigate(Routes.recoveryEmailSignup(address, name)) {
+                                popUpTo(0) { inclusive = true }
+                            }
                         } else {
                             // Account exists, session does not. Land on sign-in with
                             // the address filled in rather than in a flow that has no
@@ -1997,7 +2008,7 @@ fun GrapMailNav(
             val name = entry.arguments?.getString("name")?.let(android.net.Uri::decode) ?: ""
             val finish = {
                 if (com.grapsee.grapmail.ui.screens.OnboardingGate.isDone(nav.context)) {
-                    nav.navigate(Routes.HOME) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                    nav.navigate(Routes.HOME) { popUpTo(0) { inclusive = true } }
                 } else {
                     nav.navigate(Routes.onboarding(address, name)) { popUpTo(Routes.RECOVERY_EMAIL_SIGNUP) { inclusive = true } }
                 }
@@ -2035,7 +2046,7 @@ fun GrapMailNav(
                 name = name,
                 onContinueOnboarding = {
                     if (com.grapsee.grapmail.ui.screens.OnboardingGate.isDone(nav.context)) {
-                        nav.navigate(Routes.HOME) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                        nav.navigate(Routes.HOME) { popUpTo(0) { inclusive = true } }
                     } else {
                         nav.navigate(Routes.onboarding(address, name))
                     }
@@ -2051,7 +2062,7 @@ fun GrapMailNav(
                 onGoToMailbox = { nav.navigate(Routes.HOME) { popUpTo(Routes.WELCOME) } },
                 onContinueOnboarding = {
                     if (com.grapsee.grapmail.ui.screens.OnboardingGate.isDone(nav.context)) {
-                        nav.navigate(Routes.HOME) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                        nav.navigate(Routes.HOME) { popUpTo(0) { inclusive = true } }
                     } else {
                         nav.navigate(Routes.onboarding(address, name))
                     }
@@ -2062,7 +2073,7 @@ fun GrapMailNav(
             OnboardingScreen(
                 onFinish = {
                     com.grapsee.grapmail.ui.screens.OnboardingGate.markDone(nav.context)
-                    nav.navigate(Routes.HOME) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                    nav.navigate(Routes.HOME) { popUpTo(0) { inclusive = true } }
                 },
             )
         }
@@ -2177,7 +2188,7 @@ fun GrapMailNav(
                     // the person's own unfinished mail, and the only useful tap
                     // is the one that lets them finish it.
                     onOpenDraft = { id -> nav.navigate(Routes.mailCompose(id, "draft")) },
-                    onProfile = { nav.navigate(Routes.ACCOUNT_PROFILE) },
+                    onAccount = { nav.navigate(Routes.ACCOUNT_HUB) { launchSingleTop = true } },
                     onSettings = { nav.navigate(Routes.MAIL_SETTINGS) },
                     onSecurity = { nav.navigate(Routes.SECURITY) },
                     onHelp = { openSupport() },
@@ -2187,13 +2198,6 @@ fun GrapMailNav(
                     onScreener = { nav.navigate(Routes.MAIL_SCREENER) },
                     onSubscriptions = { nav.navigate(Routes.MAIL_SUBSCRIPTIONS) },
                     onScheduled = { nav.navigate(Routes.MAIL_SCHEDULED) { launchSingleTop = true } },
-                    onAddAccount = { nav.navigate(Routes.SIGN_IN) },
-                    onAccountSwitched = {
-                        clearSelection()
-                        com.grapsee.grapmail.ui.screens.security.SecurityFlow.reset()
-                        e2e.clearForSignOut()
-                        nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
-                    },
                     // Round 8 — B: asks first, with "Also remove from this device".
                     onSignOut = { requestSignOut() },
                 )
@@ -2403,6 +2407,30 @@ fun GrapMailNav(
             val mail: MailboxViewModel = signedInViewModel(nav, entry)
             val id = entry.arguments?.getString("id")?.let(android.net.Uri::decode) ?: ""
             AttachmentPreviewScreen(vm = mail, attachmentId = id, onBack = { nav.popBackStack() })
+        }
+        composable(Routes.ACCOUNT_HUB) { entry ->
+            val mail: MailboxViewModel = signedInViewModel(nav, entry)
+            val profile: com.grapsee.grapmail.logic.ProfileViewModel = signedInViewModel(nav, entry)
+            val personal by profile.state.collectAsStateWithLifecycle()
+            LaunchedEffect(profile) { profile.load() }
+            com.grapsee.grapmail.ui.screens.mail.AccountHub(
+                vm = mail, profileName = personal.profile?.name, accountPhoto = personal.avatar,
+                onBack = { nav.popBackStack() },
+                onProfile = { nav.navigate(Routes.ACCOUNT_PROFILE) },
+                onSettings = { nav.navigate(Routes.MAIL_SETTINGS) },
+                onAddAccount = {
+                    flow.clearSignIn()
+                    flow.update { copy(identifier = "", prefillIdentifier = null) }
+                    nav.navigate(Routes.SIGN_IN)
+                },
+                onCreateAccount = { startRegistration() },
+                onSignOut = { requestSignOut() },
+                onSwitched = {
+                    com.grapsee.grapmail.ui.screens.security.SecurityFlow.reset()
+                    e2e.clearForSignOut()
+                    nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                },
+            )
         }
         composable(Routes.MAIL_SETTINGS) { entry ->
             val mail: MailboxViewModel = signedInViewModel(nav, entry)

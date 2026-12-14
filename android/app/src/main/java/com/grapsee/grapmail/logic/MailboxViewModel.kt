@@ -568,10 +568,20 @@ class MailboxViewModel @JvmOverloads constructor(
      * snapshot are per-account — so the fresh load reads the new account's
      * mail, never the previous one's.
      */
-    fun switchAccount(address: String, onSwitched: () -> Unit) {
+    fun switchAccount(address: String, onFailed: () -> Unit, onSwitched: () -> Unit) {
         viewModelScope.launch {
             val context = getApplication<Application>()
-            if (!SessionStore.switchTo(context, address)) return@launch
+            val switched = try {
+                SessionStore.switchTo(context, address)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!switched) {
+                onFailed()
+                return@launch
+            }
             loadJob?.cancel()
             onSwitched()
             com.grapsee.grapmail.logic.PushSync.registerAsync(context)

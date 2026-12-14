@@ -40,15 +40,13 @@ struct MailboxView: View {
     let onLabels: () -> Void
     let onScreener: () -> Void
     let onSubscriptions: () -> Void
-    let onProfile: () -> Void
+    let onAccount: () -> Void
     let onSettings: () -> Void
     let onSecurity: () -> Void
     let onHelp: () -> Void
     let onContacts: () -> Void
     let onFiles: () -> Void
     let onSignOut: () -> Void
-    var onAddAccount: () -> Void = {}
-    var onSwitchAccount: (String) -> Void = { _ in }
     var accountPhoto: Data? = nil
     /// The thread/message id open in the iPad's reader column, so its row is
     /// drawn as the selected one. nil on compact widths: nothing is drawn.
@@ -289,11 +287,7 @@ struct MailboxView: View {
                 accountName: vm.state.accountName,
                 accountAddress: vm.state.accountAddress,
                 onMenu: { toggleDrawer() },
-                onProfile: onProfile,
-                onSettings: onSettings,
-                onSignOut: onSignOut,
-                onAddAccount: onAddAccount,
-                onSwitchAccount: onSwitchAccount,
+                onAccount: onAccount,
                 accountPhoto: accountPhoto,
                 search: { searchField }
             )

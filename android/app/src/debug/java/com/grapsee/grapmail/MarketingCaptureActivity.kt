@@ -349,12 +349,19 @@ private fun MarketingScene(scene: String) {
 
 @Composable
 private fun DemoMailboxHome(vm: MailboxViewModel) {
+    var accountOpen by remember { mutableStateOf(false) }
+    if (accountOpen) {
+        com.grapsee.grapmail.ui.screens.mail.AccountHub(
+            vm, null, null, { accountOpen = false }, {}, {}, {}, {}, {}, {},
+        )
+        return
+    }
     MailboxScreen(
         vm = vm,
         onOpenThread = { _, _, _ -> },
         onCompose = {},
         onOpenDraft = {},
-        onProfile = {},
+        onAccount = { accountOpen = true },
         onSettings = {},
         onSecurity = {},
         onHelp = {},
@@ -365,7 +372,6 @@ private fun DemoMailboxHome(vm: MailboxViewModel) {
         onSubscriptions = {},
         onScheduled = {},
         onSignOut = {},
-        onAddAccount = {},
     )
 }
 
@@ -380,10 +386,10 @@ private fun DemoTabletTwoPane(vm: MailboxViewModel, profileVm: ProfileViewModel,
                     vm = vm,
                     highlightedId = "t-design",
                     onOpenThread = { _, _, _ -> },
-                    onCompose = {}, onOpenDraft = {}, onProfile = {},
+                    onCompose = {}, onOpenDraft = {}, onAccount = {},
                     onSettings = {}, onSecurity = {}, onHelp = {}, onLabels = {},
                     onContacts = {}, onFiles = {}, onScreener = {},
-                    onSubscriptions = {}, onScheduled = {}, onSignOut = {}, onAddAccount = {},
+                    onSubscriptions = {}, onScheduled = {}, onSignOut = {},
                 )
             }
             VerticalDivider(color = palette.border)

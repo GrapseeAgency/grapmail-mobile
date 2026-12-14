@@ -750,7 +750,7 @@ struct MailSnapshotView: View {
                     boxTitle: box.title,
                     accountName: "Amira Rahman",
                     accountAddress: "amira@grapmail.com",
-                    onMenu: {}, onProfile: {}, onSettings: {}, onSignOut: {},
+                    onMenu: {}, onAccount: {},
                     search: {
                         HStack(spacing: 10) {
                             Text("Search in mail")

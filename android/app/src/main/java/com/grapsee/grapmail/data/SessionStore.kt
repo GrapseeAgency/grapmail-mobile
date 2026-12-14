@@ -50,6 +50,7 @@ class SessionSnapshot(
     private val expiresAtMillis: Long,
     /** This account's own refresh token — switching accounts refreshes from it. */
     val refreshToken: String? = null,
+    val displayName: String = "",
 ) {
     val unexpired: Boolean get() = expiresAtMillis <= 0L || expiresAtMillis > System.currentTimeMillis()
 
@@ -199,7 +200,7 @@ object SessionStore {
         val active = activeRecord(blob) ?: return null
         return SessionSnapshot(
             active.id, active.token, active.address,
-            normaliseExpiry(active.expiresAt), active.refreshToken,
+            normaliseExpiry(active.expiresAt), active.refreshToken, active.name,
         )
     }
 
@@ -223,7 +224,7 @@ object SessionStore {
             val blob = readBlob(prefs) ?: return@withLock emptyList()
             blob.sessions
                 .sortedByDescending { it.address.equals(blob.activeAddress ?: "", ignoreCase = true) }
-                .map { SessionSnapshot(it.id, it.token, it.address, normaliseExpiry(it.expiresAt), it.refreshToken) }
+                .map { SessionSnapshot(it.id, it.token, it.address, normaliseExpiry(it.expiresAt), it.refreshToken, it.name) }
         }
     }
 

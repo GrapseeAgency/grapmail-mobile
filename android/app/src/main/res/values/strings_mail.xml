@@ -628,4 +628,8 @@
     <!-- Compose drag and drop: the drop zone shown while something is dragged over the compose screen. -->
     <string name="mail_compose_drop_zone">Drop files to attach them, or text to add it to the message</string>
     <string name="mail_compose_drop_release">Release to add to this message</string>
+    <string name="mail_hub_profile">Manage profile</string>
+    <string name="mail_hub_switch">Switch account</string>
+    <string name="mail_hub_create">Create a new account</string>
+    <string name="mail_hub_failed">Could not switch accounts. Try again.</string>
 </resources>

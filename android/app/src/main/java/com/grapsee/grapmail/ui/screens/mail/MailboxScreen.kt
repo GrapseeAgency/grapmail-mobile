@@ -104,8 +104,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.rotate
 import com.grapsee.grapmail.data.MailAction
 import com.grapsee.grapmail.data.MailBox
 import com.grapsee.grapmail.data.MailFilter
@@ -151,7 +151,7 @@ fun MailboxScreen(
     onCompose: () -> Unit,
     /** A draft row opens the composer on its own text, not the reader. */
     onOpenDraft: (id: String) -> Unit,
-    onProfile: () -> Unit,
+    onAccount: () -> Unit,
     onSettings: () -> Unit,
     onSecurity: () -> Unit,
     onHelp: () -> Unit,
@@ -162,8 +162,6 @@ fun MailboxScreen(
     onSubscriptions: () -> Unit,
     onScheduled: () -> Unit,
     onSignOut: () -> Unit,
-    onAddAccount: () -> Unit,
-    onAccountSwitched: () -> Unit = {},
     accountPhoto: ByteArray? = null,
     /** The thread (or lone message) open in the two-pane reader beside this
      *  list, by the id the row hands to [onOpenThread]. Its row is highlighted
@@ -441,12 +439,7 @@ fun MailboxScreen(
                         accountName = state.accountName.orEmpty(),
                         accountAddress = state.accountAddress,
                         accountPhoto = accountPhoto,
-                        onProfile = onProfile,
-                        onSettings = onSettings,
-                        onSignOut = onSignOut,
-                        loadUnreads = { vm.accountUnreads(it) },
-                        onSwitchAccount = { vm.switchAccount(it, onAccountSwitched) },
-                        onAddAccount = onAddAccount,
+                        onAccount = onAccount,
                     ) {
                         SearchField(
                             query = searchDraft,
@@ -1049,19 +1042,13 @@ internal fun drawerBoxes(s: MailboxViewModel.MailboxUiState): List<MailBox> =
 @Composable
 internal fun MailTopBar(
     onMenu: () -> Unit,
-    onProfile: () -> Unit,
+    onAccount: () -> Unit,
     accountName: String,
     accountAddress: String?,
-    onSettings: () -> Unit,
-    onSignOut: () -> Unit,
-    loadUnreads: suspend (List<com.grapsee.grapmail.data.SessionSnapshot>) -> Map<String, Int?>,
-    onSwitchAccount: (String) -> Unit,
-    onAddAccount: () -> Unit,
     accountPhoto: ByteArray? = null,
     search: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
-    var accountOpen by remember { mutableStateOf(false) }
     androidx.compose.ui.layout.Layout(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         content = {
@@ -1077,7 +1064,7 @@ internal fun MailTopBar(
             Box {
                 val accountLabel = stringResource(R.string.mail_box_account)
                 androidx.compose.material3.IconButton(
-                    onClick = { accountOpen = true },
+                    onClick = onAccount,
                     modifier = Modifier.semantics { contentDescription = accountLabel },
                 ) {
                     if (accountPhoto == null && accountName.isBlank() && accountAddress.isNullOrBlank()) {
@@ -1085,34 +1072,6 @@ internal fun MailTopBar(
                     } else {
                         AccountPhoto(accountPhoto, accountName, accountAddress, 36.dp)
                     }
-                }
-                if (accountOpen) {
-                    AccountSwitcherPopup(
-                        loadUnreads = loadUnreads,
-                        activeAddress = accountAddress,
-                        accountPhoto = accountPhoto,
-                        onDismiss = { accountOpen = false },
-                        onSwitch = {
-                            accountOpen = false
-                            onSwitchAccount(it)
-                        },
-                        onAddAccount = {
-                            accountOpen = false
-                            onAddAccount()
-                        },
-                        onProfile = {
-                            accountOpen = false
-                            onProfile()
-                        },
-                        onSettings = {
-                            accountOpen = false
-                            onSettings()
-                        },
-                        onSignOut = {
-                            accountOpen = false
-                            onSignOut()
-                        },
-                    )
                 }
             }
     }) { children, constraints ->
@@ -1139,35 +1098,25 @@ internal fun MailTopBar(
     }
 }
 
-/**
- * The account switcher, as the reference draws it: a dark rounded card
- * anchored to the avatar — header with the active account, one row per stored
- * account (the active one carries a check, the others their unread pill),
- * "Add another account", Profile and Settings, and Sign out in red. Every row
- * is real navigation; nothing here is a picture of a control.
- */
 @Composable
-private fun AccountSwitcherPopup(
-    loadUnreads: suspend (List<com.grapsee.grapmail.data.SessionSnapshot>) -> Map<String, Int?>,
-    activeAddress: String?,
+internal fun AccountHub(
+    vm: MailboxViewModel,
+    profileName: String?,
     accountPhoto: ByteArray?,
-    onDismiss: () -> Unit,
-    onSwitch: (String) -> Unit,
-    onAddAccount: () -> Unit,
+    onBack: () -> Unit,
     onProfile: () -> Unit,
     onSettings: () -> Unit,
+    onAddAccount: () -> Unit,
+    onCreateAccount: () -> Unit,
     onSignOut: () -> Unit,
+    onSwitched: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val window = androidx.compose.ui.platform.LocalConfiguration.current
-    val popupWidth = (window.screenWidthDp - 24).coerceIn(1, 330).dp
-    val popupHeight = (window.screenHeightDp - 24).coerceIn(1, 510).dp
-    // The anchor is the 48dp avatar button, so its visible photo already sits
-    // 6dp above the button's bottom edge. Any extra gap put the pointer about
-    // 12dp under the face, which read as detached. The pointer now touches the
-    // button's bounds, leaving only that built-in inset.
-    val anchorGap = 0
+    val state by vm.state.collectAsStateWithLifecycle()
+    var switching by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = switching != null) {}
     // Sessions and the other accounts' unread counts load on entry, in the
     // background with a hard ceiling — a dead or slow session shows no pill
     // instead of holding the menu open.
@@ -1177,9 +1126,9 @@ private fun AccountSwitcherPopup(
     LaunchedEffect(Unit) {
         val loaded = com.grapsee.grapmail.data.SessionStore.snapshotAll(context)
         accounts = loaded
-        unreads = loadUnreads(loaded.filterNot { it.address.equals(activeAddress, ignoreCase = true) })
+        unreads = vm.accountUnreads(loaded.drop(1))
     }
-    val displayedAddress = activeAddress ?: accounts.firstOrNull()?.address
+    val displayedAddress = accounts.firstOrNull()?.address ?: state.accountAddress
     LaunchedEffect(accounts, displayedAddress) {
         accounts.filterNot { it.address.equals(displayedAddress, ignoreCase = true) }.forEach { account ->
             launch {
@@ -1214,168 +1163,117 @@ private fun AccountSwitcherPopup(
             }
         }
     }
-    Popup(
-        popupPositionProvider = remember(anchorGap) {
-            object : androidx.compose.ui.window.PopupPositionProvider {
-                override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect,
-                    windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                    popupContentSize: androidx.compose.ui.unit.IntSize): androidx.compose.ui.unit.IntOffset {
-                    // Aligned to the avatar's end edge: its right edge in LTR,
-                    // its left edge in RTL, where the avatar sits on the left.
-                    val endAligned = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl)
-                        anchorBounds.left else anchorBounds.right - popupContentSize.width
-                    val right = endAligned.coerceIn(0,
-                        (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                    val top = (anchorBounds.bottom + anchorGap).coerceAtMost(
-                        (windowSize.height - popupContentSize.height).coerceAtLeast(0))
-                    return androidx.compose.ui.unit.IntOffset(right, top)
-                }
+    val name = profileName?.takeIf { it.isNotBlank() }
+        ?: state.accountName?.takeIf { it.isNotBlank() } ?: accounts.firstOrNull()?.displayName.orEmpty()
+    val enabled = switching == null
+    val accent = palette.primaryText
+    Column(Modifier.fillMaxSize().background(palette.bg).statusBarsPadding().navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp)) {
+            androidx.compose.material3.IconButton(onClick = onBack, enabled = enabled,
+                modifier = Modifier.align(Alignment.CenterStart)) {
+                Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = palette.textPrimary)
             }
-        },
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-    ) {
-        Column(horizontalAlignment = Alignment.End) {
-            // Centred under the avatar, not merely near it. The popup is
-            // right-aligned to the 48dp anchor, so the avatar's centre is
-            // 24dp from its right edge; a 16dp pointer needs 16dp of inset
-            // (24 - 16/2). The old 17dp was measured against nothing.
-            androidx.compose.foundation.Canvas(Modifier.padding(end = 16.dp).width(16.dp).height(8.dp)) {
-                val pointer = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, size.height)
-                    lineTo(size.width / 2f, 0f)
-                    lineTo(size.width, size.height)
-                    close()
-                }
-                drawPath(pointer, palette.cardAlt)
-                drawLine(palette.border, Offset(0f, size.height), Offset(size.width / 2, 0f), 1.dp.toPx())
-                drawLine(palette.border, Offset(size.width / 2, 0f), Offset(size.width, size.height), 1.dp.toPx())
-            }
-            Column(
-                Modifier
-                    .width(popupWidth)
-                    .heightIn(max = popupHeight)
-                    .shadow(12.dp, RoundedCornerShape(26.dp), clip = false)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Brush.verticalGradient(listOf(palette.cardAlt, palette.card)))
-                    .border(1.dp, Brush.verticalGradient(listOf(palette.textSecondary.copy(alpha = 0.55f), palette.border)),
-                        RoundedCornerShape(26.dp))
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
-            ) {
-                // Header: the active account.
-                val closeSwitcherLabel = stringResource(R.string.mail_box_close_switcher)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .clickable(onClickLabel = closeSwitcherLabel, onClick = onDismiss)
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AccountPhoto(accountPhoto, displayedAddress.orEmpty(), displayedAddress, 38.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            displayedAddress ?: "GrapMail",
-                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(stringResource(R.string.mail_box_grapmail_account), fontSize = 11.sp, color = palette.textSecondary)
+            Text("GrapMail", Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+                color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        }
+        Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(134.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .17f), Color.Transparent),
+                        radius = 118.dp.toPx()), radius = 118.dp.toPx())
+                    val trail = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * .15f, size.height * .66f)
+                        cubicTo(size.width * .35f, size.height * .32f, size.width * .38f,
+                            size.height * .59f, center.x, center.y)
                     }
-                    Icon(GrapGlyph.Collapse.vector, null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                    drawPath(trail, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-
-                accounts.forEach { account ->
-                    val active = account.address.equals(displayedAddress, ignoreCase = true)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(if (active) palette.successChipBg else Color.Transparent)
-                            .then(if (active) Modifier.border(1.dp, palette.successInk, RoundedCornerShape(17.dp)) else Modifier)
-                            .clickable { if (active) onDismiss() else onSwitch(account.address) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AccountPhoto(if (active) accountPhoto else savedPhotos[account.id],
-                            account.address, account.address, 32.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            account.address,
-                            fontSize = 14.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            color = palette.textPrimary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (active) {
-                            Icon(GrapGlyph.Check.vector, stringResource(R.string.mail_box_active_account), tint = palette.successInk, modifier = Modifier.size(18.dp))
-                        } else {
-                            val unread = unreads[account.address]
-                            if (unread != null && unread > 0) {
-                                Text(
-                                    if (unread >= 100) "99+" else unread.toString(),
-                                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                                    color = palette.textPrimary,
-                                    modifier = Modifier.clip(RoundedCornerShape(50))
-                                        .background(palette.softFill)
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.gm_tile_plane),
+                    null, Modifier.align(Alignment.CenterEnd).padding(end = 14.dp, bottom = 42.dp).width(100.dp))
+                AccountPhoto(accountPhoto, name, displayedAddress, 102.dp)
+            }
+            if (name.isNotBlank() && name != displayedAddress) Text(name, color = palette.textPrimary,
+                fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(displayedAddress.orEmpty(), color = palette.textSecondary, fontSize = 15.sp)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.clip(CircleShape).border(1.dp, accent, CircleShape).clickable(enabled, onClick = onProfile)
+                .heightIn(min = 48.dp).padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(GrapGlyph.Account.vector, null, Modifier.size(21.dp), tint = accent)
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.mail_hub_profile), color = accent, fontWeight = FontWeight.Medium)
+            }
+            Text(stringResource(if (accounts.size > 1) R.string.mail_hub_switch else R.string.mail_box_account),
+                Modifier.align(Alignment.Start).padding(start = 8.dp, top = 28.dp, bottom = 12.dp),
+                color = accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            if (failed) Text(stringResource(R.string.mail_hub_failed), color = palette.error)
+            HubGroup {
+                accounts.drop(1).forEach { account ->
+                    androidx.compose.runtime.key(account.id) {
+                        Row(Modifier.fillMaxWidth().clickable(enabled) {
+                            if (switching != null) return@clickable
+                            failed = false
+                            switching = account.id
+                            vm.switchAccount(account.address, { switching = null; failed = true }, onSwitched)
+                        }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AccountPhoto(savedPhotos[account.id], account.displayName, account.address, 38.dp)
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                if (account.displayName.isNotBlank() && account.displayName != account.address)
+                                    Text(account.displayName, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                Text(account.address, fontSize = 14.sp, color = palette.textSecondary)
                             }
+                            unreads[account.address]?.takeIf { it > 0 }?.let {
+                                Text(if (it > 99) "99+" else it.toString(), Modifier.padding(end = 8.dp),
+                                    fontSize = 13.sp, color = accent)
+                            }
+                            if (switching == account.id) androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else Icon(GrapGlyph.SwapVertical.vector, null, Modifier.size(22.dp).rotate(90f), tint = accent)
                         }
+                        HubRule()
                     }
                 }
-
-                Row(
-                    Modifier.fillMaxWidth().clickable { onAddAccount() }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape)
-                            .background(palette.primarySolid.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(GrapGlyph.Add.vector, null, tint = palette.primarySolid, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.mail_box_add_account), fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        color = palette.textPrimary)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-
-                SwitcherActionRow(GrapGlyph.Account.vector, stringResource(R.string.mail_box_profile)) { onProfile() }
-                SwitcherActionRow(GrapGlyph.Settings.vector, stringResource(R.string.mail_drawer_settings)) { onSettings() }
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.error.copy(alpha = 0.11f))
-                        .clickable { onSignOut() }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(GrapGlyph.SignOut.vector, null, tint = palette.error, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.mail_box_sign_out), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.error)
-                }
+                HubAction(GrapGlyph.Add, R.string.mail_box_add_account, enabled, onAddAccount)
+                HubRule()
+                HubAction(GrapGlyph.AddCircle, R.string.mail_hub_create, enabled, onCreateAccount)
+            }
+            Spacer(Modifier.height(16.dp))
+            HubGroup {
+                HubAction(GrapGlyph.Settings, R.string.mail_drawer_settings, enabled, onSettings)
+                HubRule()
+                HubAction(GrapGlyph.SignOut, R.string.mail_box_sign_out, enabled, onSignOut, destructive = true)
             }
         }
-
     }
 }
 
 @Composable
-private fun SwitcherActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun HubGroup(content: @Composable () -> Unit) {
     val palette = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = palette.textPrimary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        GMCompactLabel(label, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
-        Icon(GrapGlyph.Chevron.vector, null, tint = palette.textSecondary,
-            modifier = Modifier.size(18.dp))
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(palette.card).border(1.dp, palette.border, shape)) {
+        content()
+    }
+}
+
+@Composable
+private fun HubRule() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(LocalPalette.current.border))
+}
+
+@Composable
+private fun HubAction(icon: GrapGlyph, label: Int, enabled: Boolean, onClick: () -> Unit, destructive: Boolean = false) {
+    val palette = LocalPalette.current
+    Row(Modifier.fillMaxWidth().clickable(enabled, onClick = onClick).heightIn(min = 56.dp)
+        .padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon.vector, null, Modifier.size(24.dp), tint = if (destructive) palette.error else palette.primaryText)
+        Text(stringResource(label), Modifier.weight(1f).padding(horizontal = 16.dp), fontSize = 16.sp,
+            color = if (destructive) palette.error else palette.textPrimary)
+        if (!destructive) Icon(GrapGlyph.Chevron.vector, null, Modifier.size(18.dp), tint = palette.textSecondary)
     }
 }
 

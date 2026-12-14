@@ -110,7 +110,7 @@ struct RootView: View {
         // The per-account mute: one signed-in account's alerts silenced on
         // this device. Hangs off mailSettings like the per-scope row beside it.
         case perAccountNotifications
-        case accountProfile, accountPrivacy, mailSupport
+        case accountHub, accountProfile, accountPrivacy, mailSupport
         // The web's `/mail/account/connections/<product>`: one linked app in
         // full. The product rides as a route payload, mirroring the encoded
         // path segment on the web and Android.
@@ -594,7 +594,7 @@ struct RootView: View {
                 GM.bg.ignoresSafeArea()
             } else {
                 WelcomeView(
-                    onCreateAccount: { path.append(.stepName) },
+                    onCreateAccount: { startRegistration() },
                     onSignIn: { path.append(signInRoute()) }
                 )
             }
@@ -659,7 +659,7 @@ struct RootView: View {
 
                 case .welcome:
                     WelcomeView(
-                        onCreateAccount: { path.append(.stepName) },
+                        onCreateAccount: { startRegistration() },
                         onSignIn: { path.append(signInRoute()) }
                     )
                 case .signIn:
@@ -667,7 +667,7 @@ struct RootView: View {
                         model: recovery,
                         onSignedIn: { _ in enterMailbox() },
                         onBack: { path.removeLast() },
-                        onSignUp: { path.append(.stepName) },
+                        onSignUp: { startRegistration() },
                         onForgotPassword: { path.append(.forgotPassword) },
                         onNeedSecondFactor: { path.append(.twoFactor) },
                         onNeedEmailVerification: { path.append(.emailVerification) },
@@ -1088,10 +1088,14 @@ struct RootView: View {
                         // 2026-11-18 reorder): finish the wizard. If the auto
                         // sign-in did not land, send the person to sign-in with
                         // the address filled in instead of into a dead flow.
-                        if SessionStore.hasValidSession {
+                        if SessionStore.hasValidSession,
+                           SessionStore.address?.caseInsensitiveCompare(address) == .orderedSame {
                             // Optional: add a recovery email now (Skip for now
                             // continues). Account Security keeps reminding.
-                            path.append(.recoveryEmailSignup(address: address, name: name))
+                            e2e.clearForSignOut()
+                            inlineMail = nil
+                            signedInModels.reset()
+                            path = [.recoveryEmailSignup(address: address, name: name)]
                         } else {
                             recovery.prefillIdentifier = address
                             path.append(.signIn)
@@ -1143,6 +1147,11 @@ struct RootView: View {
             default:
                 mailDestination(route)
         }
+    }
+
+    private func startRegistration() {
+        model.update { $0 = SignUpModel.UiState() }
+        path.append(.stepName)
     }
 
     private func enterMailbox() {
@@ -1362,17 +1371,13 @@ struct RootView: View {
                                     onLabels: { path.append(.mailLabels) },
                                     onScreener: { path.append(.mailScreener) },
                                     onSubscriptions: { path.append(.mailSubscriptions) },
-                                    onProfile: { path.append(.accountProfile) },
+                                    onAccount: { path.append(.accountHub) },
                                     onSettings: { path.append(.mailSettings) },
                                     onSecurity: { path.append(.security) },
                                     onHelp: openSupport,
                                     onContacts: { path.append(.mailContacts) },
                                     onFiles: { path.append(.mailFiles) },
                                     onSignOut: signOutOfMailbox,
-                                    onAddAccount: { path.append(.signIn) },
-                                    onSwitchAccount: { address in
-                                        if SessionStore.switchTo(address) { enterMailbox() }
-                                    },
                                     accountPhoto: account.state.avatar,
                                     openRowID: wide ? inlineMail?.id : nil,
                                     onReply: { message in
@@ -1499,6 +1504,26 @@ struct RootView: View {
                 case let .mailAttachment(id):
                     AttachmentPreviewView(vm: mail, attachmentId: id,
                                           onBack: { path.removeLast() })
+                case .accountHub:
+                    AccountSwitcher(
+                        mail: mail, profile: account,
+                        onClose: { path.removeLast() },
+                        onSwitch: { address in
+                            guard SessionStore.switchTo(address) else { return false }
+                            enterMailbox()
+                            return true
+                        },
+                        onAdd: {
+                            recovery.clearSignInChallenge()
+                            recovery.identifier = ""
+                            recovery.prefillIdentifier = nil
+                            path.append(.signIn)
+                        },
+                        onCreate: { startRegistration() },
+                        onProfile: { path.append(.accountProfile) },
+                        onSettings: { path.append(.mailSettings) },
+                        onSignOut: signOutOfMailbox
+                    )
                 case .mailSettings:
                     MailSettingsView(
                         vm: mail, profile: account,

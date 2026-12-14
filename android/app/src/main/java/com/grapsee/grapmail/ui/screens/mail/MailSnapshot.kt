@@ -747,7 +747,7 @@ private fun liveHomeFrame(vm: MailboxViewModel) {
         onOpenThread = { _, _, _ -> },
         onCompose = {},
         onOpenDraft = {},
-        onProfile = {},
+        onAccount = {},
         onSettings = {},
         onSecurity = {},
         onHelp = {},
@@ -758,7 +758,6 @@ private fun liveHomeFrame(vm: MailboxViewModel) {
         onSubscriptions = {},
         onScheduled = {},
         onSignOut = {},
-        onAddAccount = {},
     )
 }
 
@@ -782,10 +781,8 @@ private fun listFrame(
     Box(Modifier.fillMaxSize().background(palette.bg)) {
         Column(Modifier.fillMaxSize()) {
             MailTopBar(
-                onMenu = {}, onProfile = {}, accountName = "Amira Rahman",
-                accountAddress = "amira@grapmail.com", onSettings = {}, onSignOut = {},
-                loadUnreads = { emptyMap() },
-                onSwitchAccount = {}, onAddAccount = {},
+                onMenu = {}, onAccount = {}, accountName = "Amira Rahman",
+                accountAddress = "amira@grapmail.com",
             ) {
                 SearchField(query = "", onQuery = {}, onFilter = {}, filterActive = false,
                     onAdvanced = {}, advActive = false)
