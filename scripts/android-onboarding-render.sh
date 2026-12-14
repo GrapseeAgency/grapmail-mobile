@@ -3,8 +3,12 @@ set -euo pipefail
 
 python=${1:?Provide Python with Pillow installed}
 package=com.grapsee.grapmail
-adb shell wm size 320x740
-adb shell wm density 160
+# No wm size/density override: resizing the virtual display at runtime
+# leaves the WebView's composited surface presenting only its backdrop
+# on this emulator (probe: renderer.calls>0, caption in DOM, screen
+# shows uniform background). The skin's native geometry captures fine.
+# adb shell wm size 320x740
+# adb shell wm density 160
 adb shell cmd uimode night yes
 adb shell 'settings put secure theme_customization_overlay_packages "{\"android.theme.customization.system_palette\":\"e5c500\",\"android.theme.customization.theme_style\":\"VIBRANT\",\"android.theme.customization.color_source\":\"preset\"}"'
 mkdir -p screenshots-release
