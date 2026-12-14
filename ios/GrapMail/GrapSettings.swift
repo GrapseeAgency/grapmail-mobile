@@ -265,9 +265,13 @@ struct SettingsSheet<Content: View>: View {
     var scroll = true
     @ViewBuilder var content: Content
 
+    @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.dynamicTypeSize) private var textSize
+    private var compact: Bool { !scroll && (heightClass == .compact || textSize.isAccessibilitySize) }
+
     private var page: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SettingsArtHeader(title: title, art: art)
+            if !compact { SettingsArtHeader(title: title, art: art) }
             content
         }.padding(.horizontal, 14).padding(.bottom, 24)
     }
@@ -278,7 +282,7 @@ struct SettingsSheet<Content: View>: View {
                 Button(action: onBack) {
                     GrapSymbol(.back, size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Back")
-                Text("GrapMail").gmFont(17, .bold)
+                Text(compact ? title : "GrapMail").gmFont(17, .bold)
                 Spacer()
             }.padding(.horizontal, 8).padding(.vertical, 5)
             GMOfflineBanner()

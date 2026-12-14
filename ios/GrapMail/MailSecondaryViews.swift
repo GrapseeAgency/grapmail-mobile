@@ -307,12 +307,17 @@ struct LabelCreateView: View {
     @State private var saving = false
 
     var body: some View {
-        MailScaffold(title: editing == nil ? String(localized: "New label") : String(localized: "Edit label"), onBack: onDone) {
-            // Scrolls once large text or a landscape phone with the keyboard up
-            // makes the form taller than the window; content stays at the top,
-            // where the trailing Spacer used to hold it.
-            ScrollView(.vertical) {
+        SettingsSheet(title: editing == nil ? "New label" : "Edit label", art: "labels", onBack: onDone) {
+            SettingsPanel {
                 VStack(alignment: .leading, spacing: 16) {
+                    if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        HStack(spacing: 8) {
+                            Circle().fill(labelSwatch(colour)).frame(width: 12, height: 12)
+                            Text(name).gmFont(15, .semibold).foregroundColor(GM.textPrimary)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(labelSwatch(colour).opacity(0.13), in: RoundedRectangle(cornerRadius: 12))
+                    }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Name").gmFont(12, .bold)
                             .foregroundColor(GM.textTertiary)
@@ -375,12 +380,8 @@ struct LabelCreateView: View {
                             vm.createLabel(name: trimmed, colour: colour, then: complete)
                         }
                     }
-                    Spacer()
                 }
-                .padding(20)
-                .secondaryColumn(GMLayout.form)
             }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 }
@@ -1246,8 +1247,8 @@ struct PerAccountNotificationsView: View {
     @Environment(\.dynamicTypeSize) private var dts
 
     var body: some View {
-        MailScaffold(title: String(localized: "Per-account notifications"), onBack: onBack) {
-            ScrollView {
+        SettingsSheet(title: "Per-account notifications", art: "accounts", onBack: onBack) {
+            SettingsPanel {
                 VStack(alignment: .leading, spacing: 14) {
                     if !loaded {
                         Text("Checking…")
@@ -1269,8 +1270,6 @@ struct PerAccountNotificationsView: View {
                         .gmFont(12).foregroundColor(GM.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(20)
-                .secondaryColumn(GMLayout.form)
             }
         }
         .task { load() }
@@ -1463,10 +1462,8 @@ struct ScreenerView: View {
     let onOpenQueue: () -> Void
 
     var body: some View {
-        MailScaffold(title: String(localized: "Screener"), onBack: onBack) {
-            // Scrolls once large text makes the screen taller than the window;
-            // content stays at the top, where the trailing Spacer held it.
-            ScrollView(.vertical) {
+        SettingsSheet(title: "Screener", art: "screener", onBack: onBack) {
+            SettingsPanel {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Mail from senders you have not approved waits in a queue instead of reaching the inbox. The queue is a real folder, so a mail in it is not lost — it is held.")
                         .gmFont(14).foregroundColor(GM.textSecondary)
@@ -1513,10 +1510,7 @@ struct ScreenerView: View {
                     }
 
                     GradientButton(title: String(localized: "Open the queue"), action: onOpenQueue)
-                    Spacer()
                 }
-                .padding(20)
-                .secondaryColumn(GMLayout.form)
             }
         }
         .task { vm.loadScreener() }

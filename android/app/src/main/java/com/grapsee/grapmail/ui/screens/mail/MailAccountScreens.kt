@@ -106,7 +106,7 @@ private fun ListRow(text: String, onRemove: () -> Unit, testTag: String) {
         Text(text, fontSize = 15.sp, color = palette.textPrimary,
             modifier = Modifier.weight(1f))
         Icon(GrapGlyph.Trash.vector, stringResource(R.string.mail_common_remove), tint = palette.textTertiary,
-            modifier = Modifier.size(20.dp).clickable(onClick = onRemove))
+            modifier = Modifier.size(48.dp).clickable(onClick = onRemove).padding(14.dp))
     }
 }
 
@@ -174,20 +174,18 @@ fun NotesScreen(vm: ProfileViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var draft by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.load() }
-    MailScaffold(stringResource(R.string.mail_notes_notes), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_notes_notes, R.drawable.gm_detail_notes, onBack) {
+        SettingsPanel {
             state.note?.let { NoteLine(it, state.noteIsBad) }
             AddRow(stringResource(R.string.mail_notes_write_note), draft, { draft = it }, {
                 val list = state.profile?.settings?.notes ?: return@AddRow
                 vm.saveSettings(ProfileSettingsPatch(notes = listOf(draft.trim()) + list))
                 draft = ""
-            }, state.busy, "gm-add-note")
-            Text(stringResource(R.string.mail_notes_notes_stored_account_not), fontSize = 12.sp, color = palette.textTertiary,
+            }, state.busy || state.loading, "gm-add-note")
+            Text(stringResource(R.string.mail_notes_notes_stored_account_not), fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary,
                 modifier = Modifier.padding(vertical = 6.dp))
+        }
+        SettingsPanel {
             val notes = state.profile?.settings?.notes
             when {
                 state.profile == null && state.loading ->
@@ -206,10 +204,11 @@ fun NotesScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                 notes != null && notes.isEmpty() ->
                     Text(stringResource(R.string.mail_notes_nothing_kept_here_yet), fontSize = 14.sp, color = palette.textTertiary,
                         modifier = Modifier.padding(vertical = 16.dp))
-                notes != null -> notes.forEach { note ->
+                notes != null -> notes.forEachIndexed { index, note ->
+                    if (index > 0) androidx.compose.material3.HorizontalDivider(color = palette.borderSoft)
                     ListRow(note, {
-                        vm.saveSettings(ProfileSettingsPatch(
-                            notes = notes.filter { it != note }))
+                        if (!state.busy) vm.saveSettings(ProfileSettingsPatch(
+                            notes = notes.filterIndexed { position, _ -> position != index }))
                     }, "gm-note-row")
                 }
             }
@@ -231,21 +230,19 @@ fun TasksScreen(vm: ProfileViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var draft by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.load() }
-    MailScaffold(stringResource(R.string.mail_tasks_tasks), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_tasks_tasks, R.drawable.gm_detail_tasks, onBack) {
+        SettingsPanel {
             state.note?.let { NoteLine(it, state.noteIsBad) }
             AddRow(stringResource(R.string.mail_tasks_add_task), draft, { draft = it }, {
                 val list = state.profile?.settings?.tasks ?: return@AddRow
                 vm.saveSettings(ProfileSettingsPatch(tasks = list + draft.trim()))
                 draft = ""
-            }, state.busy, "gm-add-task")
+            }, state.busy || state.loading, "gm-add-task")
             Text(stringResource(R.string.mail_tasks_ticking_task_removes_list),
-                fontSize = 12.sp, color = palette.textTertiary,
+                fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary,
                 modifier = Modifier.padding(vertical = 6.dp))
+        }
+        SettingsPanel {
             val tasks = state.profile?.settings?.tasks
             when {
                 state.profile == null && state.loading ->
@@ -262,11 +259,12 @@ fun TasksScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                 tasks != null && tasks.isEmpty() ->
                     Text(stringResource(R.string.mail_tasks_no_tasks_account), fontSize = 14.sp, color = palette.textTertiary,
                         modifier = Modifier.padding(vertical = 16.dp))
-                tasks != null -> tasks.forEach { task ->
+                tasks != null -> tasks.forEachIndexed { index, task ->
+                    if (index > 0) androidx.compose.material3.HorizontalDivider(color = palette.borderSoft)
                     Row(Modifier.fillMaxWidth().testTag("gm-task-row")
-                        .clickable {
+                        .clickable(enabled = !state.busy) {
                             vm.saveSettings(ProfileSettingsPatch(
-                                tasks = tasks.filter { it != task }))
+                                tasks = tasks.filterIndexed { position, _ -> position != index }))
                         }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
@@ -840,12 +838,8 @@ fun ConnectionDetailScreen(vm: ProfileViewModel, product: String, onBack: () -> 
     LaunchedEffect(Unit) { vm.load() }
     val connected = state.profile?.connections ?: emptyList()
     val entry = connected.firstOrNull { it.product.lowercase() == product.lowercase() }
-    MailScaffold(product, onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
+    SettingsFrame(product, R.drawable.gm_detail_access, onBack) {
+        SettingsPanel {
             // The unread shape FIRST: an entry missing because the profile has
             // not been read is not an entry that is absent. Showing "not
             // connected" during the read would be the invention this whole
@@ -856,7 +850,7 @@ fun ConnectionDetailScreen(vm: ProfileViewModel, product: String, onBack: () -> 
                     fontSize = 14.sp, color = palette.textTertiary,
                     modifier = Modifier.padding(vertical = 16.dp)
                         .testTag("gm-connection-detail-read"))
-                return@Column
+                return@SettingsPanel
             }
             state.note?.let { NoteLine(it, state.noteIsBad) }
             Spacer(Modifier.height(8.dp))
@@ -891,7 +885,7 @@ fun ConnectionDetailScreen(vm: ProfileViewModel, product: String, onBack: () -> 
                         .background(palette.softFill, RoundedCornerShape(12.dp))
                         .padding(14.dp).testTag("gm-connection-not-linked"))
                 Spacer(Modifier.height(24.dp))
-                return@Column
+                return@SettingsPanel
             }
             Spacer(Modifier.height(18.dp))
             Column(Modifier.fillMaxWidth()

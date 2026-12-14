@@ -133,7 +133,7 @@ struct SubscriptionsView: View {
     @ScaledMetric(relativeTo: .body) private var noOfferSheetHeight: CGFloat = 160
 
     var body: some View {
-        MailScaffold(title: String(localized: "Subscriptions"), onBack: onBack) {
+        SettingsSheet(title: "Subscriptions", art: "subscriptions", onBack: onBack, scroll: loaded && !failed) {
             // First read and a failed read use the shared states, outside the
             // scroll view (they size themselves).
             if failed {
@@ -145,7 +145,7 @@ struct SubscriptionsView: View {
                     .gmMaxWidth(GMLayout.readable)
                     .accessibilityIdentifier("gm-subs-reading")
             } else {
-            ScrollView {
+            SettingsPanel {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Senders that keep mailing this account, with a way to stop each one.")
                         .gmFont(13).lineSpacing(5)
@@ -173,10 +173,6 @@ struct SubscriptionsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer().frame(height: 24)
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, landscape, Mac): keep the reading column
-                // comfortable instead of stretching rows across the window.
-                .gmMaxWidth(GMLayout.readable)
             }
             }
         }

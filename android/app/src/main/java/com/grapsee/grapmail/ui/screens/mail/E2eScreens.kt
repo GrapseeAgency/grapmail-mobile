@@ -1,5 +1,8 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
 import com.grapsee.grapmail.ui.components.GMLayout
@@ -200,11 +203,8 @@ fun E2eStatusScreen(vm: E2eViewModel, onBack: () -> Unit, onSetup: () -> Unit,
             },
         )
     }
-    MailScaffold(stringResource(R.string.mail_e2e_encryption), onBack, maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Spacer(Modifier.height(8.dp))
+    SettingsFrame(R.string.mail_e2e_encryption, R.drawable.gm_detail_encryption, onBack, scroll = false) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
             when (state.available) {
                 null -> Text(stringResource(R.string.mail_e2e_checking_device), fontSize = 14.sp, color = palette.textTertiary,
                     modifier = Modifier.padding(vertical = 16.dp).testTag("gm-e2e-probing"))
@@ -324,8 +324,8 @@ fun E2eSetupScreen(vm: E2eViewModel, onBack: () -> Unit) {
     var passphrase by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var publishOnSetup by remember { mutableStateOf(true) }
-    MailScaffold(stringResource(R.string.mail_e2e_create_key), onBack, maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_e2e_create_key, R.drawable.gm_detail_encryption, onBack) {
+        SettingsPanel {
             state.note?.let { E2eNote(it, state.noteIsBad); Spacer(Modifier.height(10.dp)) }
             E2eLede(stringResource(R.string.mail_e2e_key_made_here_device))
             Text(stringResource(R.string.mail_e2e_there_no_way_recover), fontSize = 13.sp,
@@ -370,9 +370,9 @@ fun E2eSetupScreen(vm: E2eViewModel, onBack: () -> Unit) {
 fun E2eUnlockScreen(vm: E2eViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var phrase by remember { mutableStateOf("") }
-    MailScaffold(stringResource(R.string.mail_e2e_unlock_key), onBack, maxContentWidth = GMLayout.Form) {
+    SettingsFrame(R.string.mail_e2e_unlock_key, R.drawable.gm_detail_encryption, onBack) {
         // Scrolls, so Unlock stays reachable above the keyboard in a short window.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        SettingsPanel {
             state.note?.let { E2eNote(it, state.noteIsBad); Spacer(Modifier.height(10.dp)) }
             E2eLede(stringResource(R.string.mail_e2e_passphrase_decrypts_key_device))
             Spacer(Modifier.height(14.dp))
@@ -409,14 +409,12 @@ fun E2eUnlockScreen(vm: E2eViewModel, onBack: () -> Unit) {
 fun E2eDetailsScreen(vm: E2eViewModel, onBack: () -> Unit) {
     val palette = LocalPalette.current
     val state by vm.state.collectAsStateWithLifecycle()
-    MailScaffold(stringResource(R.string.mail_e2e_devices_key), onBack, maxContentWidth = GMLayout.Form) {
+    SettingsFrame(R.string.mail_e2e_devices_key, R.drawable.gm_detail_security, onBack) {
         // Top-anchored like every other detail screen (subscriptions, the
         // connection page): Arrangement.Center stranded the whole record in
         // the screen's middle with a dead band under the toolbar -- frame
         // 104's photograph. Centering belongs to status cards, not tables.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        ) {
+        SettingsPanel {
             E2eLede(stringResource(R.string.mail_e2e_read_fingerprint_aloud_send))
             Spacer(Modifier.height(10.dp))
             E2eRow(stringResource(R.string.mail_e2e_fingerprint), fingerprintBlock(state.fingerprint ?: "-"))
@@ -437,24 +435,21 @@ fun E2ePublishScreen(vm: E2eViewModel, onBack: () -> Unit) {
     val palette = LocalPalette.current
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadPublished() }
-    MailScaffold(stringResource(R.string.mail_e2e_who_can_find_key), onBack, maxContentWidth = GMLayout.Form) {
-        com.grapsee.grapmail.ui.components.OfflineBanner()
+    SettingsFrame(R.string.mail_e2e_who_can_find_key, R.drawable.gm_detail_access, onBack, scroll = state.publishedLoaded && (state.publishedError == null || state.published != null)) {
         // First read and a failed read use the shared states; the failure
         // keeps the server's own sentence and adds the way back.
         if (!state.publishedLoaded) {
             com.grapsee.grapmail.ui.components.DetailSkeleton(
                 Modifier.testTag("gm-e2e-publish-checking"),
                 label = stringResource(R.string.mail_e2e_checking))
-            return@MailScaffold
+            return@SettingsFrame
         }
         if (state.publishedError != null && state.published == null) {
             com.grapsee.grapmail.ui.components.ErrorState(onRetry = { vm.loadPublished() },
                 message = state.publishedError)
-            return@MailScaffold
+            return@SettingsFrame
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
+        SettingsPanel {
             state.note?.let { E2eNote(it, state.noteIsBad); Spacer(Modifier.height(10.dp)) }
             if (!state.publishedLoaded) {
                 Text(stringResource(R.string.mail_e2e_checking), fontSize = 13.sp, color = palette.textTertiary,
@@ -504,9 +499,9 @@ fun E2ePassphraseScreen(vm: E2eViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var oldPhrase by remember { mutableStateOf("") }
     var newPhrase by remember { mutableStateOf("") }
-    MailScaffold(stringResource(R.string.mail_e2e_change_your_passphrase), onBack, maxContentWidth = GMLayout.Form) {
+    SettingsFrame(R.string.mail_e2e_change_your_passphrase, R.drawable.gm_detail_security, onBack) {
         // Scrolls, so the button stays reachable above the keyboard in a short window.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        SettingsPanel {
             state.note?.let { E2eNote(it, state.noteIsBad); Spacer(Modifier.height(10.dp)) }
             E2eLede(stringResource(R.string.mail_e2e_re_locks_same_key))
             Spacer(Modifier.height(14.dp))
@@ -534,10 +529,8 @@ fun E2eRemoveScreen(vm: E2eViewModel, onBack: () -> Unit) {
     val palette = LocalPalette.current
     val state by vm.state.collectAsStateWithLifecycle()
     var confirmRemove by remember { mutableStateOf(false) }
-    MailScaffold(stringResource(R.string.mail_e2e_remove_key_from_device), onBack, maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        ) {
+    SettingsFrame(R.string.mail_e2e_remove_key_from_device, R.drawable.gm_detail_data, onBack) {
+        SettingsPanel {
             state.note?.let { E2eNote(it, state.noteIsBad); Spacer(Modifier.height(10.dp)) }
             // The warning is the consequence, stated before the tap, in the
             // web's own words. Not a scare line: permanent and everywhere.
@@ -573,8 +566,8 @@ fun E2eRecipientsScreen(vm: E2eViewModel, onBack: () -> Unit, onCompose: () -> U
     val state by vm.state.collectAsStateWithLifecycle()
     var draft by remember { mutableStateOf("") }
     val stacked = gmPrefersStackedRows()
-    MailScaffold(stringResource(R.string.mail_e2e_recipient_keys), onBack, maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_e2e_recipient_keys, R.drawable.gm_detail_access, onBack) {
+        SettingsPanel {
             E2eLede(stringResource(R.string.mail_e2e_check_people_about_write))
             Spacer(Modifier.height(8.dp))
             // At large text the field gets the full width and Check goes under it.
@@ -696,8 +689,8 @@ private fun RecoveryRestoreDialog(vm: E2eViewModel, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        MailScaffold(stringResource(R.string.mail_e2e_restore_key), onClose, maxContentWidth = GMLayout.Form) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        SettingsFrame(R.string.mail_e2e_restore_key, R.drawable.gm_detail_encryption, onClose) {
+            SettingsPanel {
                 state.note?.let { E2eNote(it, state.noteIsBad); Spacer(Modifier.height(10.dp)) }
                 E2eLede(stringResource(R.string.mail_e2e_enter_recovery_key_saved))
                 Spacer(Modifier.height(12.dp))

@@ -233,123 +233,111 @@ struct E2eStatusScreen: View {
     @State private var confirmRemoveKit = false
 
     var body: some View {
-        MailScaffold(title: String(localized: "Encryption", comment: "Screen title (end-to-end encryption status screen)"), onBack: onBack) {
-            GeometryReader { g in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: 0)
-                    switch vm.state.available {
-                    case nil:
-                        Text("Checking this device…")
-                            .gmFont(14).foregroundColor(GM.textTertiary)
-                            .padding(.vertical, 16)
-                            .accessibilityIdentifier("gm-e2e-probing")
-                    case false:
-                        E2eCard(String(localized: "Encryption is not available on this device", comment: "Card title (end-to-end encryption status screen)")) {
-                            HStack(alignment: .top, spacing: 12) {
-                                GrapInterfaceIcon("exclamationmark.triangle")
-                                    .gmFont(16).foregroundColor(GM.error)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    E2eLede(vm.state.unavailableReason ?? "")
-                                    E2eLede(String(localized: "Nothing is wrong with your account. Your mail is unaffected; it simply cannot be encrypted from here.", comment: "Explanatory paragraph (end-to-end encryption status screen)"))
-                                }
+        SettingsSheet(title: "Encryption", art: "encryption", onBack: onBack) {
+            VStack(alignment: .leading, spacing: 0) {
+                switch vm.state.available {
+                case nil:
+                    Text("Checking this device…")
+                        .gmFont(14).foregroundColor(GM.textTertiary)
+                        .padding(.vertical, 16)
+                        .accessibilityIdentifier("gm-e2e-probing")
+                case false:
+                    E2eCard(String(localized: "Encryption is not available on this device", comment: "Card title (end-to-end encryption status screen)")) {
+                        HStack(alignment: .top, spacing: 12) {
+                            GrapInterfaceIcon("exclamationmark.triangle")
+                                .gmFont(16).foregroundColor(GM.error)
+                            VStack(alignment: .leading, spacing: 0) {
+                                E2eLede(vm.state.unavailableReason ?? "")
+                                E2eLede(String(localized: "Nothing is wrong with your account. Your mail is unaffected; it simply cannot be encrypted from here.", comment: "Explanatory paragraph (end-to-end encryption status screen)"))
                             }
-                        }
-                    default:
-                        if let note = vm.state.note {
-                            E2eNote(text: note, bad: vm.state.noteIsBad)
-                            Spacer().frame(height: 10)
-                        }
-                        // The state card: one sentence, and the sentence is true.
-                        // The sentences come from functions, not local `let`s: a
-                        // ViewBuilder body takes expressions, and variable
-                        // declarations are not statements it accepts (CI).
-                        E2eCard(Self.headline(for: vm.state.state3),
-                                marker: "gm-e2e-state-\(vm.state.state3)") {
-                            HStack(alignment: .top, spacing: 12) {
-                                GrapInterfaceIcon(vm.state.state3 == "unlocked"
-                                      ? "checkmark.shield" : "lock")
-                                    .gmFont(16)
-                                    .foregroundColor(vm.state.state3 == "unlocked"
-                                                     ? GM.primarySolid : GM.textSecondary)
-                                VStack(alignment: .leading, spacing: 0) { E2eLede(Self.lede(for: vm.state.state3)) }
-                            }
-                            Spacer().frame(height: 12)
-                            switch vm.state.state3 {
-                            case "none":
-                                E2eButton(text: String(localized: "Create my key", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy,
-                                          marker: "gm-e2e-setup-open", onClick: onSetup)
-                            case "locked":
-                                E2eButton(text: String(localized: "Unlock", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy,
-                                          marker: "gm-e2e-unlock-open", onClick: onUnlock)
-                            default:
-                                E2eButton(text: String(localized: "Lock now", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
-                                          marker: "gm-e2e-lock", onClick: { vm.lock() })
-                            }
-                        }
-                        if vm.state.record == nil, vm.state.recoveryKitExists == true {
-                            Spacer().frame(height: 14)
-                            E2eCard(String(localized: "Restore your key from your recovery key", comment: "Card title (end-to-end encryption status screen)"), marker: "gm-e2e-restore-card") {
-                                E2eLede(String(localized: "A recovery kit for this account is stored, locked with your recovery key. Enter it to put your key back on this device and read your encrypted mail again.", comment: "Explanatory paragraph (end-to-end encryption status screen)"))
-                                Spacer().frame(height: 12)
-                                E2eButton(text: String(localized: "Use my recovery key", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy,
-                                          marker: "gm-e2e-restore-open", onClick: { showRestore = true })
-                            }
-                        }
-                        if vm.state.record != nil {
-                            Spacer().frame(height: 14)
-                            E2eCard(String(localized: "Recovery key", comment: "Card title (end-to-end encryption status screen)"), marker: "gm-e2e-recovery-card") {
-                                E2eLede(Self.recoveryLine(exists: vm.state.recoveryKitExists,
-                                                          createdAt: vm.state.recoveryKitCreatedAt))
-                                Spacer().frame(height: 12)
-                                if vm.state.recoveryKitExists != nil {
-                                    if vm.state.unlocked {
-                                        E2eButton(text: vm.state.recoveryKitExists == true ? String(localized: "Replace the recovery key", comment: "Button title (end-to-end encryption status screen)")
-                                                                                          : String(localized: "Create a recovery key", comment: "Button title (end-to-end encryption status screen)"),
-                                                  enabled: !vm.state.busy, quiet: vm.state.recoveryKitExists == true,
-                                                  marker: "gm-e2e-recovery-create", onClick: { vm.createRecoveryKey() })
-                                    } else {
-                                        E2eLede(vm.state.recoveryKitExists == true
-                                                ? String(localized: "Unlock your key to replace the recovery key.", comment: "End-to-end encryption recovery key card")
-                                                : String(localized: "Unlock your key to create the recovery key.", comment: "End-to-end encryption recovery key card"))
-                                    }
-                                }
-                                if vm.state.recoveryKitExists == true {
-                                    Spacer().frame(height: 8)
-                                    E2eButton(text: String(localized: "Remove the recovery key", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy, quiet: true,
-                                              marker: "gm-e2e-recovery-remove", onClick: { confirmRemoveKit = true })
-                                }
-                            }
-                            Spacer().frame(height: 14)
-                            E2eRow(label: String(localized: "Fingerprint", comment: "Key detail row label (end-to-end encryption status screen)"), value: e2eFingerprintBlock(vm.state.fingerprint ?? "-"))
-                            Spacer().frame(height: 8)
-                            E2eButton(text: String(localized: "Key details", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
-                                      marker: "gm-e2e-details-open", onClick: onDetails)
-                            Spacer().frame(height: 8)
-                            E2eButton(text: String(localized: "Who can find your key", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
-                                      marker: "gm-e2e-publish-open", onClick: onPublish)
-                            if vm.state.unlocked {
-                                Spacer().frame(height: 8)
-                                E2eButton(text: String(localized: "Change passphrase", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
-                                          marker: "gm-e2e-change-open", onClick: onChangePassphrase)
-                            }
-                            Spacer().frame(height: 8)
-                            E2eButton(text: String(localized: "Recipient keys", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
-                                      marker: "gm-e2e-recipients-open", onClick: onRecipients)
-                            Spacer().frame(height: 8)
-                            E2eButton(text: String(localized: "Remove the key from this device", comment: "Button title (end-to-end encryption status screen)"), enabled: true,
-                                      quiet: true, marker: "gm-e2e-remove-open", onClick: onRemove)
                         }
                     }
-                    Spacer().frame(height: 24)
-                    Spacer(minLength: 0)
+                default:
+                    if let note = vm.state.note {
+                        E2eNote(text: note, bad: vm.state.noteIsBad)
+                        Spacer().frame(height: 10)
+                    }
+                    // The state card: one sentence, and the sentence is true.
+                    // The sentences come from functions, not local `let`s: a
+                    // ViewBuilder body takes expressions, and variable
+                    // declarations are not statements it accepts (CI).
+                    E2eCard(Self.headline(for: vm.state.state3),
+                            marker: "gm-e2e-state-\(vm.state.state3)") {
+                        HStack(alignment: .top, spacing: 12) {
+                            GrapInterfaceIcon(vm.state.state3 == "unlocked"
+                                  ? "checkmark.shield" : "lock")
+                                .gmFont(16)
+                                .foregroundColor(vm.state.state3 == "unlocked"
+                                                 ? GM.primarySolid : GM.textSecondary)
+                            VStack(alignment: .leading, spacing: 0) { E2eLede(Self.lede(for: vm.state.state3)) }
+                        }
+                        Spacer().frame(height: 12)
+                        switch vm.state.state3 {
+                        case "none":
+                            E2eButton(text: String(localized: "Create my key", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy,
+                                      marker: "gm-e2e-setup-open", onClick: onSetup)
+                        case "locked":
+                            E2eButton(text: String(localized: "Unlock", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy,
+                                      marker: "gm-e2e-unlock-open", onClick: onUnlock)
+                        default:
+                            E2eButton(text: String(localized: "Lock now", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
+                                      marker: "gm-e2e-lock", onClick: { vm.lock() })
+                        }
+                    }
+                    if vm.state.record == nil, vm.state.recoveryKitExists == true {
+                        Spacer().frame(height: 14)
+                        E2eCard(String(localized: "Restore your key from your recovery key", comment: "Card title (end-to-end encryption status screen)"), marker: "gm-e2e-restore-card") {
+                            E2eLede(String(localized: "A recovery kit for this account is stored, locked with your recovery key. Enter it to put your key back on this device and read your encrypted mail again.", comment: "Explanatory paragraph (end-to-end encryption status screen)"))
+                            Spacer().frame(height: 12)
+                            E2eButton(text: String(localized: "Use my recovery key", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy,
+                                      marker: "gm-e2e-restore-open", onClick: { showRestore = true })
+                        }
+                    }
+                    if vm.state.record != nil {
+                        Spacer().frame(height: 14)
+                        E2eCard(String(localized: "Recovery key", comment: "Card title (end-to-end encryption status screen)"), marker: "gm-e2e-recovery-card") {
+                            E2eLede(Self.recoveryLine(exists: vm.state.recoveryKitExists,
+                                                      createdAt: vm.state.recoveryKitCreatedAt))
+                            Spacer().frame(height: 12)
+                            if vm.state.recoveryKitExists != nil {
+                                if vm.state.unlocked {
+                                    E2eButton(text: vm.state.recoveryKitExists == true ? String(localized: "Replace the recovery key", comment: "Button title (end-to-end encryption status screen)")
+                                                                                      : String(localized: "Create a recovery key", comment: "Button title (end-to-end encryption status screen)"),
+                                              enabled: !vm.state.busy, quiet: vm.state.recoveryKitExists == true,
+                                              marker: "gm-e2e-recovery-create", onClick: { vm.createRecoveryKey() })
+                                } else {
+                                    E2eLede(vm.state.recoveryKitExists == true
+                                            ? String(localized: "Unlock your key to replace the recovery key.", comment: "End-to-end encryption recovery key card")
+                                            : String(localized: "Unlock your key to create the recovery key.", comment: "End-to-end encryption recovery key card"))
+                                }
+                            }
+                            if vm.state.recoveryKitExists == true {
+                                Spacer().frame(height: 8)
+                                E2eButton(text: String(localized: "Remove the recovery key", comment: "Button title (end-to-end encryption status screen)"), enabled: !vm.state.busy, quiet: true,
+                                          marker: "gm-e2e-recovery-remove", onClick: { confirmRemoveKit = true })
+                            }
+                        }
+                        Spacer().frame(height: 14)
+                        E2eRow(label: String(localized: "Fingerprint", comment: "Key detail row label (end-to-end encryption status screen)"), value: e2eFingerprintBlock(vm.state.fingerprint ?? "-"))
+                        Spacer().frame(height: 8)
+                        E2eButton(text: String(localized: "Key details", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
+                                  marker: "gm-e2e-details-open", onClick: onDetails)
+                        Spacer().frame(height: 8)
+                        E2eButton(text: String(localized: "Who can find your key", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
+                                  marker: "gm-e2e-publish-open", onClick: onPublish)
+                        if vm.state.unlocked {
+                            Spacer().frame(height: 8)
+                            E2eButton(text: String(localized: "Change passphrase", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
+                                      marker: "gm-e2e-change-open", onClick: onChangePassphrase)
+                        }
+                        Spacer().frame(height: 8)
+                        E2eButton(text: String(localized: "Recipient keys", comment: "Button title (end-to-end encryption status screen)"), enabled: true, quiet: true,
+                                  marker: "gm-e2e-recipients-open", onClick: onRecipients)
+                        Spacer().frame(height: 8)
+                        E2eButton(text: String(localized: "Remove the key from this device", comment: "Button title (end-to-end encryption status screen)"), enabled: true,
+                                  quiet: true, marker: "gm-e2e-remove-open", onClick: onRemove)
+                    }
                 }
-                .frame(minHeight: g.size.height)
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Mac, Stage Manager): a column, not a
-                // banner. Wider than any phone, so phones are unchanged.
-                .gmMaxWidth(GMLayout.form)
-            }
             }
         }
         .task { vm.load() }
@@ -430,8 +418,8 @@ struct E2eSetupScreen: View {
     private var checkSide: CGFloat { min(check, 36) }
 
     var body: some View {
-        MailScaffold(title: String(localized: "Create your key", comment: "Screen title (end-to-end encryption setup screen)"), onBack: onBack) {
-            ScrollView {
+        SettingsSheet(title: "Create your key", art: "encryption", onBack: onBack) {
+            SettingsPanel {
                 VStack(alignment: .leading, spacing: 0) {
                     if let note = vm.state.note {
                         E2eNote(text: note, bad: vm.state.noteIsBad)
@@ -477,10 +465,7 @@ struct E2eSetupScreen: View {
                                                   publishOnSetup: publishOnSetup) })
                     Spacer().frame(height: 24)
                 }
-                .padding(.horizontal, 20)
-                .gmMaxWidth(GMLayout.form)
             }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 }
@@ -493,36 +478,31 @@ struct E2eUnlockScreen: View {
     @State private var phrase = ""
 
     var body: some View {
-        MailScaffold(title: String(localized: "Unlock your key", comment: "Screen title (end-to-end encryption unlock screen)"), onBack: onBack) {
-            // Scrolls in a short window (landscape, keyboard up, large text)
-            // so the Unlock button is always reachable; top-anchored as before.
-            ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let note = vm.state.note {
-                    E2eNote(text: note, bad: vm.state.noteIsBad)
-                    Spacer().frame(height: 10)
+        SettingsSheet(title: "Unlock your key", art: "encryption", onBack: onBack) {
+            SettingsPanel {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let note = vm.state.note {
+                        E2eNote(text: note, bad: vm.state.noteIsBad)
+                        Spacer().frame(height: 10)
+                    }
+                    E2eLede(String(localized: "Your passphrase decrypts the key on this device. It is never sent anywhere.", comment: "Explanatory paragraph (end-to-end encryption unlock screen)"))
+                    Spacer().frame(height: 14)
+                    AppTextField(title: String(localized: "Passphrase", comment: "Text field label (end-to-end encryption unlock screen)"), value: $phrase, isPassword: true)
+                    Spacer().frame(height: 16)
+                    E2eButton(text: vm.state.busy ? String(localized: "Unlocking…", comment: "Button title (end-to-end encryption unlock screen)") : String(localized: "Unlock", comment: "Button title (end-to-end encryption unlock screen)"),
+                              enabled: !vm.state.busy && !phrase.isEmpty,
+                              marker: "gm-e2e-unlock-submit",
+                              onClick: { vm.unlock(passphrase: phrase); phrase = "" })
+                    if vm.canBiometricUnlock {
+                        Spacer().frame(height: 10)
+                        E2eButton(text: String(localized: "Unlock with Face ID or Touch ID", comment: "Button title (end-to-end encryption unlock screen)"),
+                                  enabled: !vm.state.busy,
+                                  marker: "gm-e2e-unlock-biometric",
+                                  onClick: { vm.unlockWithBiometrics() })
+                    }
+                    Spacer().frame(height: 24)
                 }
-                E2eLede(String(localized: "Your passphrase decrypts the key on this device. It is never sent anywhere.", comment: "Explanatory paragraph (end-to-end encryption unlock screen)"))
-                Spacer().frame(height: 14)
-                AppTextField(title: String(localized: "Passphrase", comment: "Text field label (end-to-end encryption unlock screen)"), value: $phrase, isPassword: true)
-                Spacer().frame(height: 16)
-                E2eButton(text: vm.state.busy ? String(localized: "Unlocking…", comment: "Button title (end-to-end encryption unlock screen)") : String(localized: "Unlock", comment: "Button title (end-to-end encryption unlock screen)"),
-                          enabled: !vm.state.busy && !phrase.isEmpty,
-                          marker: "gm-e2e-unlock-submit",
-                          onClick: { vm.unlock(passphrase: phrase); phrase = "" })
-                if vm.canBiometricUnlock {
-                    Spacer().frame(height: 10)
-                    E2eButton(text: String(localized: "Unlock with Face ID or Touch ID", comment: "Button title (end-to-end encryption unlock screen)"),
-                              enabled: !vm.state.busy,
-                              marker: "gm-e2e-unlock-biometric",
-                              onClick: { vm.unlockWithBiometrics() })
-                }
-                Spacer().frame(height: 24)
             }
-            .padding(.horizontal, 20)
-            .gmMaxWidth(GMLayout.form)
-            }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 }
@@ -534,32 +514,23 @@ struct E2eDetailsScreen: View {
     let onBack: () -> Void
 
     var body: some View {
-        MailScaffold(title: String(localized: "This device's key", comment: "Screen title (end-to-end encryption details screen)"), onBack: onBack) {
-            // Top-anchored like every other detail screen; the flexible
-            // Spacers this drops centered the record and left a dead band
-            // under the toolbar -- frame 104, the mirror of Android's fix.
-            // In a short window the record scrolls instead of being clipped.
-            GeometryReader { g in
-            ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                E2eLede(String(localized: "Read the fingerprint aloud, or send it through another channel, and have the other person confirm it. If the two do not match, the key you have is not theirs.", comment: "Explanatory paragraph (end-to-end encryption details screen)"))
-                Spacer().frame(height: 10)
-                E2eRow(label: String(localized: "Fingerprint", comment: "Key detail row label (end-to-end encryption details screen)"), value: e2eFingerprintBlock(vm.state.fingerprint ?? "-"))
-                E2eRow(label: String(localized: "Created", comment: "Key detail row label (end-to-end encryption details screen)"), value: MailTime.full(vm.state.record?.createdAt) ?? "-")
-                E2eRow(label: String(localized: "Signing key", comment: "Key detail row label (end-to-end encryption details screen)"),
-                       value: vm.state.record?.signing != nil
-                              ? String(localized: "Yes: recipients can verify it was you", comment: "Key detail row value (end-to-end encryption details screen)") : String(localized: "None", comment: "Key detail row value (end-to-end encryption details screen)"),
-                       mono: false)
-                Spacer().frame(height: 12)
-                Text(vm.openpgpExportNote)
-                    .gmFont(12).lineSpacing(4)
-                    .foregroundColor(GM.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 20)
-            .gmMaxWidth(GMLayout.form)
-            .frame(minHeight: g.size.height)
-            }
+        SettingsSheet(title: "This device's key", art: "security", onBack: onBack) {
+            SettingsPanel {
+                VStack(alignment: .leading, spacing: 0) {
+                    E2eLede(String(localized: "Read the fingerprint aloud, or send it through another channel, and have the other person confirm it. If the two do not match, the key you have is not theirs.", comment: "Explanatory paragraph (end-to-end encryption details screen)"))
+                    Spacer().frame(height: 10)
+                    E2eRow(label: String(localized: "Fingerprint", comment: "Key detail row label (end-to-end encryption details screen)"), value: e2eFingerprintBlock(vm.state.fingerprint ?? "-"))
+                    E2eRow(label: String(localized: "Created", comment: "Key detail row label (end-to-end encryption details screen)"), value: MailTime.full(vm.state.record?.createdAt) ?? "-")
+                    E2eRow(label: String(localized: "Signing key", comment: "Key detail row label (end-to-end encryption details screen)"),
+                           value: vm.state.record?.signing != nil
+                                  ? String(localized: "Yes: recipients can verify it was you", comment: "Key detail row value (end-to-end encryption details screen)") : String(localized: "None", comment: "Key detail row value (end-to-end encryption details screen)"),
+                           mono: false)
+                    Spacer().frame(height: 12)
+                    Text(vm.openpgpExportNote)
+                        .gmFont(12).lineSpacing(4)
+                        .foregroundColor(GM.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -572,10 +543,7 @@ struct E2ePublishScreen: View {
     let onBack: () -> Void
 
     var body: some View {
-        MailScaffold(title: String(localized: "Who can find your key", comment: "Screen title (end-to-end encryption publish screen)"), onBack: onBack) {
-            // No GMOfflineBanner here: MailScaffold already draws it above
-            // every screen it hosts, and a second one stacked two banners.
-            //
+        SettingsSheet(title: "Who can find your key", art: "access", onBack: onBack) {
             // First read and a failed read with nothing held use the shared
             // states; the failure keeps the server's sentence and adds Retry.
             // Both keep the screen's form column on a wide window.
@@ -588,62 +556,57 @@ struct E2ePublishScreen: View {
                 GMErrorState(message: error) { vm.loadPublished() }
                     .gmMaxWidth(GMLayout.form)
             } else {
-            GeometryReader { g in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: 0)
-                    if let note = vm.state.note {
-                        E2eNote(text: note, bad: vm.state.noteIsBad)
-                        Spacer().frame(height: 10)
-                    }
-                    if !vm.state.publishedLoaded {
-                        Text("Checking…").gmFont(13)
-                            .foregroundColor(GM.textTertiary)
-                            .padding(.vertical, 10)
-                            .accessibilityIdentifier("gm-e2e-publish-checking")
-                    } else if let error = vm.state.publishedError {
-                        // The failed read says so. "Nothing is published" would be a
-                        // claim about the server that the server never made.
-                        E2eNote(text: error, bad: true)
-                    } else if let p = vm.state.published {
-                        E2eLede(String(localized: "Your public key is published, so anyone sending you mail can encrypt to it. Your private key is not published and never will be.", comment: "Explanatory paragraph (end-to-end encryption publish screen)"))
-                        Spacer().frame(height: 8)
-                        E2eRow(label: String(localized: "Published fingerprint", comment: "Key detail row label (end-to-end encryption publish screen)"), value: e2eFingerprintBlock(p.encryption?.fingerprint ?? "-"))
-                        E2eRow(label: String(localized: "Updated", comment: "Key detail row label (end-to-end encryption publish screen)"), value: MailTime.full(p.updatedAt ?? p.publishedAt) ?? "-")
-                        // The condition is a function call, not a local `let`:
-                        // a ViewBuilder branch takes expressions, and the
-                        // status screen already learned that from CI. The
-                        // mismatch itself is the web's warning — two
-                        // different keys for one account is a fact the person
-                        // must see before trusting either.
-                        if Self.isMismatch(local: vm.state.fingerprint, published: p.encryption?.fingerprint) {
+                SettingsPanel {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Spacer(minLength: 0)
+                        if let note = vm.state.note {
+                            E2eNote(text: note, bad: vm.state.noteIsBad)
                             Spacer().frame(height: 10)
-                            E2eNote(text: String(localized: "The key published for your account is NOT the key on this device. Anyone encrypting to you right now is encrypting to a key this device cannot open. If you did not expect this — for example if you set encryption up on another device — publish from this one, or restore that device's key.", comment: "Warning note (end-to-end encryption publish screen)"), bad: true)
                         }
-                        Spacer().frame(height: 14)
-                        E2eButton(text: String(localized: "Unpublish", comment: "Button title (end-to-end encryption publish screen)"), enabled: !vm.state.busy, quiet: true,
-                                  marker: "gm-e2e-unpublish", onClick: { vm.unpublish() })
-                    } else {
-                        E2eLede(String(localized: "Nothing is published for this account, so senders cannot encrypt to you yet. Publishing shares only the public half.", comment: "Explanatory paragraph (end-to-end encryption publish screen)"))
-                        Spacer().frame(height: 14)
-                        E2eButton(text: vm.state.busy ? String(localized: "Publishing…", comment: "Button title (end-to-end encryption publish screen)") : String(localized: "Publish my public key", comment: "Button title (end-to-end encryption publish screen)"),
-                                  enabled: !vm.state.busy && vm.state.record != nil,
-                                  marker: "gm-e2e-publish-submit", onClick: { vm.publish() })
-                        if vm.state.record == nil {
+                        if !vm.state.publishedLoaded {
+                            Text("Checking…").gmFont(13)
+                                .foregroundColor(GM.textTertiary)
+                                .padding(.vertical, 10)
+                                .accessibilityIdentifier("gm-e2e-publish-checking")
+                        } else if let error = vm.state.publishedError {
+                            // The failed read says so. "Nothing is published" would be a
+                            // claim about the server that the server never made.
+                            E2eNote(text: error, bad: true)
+                        } else if let p = vm.state.published {
+                            E2eLede(String(localized: "Your public key is published, so anyone sending you mail can encrypt to it. Your private key is not published and never will be.", comment: "Explanatory paragraph (end-to-end encryption publish screen)"))
                             Spacer().frame(height: 8)
-                            Text("A key on this device comes first — create one from the Encryption screen.")
-                                .gmFont(12).foregroundColor(GM.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
+                            E2eRow(label: String(localized: "Published fingerprint", comment: "Key detail row label (end-to-end encryption publish screen)"), value: e2eFingerprintBlock(p.encryption?.fingerprint ?? "-"))
+                            E2eRow(label: String(localized: "Updated", comment: "Key detail row label (end-to-end encryption publish screen)"), value: MailTime.full(p.updatedAt ?? p.publishedAt) ?? "-")
+                            // The condition is a function call, not a local `let`:
+                            // a ViewBuilder branch takes expressions, and the
+                            // status screen already learned that from CI. The
+                            // mismatch itself is the web's warning — two
+                            // different keys for one account is a fact the person
+                            // must see before trusting either.
+                            if Self.isMismatch(local: vm.state.fingerprint, published: p.encryption?.fingerprint) {
+                                Spacer().frame(height: 10)
+                                E2eNote(text: String(localized: "The key published for your account is NOT the key on this device. Anyone encrypting to you right now is encrypting to a key this device cannot open. If you did not expect this — for example if you set encryption up on another device — publish from this one, or restore that device's key.", comment: "Warning note (end-to-end encryption publish screen)"), bad: true)
+                            }
+                            Spacer().frame(height: 14)
+                            E2eButton(text: String(localized: "Unpublish", comment: "Button title (end-to-end encryption publish screen)"), enabled: !vm.state.busy, quiet: true,
+                                      marker: "gm-e2e-unpublish", onClick: { vm.unpublish() })
+                        } else {
+                            E2eLede(String(localized: "Nothing is published for this account, so senders cannot encrypt to you yet. Publishing shares only the public half.", comment: "Explanatory paragraph (end-to-end encryption publish screen)"))
+                            Spacer().frame(height: 14)
+                            E2eButton(text: vm.state.busy ? String(localized: "Publishing…", comment: "Button title (end-to-end encryption publish screen)") : String(localized: "Publish my public key", comment: "Button title (end-to-end encryption publish screen)"),
+                                      enabled: !vm.state.busy && vm.state.record != nil,
+                                      marker: "gm-e2e-publish-submit", onClick: { vm.publish() })
+                            if vm.state.record == nil {
+                                Spacer().frame(height: 8)
+                                Text("A key on this device comes first — create one from the Encryption screen.")
+                                    .gmFont(12).foregroundColor(GM.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
+                        Spacer().frame(height: 24)
+                        Spacer(minLength: 0)
                     }
-                    Spacer().frame(height: 24)
-                    Spacer(minLength: 0)
                 }
-                .frame(minHeight: g.size.height)
-                .padding(.horizontal, 20)
-                .gmMaxWidth(GMLayout.form)
-            }
-            }
             }
         }
         .task { vm.loadPublished() }
@@ -667,38 +630,33 @@ struct E2ePassphraseScreen: View {
     @State private var newPhrase = ""
 
     var body: some View {
-        MailScaffold(title: String(localized: "Change your passphrase", comment: "Screen title (end-to-end encryption passphrase screen)"), onBack: onBack) {
-            // Scrolls so the button stays reachable with the keyboard up and in
-            // landscape; top-anchored as before.
-            ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let note = vm.state.note {
-                    E2eNote(text: note, bad: vm.state.noteIsBad)
-                    Spacer().frame(height: 10)
-                }
-                E2eLede(String(localized: "This re-locks the same key under a new passphrase. It does not change the key, so messages already encrypted to you stay readable.", comment: "Explanatory paragraph (end-to-end encryption passphrase screen)"))
-                Spacer().frame(height: 14)
-                AppTextField(title: String(localized: "Current passphrase", comment: "Text field label (end-to-end encryption passphrase screen)"), value: $oldPhrase, isPassword: true)
-                Spacer().frame(height: 8)
-                AppTextField(title: String(localized: "New passphrase", comment: "Text field label (end-to-end encryption passphrase screen)"), value: $newPhrase, isPassword: true)
-                Spacer().frame(height: 16)
-                E2eButton(text: vm.state.busy ? String(localized: "Changing…", comment: "Button title (end-to-end encryption passphrase screen)") : String(localized: "Change passphrase", comment: "Button title (end-to-end encryption passphrase screen)"),
-                          enabled: !vm.state.busy && vm.state.unlocked,
-                          marker: "gm-e2e-change-submit",
-                          onClick: { vm.changePassphrase(oldPhrase: oldPhrase, newPhrase: newPhrase)
-                                     oldPhrase = ""; newPhrase = "" })
-                if !vm.state.unlocked {
+        SettingsSheet(title: "Change your passphrase", art: "security", onBack: onBack) {
+            SettingsPanel {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let note = vm.state.note {
+                        E2eNote(text: note, bad: vm.state.noteIsBad)
+                        Spacer().frame(height: 10)
+                    }
+                    E2eLede(String(localized: "This re-locks the same key under a new passphrase. It does not change the key, so messages already encrypted to you stay readable.", comment: "Explanatory paragraph (end-to-end encryption passphrase screen)"))
+                    Spacer().frame(height: 14)
+                    AppTextField(title: String(localized: "Current passphrase", comment: "Text field label (end-to-end encryption passphrase screen)"), value: $oldPhrase, isPassword: true)
                     Spacer().frame(height: 8)
-                    Text("Unlocking the key comes first — the re-wrap needs the old passphrase to open it.")
-                        .gmFont(12).foregroundColor(GM.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    AppTextField(title: String(localized: "New passphrase", comment: "Text field label (end-to-end encryption passphrase screen)"), value: $newPhrase, isPassword: true)
+                    Spacer().frame(height: 16)
+                    E2eButton(text: vm.state.busy ? String(localized: "Changing…", comment: "Button title (end-to-end encryption passphrase screen)") : String(localized: "Change passphrase", comment: "Button title (end-to-end encryption passphrase screen)"),
+                              enabled: !vm.state.busy && vm.state.unlocked,
+                              marker: "gm-e2e-change-submit",
+                              onClick: { vm.changePassphrase(oldPhrase: oldPhrase, newPhrase: newPhrase)
+                                         oldPhrase = ""; newPhrase = "" })
+                    if !vm.state.unlocked {
+                        Spacer().frame(height: 8)
+                        Text("Unlocking the key comes first — the re-wrap needs the old passphrase to open it.")
+                            .gmFont(12).foregroundColor(GM.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer().frame(height: 24)
                 }
-                Spacer().frame(height: 24)
             }
-            .padding(.horizontal, 20)
-            .gmMaxWidth(GMLayout.form)
-            }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 }
@@ -711,40 +669,34 @@ struct E2eRemoveScreen: View {
     @State private var confirmRemove = false
 
     var body: some View {
-        MailScaffold(title: String(localized: "Remove the key from this device", comment: "Screen title (end-to-end encryption remove screen)"), onBack: onBack) {
-            // Centred when it fits, as before; scrolls in a short window.
-            GeometryReader { g in
-            ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let note = vm.state.note {
-                    E2eNote(text: note, bad: vm.state.noteIsBad)
-                    Spacer().frame(height: 10)
+        SettingsSheet(title: "Remove the key from this device", art: "data", onBack: onBack) {
+            SettingsPanel {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let note = vm.state.note {
+                        E2eNote(text: note, bad: vm.state.noteIsBad)
+                        Spacer().frame(height: 10)
+                    }
+                    // The warning is the consequence, stated before the tap, in the
+                    // web's own words. Not a scare line: permanent and everywhere.
+                    E2eLede(String(localized: "This deletes the private key here. Every message already encrypted to it becomes unreadable — here and anywhere else, permanently. Do this only if you have the key somewhere else, or you accept losing access to that mail.", comment: "Explanatory paragraph (end-to-end encryption remove screen)"))
+                    Spacer().frame(height: 16)
+                    if !confirmRemove {
+                        E2eButton(text: String(localized: "Remove from this device", comment: "Button title (end-to-end encryption remove screen)"), enabled: vm.state.record != nil,
+                                  quiet: true, marker: "gm-e2e-remove-start",
+                                  onClick: { confirmRemove = true })
+                    } else {
+                        E2eButton(text: vm.state.busy ? String(localized: "Removing…", comment: "Button title (end-to-end encryption remove screen)") : String(localized: "Yes, delete the key from this device", comment: "Button title (end-to-end encryption remove screen)"),
+                                  enabled: !vm.state.busy, destructive: true, marker: "gm-e2e-remove-confirm",
+                                  onClick: { vm.removeKey(); confirmRemove = false; onBack() })
+                        Spacer().frame(height: 8)
+                        E2eButton(text: String(localized: "Keep it", comment: "Button title (end-to-end encryption remove screen)"), enabled: true, quiet: true,
+                                  marker: "gm-e2e-remove-keep",
+                                  onClick: { confirmRemove = false })
+                    }
+                    // No trailing flexible Spacer: it sank the buttons to the
+                    // screen bottom, far from the warning that justifies them.
+                    Spacer().frame(height: 24)
                 }
-                // The warning is the consequence, stated before the tap, in the
-                // web's own words. Not a scare line: permanent and everywhere.
-                E2eLede(String(localized: "This deletes the private key here. Every message already encrypted to it becomes unreadable — here and anywhere else, permanently. Do this only if you have the key somewhere else, or you accept losing access to that mail.", comment: "Explanatory paragraph (end-to-end encryption remove screen)"))
-                Spacer().frame(height: 16)
-                if !confirmRemove {
-                    E2eButton(text: String(localized: "Remove from this device", comment: "Button title (end-to-end encryption remove screen)"), enabled: vm.state.record != nil,
-                              quiet: true, marker: "gm-e2e-remove-start",
-                              onClick: { confirmRemove = true })
-                } else {
-                    E2eButton(text: vm.state.busy ? String(localized: "Removing…", comment: "Button title (end-to-end encryption remove screen)") : String(localized: "Yes, delete the key from this device", comment: "Button title (end-to-end encryption remove screen)"),
-                              enabled: !vm.state.busy, destructive: true, marker: "gm-e2e-remove-confirm",
-                              onClick: { vm.removeKey(); confirmRemove = false; onBack() })
-                    Spacer().frame(height: 8)
-                    E2eButton(text: String(localized: "Keep it", comment: "Button title (end-to-end encryption remove screen)"), enabled: true, quiet: true,
-                              marker: "gm-e2e-remove-keep",
-                              onClick: { confirmRemove = false })
-                }
-                // No trailing flexible Spacer: it sank the buttons to the
-                // screen bottom, far from the warning that justifies them.
-                Spacer().frame(height: 24)
-            }
-            .padding(.horizontal, 20)
-            .gmMaxWidth(GMLayout.form)
-            .frame(minHeight: g.size.height)
-            }
             }
         }
     }
@@ -765,8 +717,8 @@ struct E2eRecipientsScreen: View {
     @State private var draft = ""
 
     var body: some View {
-        MailScaffold(title: String(localized: "Recipient keys", comment: "Screen title (end-to-end encryption recipients screen)"), onBack: onBack) {
-            ScrollView {
+        SettingsSheet(title: "Recipient keys", art: "access", onBack: onBack) {
+            SettingsPanel {
                 VStack(alignment: .leading, spacing: 0) {
                     E2eLede(String(localized: "Check that the people you are about to write to have published keys. A found entry shows the fingerprint to compare; an unavailable one says why, in the directory's own words.", comment: "Explanatory paragraph (end-to-end encryption recipients screen)"))
                     Spacer().frame(height: 8)
@@ -799,10 +751,7 @@ struct E2eRecipientsScreen: View {
                     }
                     Spacer().frame(height: 24)
                 }
-                .padding(.horizontal, 20)
-                .gmMaxWidth(GMLayout.form)
             }
-            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -863,6 +812,7 @@ struct E2eRestoreSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                SettingsArtHeader(title: "Restore your key", art: "encryption").padding(.horizontal, 16)
                 VStack(alignment: .leading, spacing: 0) {
                     if let note = vm.state.note {
                         E2eNote(text: note, bad: vm.state.noteIsBad)
@@ -889,7 +839,8 @@ struct E2eRestoreSheet: View {
                 .gmMaxWidth(GMLayout.form)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Restore your key")
+            .background(GM.color(light: 0xECF2FC, dark: 0x0A0A0C))
+            .navigationTitle("GrapMail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }

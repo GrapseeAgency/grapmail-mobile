@@ -258,43 +258,41 @@ struct NotesView: View {
     @State private var draft = ""
 
     var body: some View {
-        MailScaffold(title: String(localized: "Notes"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let note = vm.state.note {
-                        NoteLine(text: note, bad: vm.state.noteIsBad)
-                    }
-                    AccountAddRow(hint: "Write a note", value: $draft, busy: vm.state.busy,
-                                  marker: "gm-add-note") {
-                        guard let list = vm.state.profile?.settings?.notes else { return }
-                        vm.saveSettings(ProfileSettingsPatch(notes: [draft.trimmed] + list))
-                        draft = ""
-                    }
-                    Text("Notes are stored on the account, not on this phone, so they follow you to any machine you sign in from.")
-                        .gmFont(12).foregroundColor(GM.textTertiary)
-                        .padding(.vertical, 6)
-                    if vm.state.profile == nil {
-                        AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
-                                         fatal: vm.state.fatal, what: String(localized: "Notes"),
-                                         onRetry: { vm.load(force: true) })
-                    } else if let notes = vm.state.profile?.settings?.notes {
-                        if notes.isEmpty {
-                            Text("Nothing kept here yet.")
-                                .gmFont(14).foregroundColor(GM.textTertiary)
-                                .padding(.vertical, 16)
-                        }
-                        ForEach(notes, id: \.self) { note in
-                            AccountListRow(text: note, marker: "gm-note-row") {
-                                vm.saveSettings(ProfileSettingsPatch(
-                                    notes: notes.filter { $0 != note }))
-                            }
-                        }
-                    }
-                    Spacer().frame(height: 24)
+        SettingsSheet(title: "Notes", art: "notes", onBack: onBack) {
+            SettingsPanel {
+                if let note = vm.state.note {
+                    NoteLine(text: note, bad: vm.state.noteIsBad)
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+                AccountAddRow(hint: "Write a note", value: $draft, busy: vm.state.busy || vm.state.loading,
+                              marker: "gm-add-note") {
+                    guard let list = vm.state.profile?.settings?.notes else { return }
+                    vm.saveSettings(ProfileSettingsPatch(notes: [draft.trimmed] + list))
+                    draft = ""
+                }
+                Text("Notes are stored on the account, not on this phone, so they follow you to any machine you sign in from.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                    .padding(.vertical, 6)
+            }
+            SettingsPanel {
+                if vm.state.profile == nil {
+                    AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
+                                     fatal: vm.state.fatal, what: String(localized: "Notes"),
+                                     onRetry: { vm.load(force: true) })
+                } else if let notes = vm.state.profile?.settings?.notes {
+                    if notes.isEmpty {
+                        Text("Nothing kept here yet.")
+                            .gmFont(14).foregroundColor(GM.textTertiary)
+                            .padding(.vertical, 16)
+                    }
+                    ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
+                        if index > 0 { Divider() }
+                        AccountListRow(text: note, marker: "gm-note-row") {
+                            guard !vm.state.busy else { return }
+                            vm.saveSettings(ProfileSettingsPatch(
+                                notes: notes.enumerated().compactMap { $0.offset == index ? nil : $0.element }))
+                        }
+                    }
+                }
             }
         }
         .task { vm.load() }
@@ -312,60 +310,58 @@ struct TasksView: View {
     @State private var draft = ""
 
     var body: some View {
-        MailScaffold(title: String(localized: "Tasks"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let note = vm.state.note {
-                        NoteLine(text: note, bad: vm.state.noteIsBad)
-                    }
-                    AccountAddRow(hint: "Add a task", value: $draft, busy: vm.state.busy,
-                                  marker: "gm-add-task") {
-                        guard let list = vm.state.profile?.settings?.tasks else { return }
-                        vm.saveSettings(ProfileSettingsPatch(tasks: list + [draft.trimmed]))
-                        draft = ""
-                    }
-                    Text("Ticking a task removes it. This list has no archive.")
-                        .gmFont(12).foregroundColor(GM.textTertiary)
-                        .padding(.vertical, 6)
-                    if vm.state.profile == nil {
-                        AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
-                                         fatal: vm.state.fatal, what: String(localized: "Tasks"),
-                                         onRetry: { vm.load(force: true) })
-                    } else if let tasks = vm.state.profile?.settings?.tasks {
-                        if tasks.isEmpty {
-                            Text("No tasks on this account.")
-                                .gmFont(14).foregroundColor(GM.textTertiary)
-                                .padding(.vertical, 16)
-                        }
-                        ForEach(tasks, id: \.self) { task in
-                            // A tappable ROW, not a Button: SwiftUI folds a
-                            // Button's whole label into one accessibility
-                            // element, and the walk's static-text wait could
-                            // never see the task text -- Android's clickable
-                            // Row exposes each Text on its own, and the frame
-                            // that failed here proved the two must agree in
-                            // structure, not just in words.
-                            HStack(spacing: 12) {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .strokeBorder(GM.border, lineWidth: 1.5)
-                                    .frame(width: 22, height: 22)
-                                Text(task).gmFont(15).foregroundColor(GM.textPrimary)
-                                Spacer()
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                vm.saveSettings(ProfileSettingsPatch(
-                                    tasks: tasks.filter { $0 != task }))
-                            }
-                            .padding(.vertical, 12)
-                            .accessibilityIdentifier("gm-task-row")
-                        }
-                    }
-                    Spacer().frame(height: 24)
+        SettingsSheet(title: "Tasks", art: "tasks", onBack: onBack) {
+            SettingsPanel {
+                if let note = vm.state.note {
+                    NoteLine(text: note, bad: vm.state.noteIsBad)
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+                AccountAddRow(hint: "Add a task", value: $draft, busy: vm.state.busy || vm.state.loading,
+                              marker: "gm-add-task") {
+                    guard let list = vm.state.profile?.settings?.tasks else { return }
+                    vm.saveSettings(ProfileSettingsPatch(tasks: list + [draft.trimmed]))
+                    draft = ""
+                }
+                Text("Ticking a task removes it. This list has no archive.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                    .padding(.vertical, 6)
+            }
+            SettingsPanel {
+                if vm.state.profile == nil {
+                    AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
+                                     fatal: vm.state.fatal, what: String(localized: "Tasks"),
+                                     onRetry: { vm.load(force: true) })
+                } else if let tasks = vm.state.profile?.settings?.tasks {
+                    if tasks.isEmpty {
+                        Text("No tasks on this account.")
+                            .gmFont(14).foregroundColor(GM.textTertiary)
+                            .padding(.vertical, 16)
+                    }
+                    ForEach(Array(tasks.enumerated()), id: \.offset) { index, task in
+                        if index > 0 { Divider() }
+                        // A tappable ROW, not a Button: SwiftUI folds a
+                        // Button's whole label into one accessibility
+                        // element, and the walk's static-text wait could
+                        // never see the task text -- Android's clickable
+                        // Row exposes each Text on its own, and the frame
+                        // that failed here proved the two must agree in
+                        // structure, not just in words.
+                        HStack(spacing: 12) {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(GM.border, lineWidth: 1.5)
+                                .frame(width: 22, height: 22)
+                            Text(task).gmFont(15).foregroundColor(GM.textPrimary)
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            guard !vm.state.busy else { return }
+                            vm.saveSettings(ProfileSettingsPatch(
+                                tasks: tasks.enumerated().compactMap { $0.offset == index ? nil : $0.element }))
+                        }
+                        .padding(.vertical, 12)
+                        .accessibilityIdentifier("gm-task-row")
+                    }
+                }
             }
         }
         .task { vm.load() }
@@ -1123,45 +1119,39 @@ struct ConnectionDetailView: View {
 
     var body: some View {
         // The product's own name, as the server recorded it: data, not copy.
-        MailScaffold(title: product, onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if vm.state.profile == nil {
-                        Text(vm.state.loading ? "Loading…"
-                             : "The account could not be read, so this screen cannot say what the app can reach.")
-                            .gmFont(14).foregroundColor(GM.textTertiary)
-                            .padding(.vertical, 16)
-                            .accessibilityIdentifier("gm-connection-detail-read")
-                    } else {
-                        if let note = vm.state.note {
-                            NoteLine(text: note, bad: vm.state.noteIsBad)
-                        }
-                        Spacer().frame(height: 8)
-                        header
-                        if entry == nil {
-                            // The web's exact stance: a link to an app that is
-                            // not linked is answered, not redirected.
-                            Text("This app does not have access to this account. Nothing is being shared with it, and there is nothing to remove.")
-                                .gmFont(14).lineSpacing(5)
-                                .foregroundColor(GM.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(14)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(GM.softFill))
-                                .padding(.vertical, 20)
-                                .accessibilityIdentifier("gm-connection-not-linked")
-                        } else {
-                            scopesCard
-                            removeRow
-                            if confirmRemove { confirmBlock }
-                            supportLink
-                        }
+        SettingsSheet(title: "\(product)", art: "access", onBack: onBack) {
+            SettingsPanel {
+                if vm.state.profile == nil {
+                    Text(vm.state.loading ? "Loading…"
+                         : "The account could not be read, so this screen cannot say what the app can reach.")
+                        .gmFont(14).foregroundColor(GM.textTertiary)
+                        .padding(.vertical, 16)
+                        .accessibilityIdentifier("gm-connection-detail-read")
+                } else {
+                    if let note = vm.state.note {
+                        NoteLine(text: note, bad: vm.state.noteIsBad)
                     }
-                    Spacer().frame(height: 24)
+                    Spacer().frame(height: 8)
+                    header
+                    if entry == nil {
+                        // The web's exact stance: a link to an app that is
+                        // not linked is answered, not redirected.
+                        Text("This app does not have access to this account. Nothing is being shared with it, and there is nothing to remove.")
+                            .gmFont(14).lineSpacing(5)
+                            .foregroundColor(GM.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(GM.softFill))
+                            .padding(.vertical, 20)
+                            .accessibilityIdentifier("gm-connection-not-linked")
+                    } else {
+                        scopesCard
+                        removeRow
+                        if confirmRemove { confirmBlock }
+                        supportLink
+                    }
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
             }
         }
         .task { vm.load() }

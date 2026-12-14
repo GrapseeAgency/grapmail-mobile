@@ -1,5 +1,8 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
+
 import com.grapsee.grapmail.ui.components.gmIsNarrowWindow
 import com.grapsee.grapmail.ui.components.GMCompactLabel
 import androidx.compose.foundation.layout.widthIn
@@ -202,8 +205,7 @@ fun SubscriptionsScreen(vm: MailboxViewModel, onBack: () -> Unit) {
         it.direction?.lowercase() in setOf("in", "inbound")
     }
 
-    MailScaffold(stringResource(R.string.mail_subs_title), onBack, maxContentWidth = GMLayout.Readable) {
-        OfflineBanner()
+    SettingsFrame(R.string.mail_subs_title, R.drawable.gm_detail_subscriptions, onBack, scroll = loaded && !failed) {
         // First load and a failed read draw the shared states outside the
         // scrolling column (they size and scroll themselves).
         if (failed) {
@@ -213,10 +215,7 @@ fun SubscriptionsScreen(vm: MailboxViewModel, onBack: () -> Unit) {
         } else if (!loaded) {
             ListSkeleton(Modifier.fillMaxSize().testTag("gm-subs-reading"), rows = 6,
                 label = stringResource(R.string.mail_subs_reading))
-        } else Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
+        } else SettingsPanel {
             Text(
                 stringResource(R.string.mail_subs_intro),
                 fontSize = 13.sp, lineHeight = 20.sp, color = palette.textSecondary,

@@ -75,24 +75,34 @@ internal fun SettingsFrame(
     search: (() -> Unit)? = null, scroll: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    SettingsFrame(stringResource(label), art, onBack, home, search, scroll, content)
+}
+
+@Composable
+internal fun SettingsFrame(
+    title: String, art: Int, onBack: () -> Unit, home: Boolean = false,
+    search: (() -> Unit)? = null, scroll: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // Keep list actions reachable above the keyboard and in landscape.
+    val compact = !scroll && (gmIsShortWindow() || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
     val p = LocalPalette.current
     val paper = if (p.isDark) p.bg else if (home) Color(0xFFF5F8FF) else Color(0xFFECF2FC)
     Column(Modifier.fillMaxSize().background(paper).statusBarsPadding().navigationBarsPadding().imePadding().gmMaxWidth(GMLayout.Form)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = p.textPrimary) }
-            Text(if (home) stringResource(label) else "GrapMail", Modifier.weight(1f),
+            Text(if (home || compact) title else "GrapMail", Modifier.weight(1f),
                 fontSize = if (home) 27.sp else 17.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
             if (search != null) IconButton(onClick = search) {
                 Icon(GrapGlyph.Search.vector, stringResource(R.string.settings_search), tint = p.textPrimary)
             }
         }
         OfflineBanner()
-        androidx.compose.runtime.key(label, search != null) {
+        androidx.compose.runtime.key(art, search != null) {
             Column(Modifier.weight(1f).fillMaxWidth()
                 .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 14.dp).padding(top = 8.dp, bottom = 28.dp)) {
-                if (!home) Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val title = stringResource(label)
+                if (!home && !compact) Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     val size = if (title.length > 11) 30 else 36
                     Text(title, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.Bold,
                         fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = (-1).sp, color = p.textPrimary)

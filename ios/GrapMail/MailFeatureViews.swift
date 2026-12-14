@@ -966,46 +966,17 @@ struct FollowUpCenterSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Follow-ups")
-                    .font(.system(.body).weight(.semibold))
-                    .foregroundColor(GM.textPrimary)
-                Spacer()
-                Button("Close") {
-                    onClose()
-                }
-                .font(.system(.subheadline).weight(.medium))
-                .foregroundColor(GM.primarySolid)
-            }
-            if waiting.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Nothing is waiting on a reply.")
-                            .font(.system(.subheadline))
-                            .foregroundColor(GM.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("Turn on the reminder in a reply, and every thread you are waiting on shows up here.")
-                            .font(.system(.caption))
-                            .foregroundColor(GM.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .scrollDisabledIfAvailable()
-            } else {
-                ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(waiting) { item in
-                            followUpRow(item)
-                        }
-                    }
+        SettingsSheet(title: "Follow-ups", art: "alerts", onBack: onClose) {
+            SettingsPanel {
+                if waiting.isEmpty {
+                    Text("Nothing is waiting on a reply.").gmFont(16, .semibold)
+                    Text("Turn on the reminder in a reply, and every thread you are waiting on shows up here.")
+                        .gmFont(14).foregroundColor(GM.textSecondary)
+                } else {
+                    ForEach(waiting) { item in followUpRow(item) }
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(20)
-        .gmMaxWidth(GMLayout.form)
     }
 
     @ViewBuilder private func followUpRow(_ item: MailFollowUpItem) -> some View {
@@ -1073,7 +1044,6 @@ private extension View {
 struct MailImportSheet: View {
     let onClose: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dts
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var raw = ""
     @State private var findings: [String] = []
@@ -1081,83 +1051,47 @@ struct MailImportSheet: View {
     /// The paste box (140 pt tall at the default text size).
     @ScaledMetric(relativeTo: .footnote) private var editorHeight: CGFloat = 140
 
-    /// At the accessibility sizes, or in a short window (landscape phone,
-    /// keyboard up), the whole sheet scrolls so "Check the paste" stays
-    /// reachable; otherwise it keeps the designed layout with the findings
-    /// scrolling on their own.
-    private var scrollsWhole: Bool {
-        dts.isAccessibilitySize || verticalSizeClass == .compact
-    }
-
     var body: some View {
-        Group {
-            if scrollsWhole {
-                ScrollView {
-                    content
+        SettingsSheet(title: "Import assistant", art: "transfer", onBack: onClose) {
+            SettingsPanel {
+                Text("Paste a contact card (vCard) or calendar invite (iCalendar). Everything is read here on the phone - nothing is uploaded.")
+                    .font(.system(.footnote))
+                    .foregroundColor(GM.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextEditor(text: $raw)
+                    .onChange(of: raw) { _ in checked = false; findings = [] }
+                    .font(.system(.footnote))
+                    .frame(minHeight: verticalSizeClass == .compact ? min(editorHeight, 100) : editorHeight)
+                    .padding(8)
+                    .background(GM.inputFill)
+                    .clipShape(RoundedRectangle(cornerRadius: GMShape.input, style: .continuous))
+                Button {
+                    findings = Self.inspect(raw)
+                    checked = true
+                } label: {
+                    Text("Check the paste")
+                        .font(.system(.subheadline).weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .foregroundColor(.white)
+                        .background(raw.isEmpty ? GM.buttonDisabled : GM.primarySolid)
+                        .clipShape(RoundedRectangle(cornerRadius: GMShape.button, style: .continuous))
                 }
-                .scrollDismissesKeyboard(.interactively)
-            } else {
-                content
-            }
-        }
-        .gmMaxWidth(GMLayout.form)
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Import assistant")
-                    .font(.system(.body).weight(.semibold))
-                    .foregroundColor(GM.textPrimary)
-                Spacer()
-                Button("Close") {
-                    onClose()
-                }
-                .font(.system(.subheadline).weight(.medium))
-                .foregroundColor(GM.primarySolid)
-            }
-            Text("Paste a contact card (vCard) or calendar invite (iCalendar). Everything is read here on the phone - nothing is uploaded.")
-                .font(.system(.footnote))
-                .foregroundColor(GM.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            TextEditor(text: $raw)
-                .font(.system(.footnote))
-                .frame(minHeight: verticalSizeClass == .compact ? min(editorHeight, 100) : editorHeight)
-                .padding(8)
-                .background(GM.inputFill)
-                .clipShape(RoundedRectangle(cornerRadius: GMShape.input, style: .continuous))
-            Button {
-                findings = Self.inspect(raw)
-                checked = true
-            } label: {
-                Text("Check the paste")
-                    .font(.system(.subheadline).weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .foregroundColor(.white)
-                    .background(raw.isEmpty ? GM.buttonDisabled : GM.primarySolid)
-                    .clipShape(RoundedRectangle(cornerRadius: GMShape.button, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(raw.isEmpty)
-            if checked {
-                if findings.isEmpty {
-                    Text("Nothing recognizable yet - a vCard starts with BEGIN:VCARD and an invite with BEGIN:VEVENT.")
-                        .font(.system(.footnote))
-                        .foregroundColor(GM.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if scrollsWhole {
-                    findingsList
-                } else {
-                    ScrollView {
+                .buttonStyle(.plain)
+                .disabled(raw.isEmpty)
+                if checked {
+                    if findings.isEmpty {
+                        Text("Nothing recognizable yet - a vCard starts with BEGIN:VCARD and an invite with BEGIN:VEVENT.")
+                            .font(.system(.footnote))
+                            .foregroundColor(GM.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
                         findingsList
                     }
                 }
             }
-            if !scrollsWhole { Spacer(minLength: 0) }
         }
-        .padding(20)
     }
 
     private var findingsList: some View {

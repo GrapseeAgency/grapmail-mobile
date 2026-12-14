@@ -133,7 +133,7 @@ struct ConnectedAccountsView: View {
     @State private var outlookEmail = ""
 
     var body: some View {
-        MailScaffold(title: String(localized: "Connected mailboxes"), onBack: onBack) {
+        SettingsSheet(title: "Connected mailboxes", art: "providers", onBack: onBack, scroll: false) {
             List {
                 if let p = vm.problem { problemSection(p) }
                 Section {
@@ -171,6 +171,7 @@ struct ConnectedAccountsView: View {
                     .accessibilityIdentifier("providers-add-imap")
                 }
             }
+            .scrollContentBackground(.hidden)
             .refreshable { await vm.load() }
             .gmMaxWidth(GMLayout.form)
         }
@@ -296,6 +297,8 @@ struct ImapConnectSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                SettingsArtHeader(title: "Connect an IMAP account", art: "providers")
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 Section {
                     Picker("Provider", selection: Binding(get: { vm.form.presetId }, set: { vm.form.apply(ProviderPreset.byId($0)); vm.formErrors = [] })) {
                         ForEach(ProviderPreset.all) { p in
@@ -358,7 +361,9 @@ struct ImapConnectSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .gmMaxWidth(GMLayout.form)
-            .navigationTitle("Connect an IMAP account")
+            .scrollContentBackground(.hidden)
+            .background(GM.color(light: 0xECF2FC, dark: 0x0A0A0C))
+            .navigationTitle("GrapMail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { vm.form.password = ""; dismiss() } } }
         }

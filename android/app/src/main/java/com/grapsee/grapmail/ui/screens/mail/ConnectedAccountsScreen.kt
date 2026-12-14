@@ -1,5 +1,8 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
+
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.grapsee.grapmail.ui.components.GMLayout
 import android.content.Intent
@@ -91,9 +94,9 @@ fun ConnectedAccountsScreen(
     LaunchedEffect(state.connectedNote) { if (state.connectedNote) { pane = Pane.LIST; vm.consumeConnectedNote() } }
 
     val title = if (pane == Pane.IMAP) stringResource(R.string.mail_providers_imap_title) else stringResource(R.string.mail_providers_title)
-    MailScaffold(title, onBack = { if (pane == Pane.IMAP) pane = Pane.LIST else onBack() },
-        maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+    SettingsFrame(title, R.drawable.gm_detail_providers,
+        onBack = { if (pane == Pane.IMAP) pane = Pane.LIST else onBack() }) {
+        SettingsPanel {
             state.problem?.let { ProblemBanner(it, state.problemDetail, onRetry = vm::load) }
             when (pane) {
                 Pane.LIST -> {

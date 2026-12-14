@@ -28,9 +28,7 @@ struct ScheduledView: View {
     // budget ("unable to type-check this expression in reasonable time" at
     // `var body`), which is a compile error, not a warning.
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            GMOfflineBanner()
+        SettingsSheet(title: "Scheduled", art: "scheduled", onBack: onBack, scroll: false) {
             content
                 .gmMaxWidth(GMLayout.readable)
             if let note {
@@ -41,27 +39,8 @@ struct ScheduledView: View {
                     .gmMaxWidth(GMLayout.readable)
             }
         }
-        .background(GM.bg.ignoresSafeArea())
-        .task { await load() }
-    }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            Button { onBack() } label: {
-                GrapInterfaceIcon("chevron.left", size: 17, maximumSize: 28)
-                    .foregroundColor(GM.textPrimary)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Back")
-            Text("Scheduled")
-                .gmFont(17, .semibold)
-                .foregroundColor(GM.textPrimary)
-                .lineLimit(1).minimumScaleFactor(0.85)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .task { await load() }
     }
 
     @ViewBuilder private var content: some View {
@@ -83,6 +62,7 @@ struct ScheduledView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .background(GM.card, in: RoundedRectangle(cornerRadius: 18))
         }
     }
 

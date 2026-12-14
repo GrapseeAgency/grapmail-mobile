@@ -1,5 +1,8 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
+
 import com.grapsee.grapmail.ui.components.gmPrefersStackedRows
 import com.grapsee.grapmail.ui.components.GMLayout
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -8,6 +11,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -122,8 +126,7 @@ fun PlanScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { PlayBilling.updates.collect { verify(it); owned = PlayBilling.owned(context) } }
 
     val largeText = gmPrefersStackedRows()
-    MailScaffold(stringResource(R.string.mail_plan_title), onBack, maxContentWidth = GMLayout.Form) {
-        OfflineBanner()
+    SettingsFrame(R.string.mail_plan_title, R.drawable.gm_detail_plan, onBack, scroll = ent != null) {
         // First load and a failed first load are drawn outside the scrolling
         // column: the shared states size and scroll themselves.
         if (ent == null) {
@@ -133,9 +136,9 @@ fun PlanScreen(onBack: () -> Unit) {
             } else {
                 DetailSkeleton(label = stringResource(R.string.mail_common_loading))
             }
-            return@MailScaffold
+            return@SettingsFrame
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth()) {
             note?.let {
                 Text(it, fontSize = 13.sp, color = if (noteBad) palette.error else palette.success,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
@@ -143,10 +146,9 @@ fun PlanScreen(onBack: () -> Unit) {
             val e = ent
             if (e == null) return@Column
 
-            SectionLabel(stringResource(R.string.mail_plan_current), palette)
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            SettingsPanel(R.string.mail_plan_current) {
                 Text(e.planName, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-                val renewal = e.expiresAt?.take(10)
+                val renewal = e.expiresAt?.let(::settingsDate)
                 if (e.plan != "free" && renewal != null) {
                     Text(if (e.autoRenewing) stringResource(R.string.mail_plan_renews, renewal)
                         else stringResource(R.string.mail_plan_ends, renewal),
@@ -158,8 +160,7 @@ fun PlanScreen(onBack: () -> Unit) {
                 }
             }
 
-            SectionLabel(stringResource(R.string.mail_plan_this_month), palette)
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            SettingsPanel(R.string.mail_plan_this_month) {
                 val a = e.allowance
                 Text(stringResource(R.string.mail_plan_used_of, a.used, a.monthlyRecipients),
                     fontSize = 15.sp, color = palette.textPrimary)
@@ -167,10 +168,10 @@ fun PlanScreen(onBack: () -> Unit) {
                     progress = { if (a.monthlyRecipients > 0) (a.used.toFloat() / a.monthlyRecipients).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 )
-                Text(stringResource(R.string.mail_plan_counts_note, a.resetsAt.take(10)), fontSize = 12.sp, color = palette.textTertiary)
+                Text(stringResource(R.string.mail_plan_counts_note, settingsDate(a.resetsAt)), fontSize = 12.sp, color = palette.textTertiary)
             }
 
-            SectionLabel(stringResource(R.string.mail_plan_plans), palette)
+            com.grapsee.grapmail.ui.components.SettingsHeading(R.string.mail_plan_plans)
             if (playMissing) {
                 Text(stringResource(R.string.mail_plan_play_missing),
                     fontSize = 13.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
@@ -178,7 +179,8 @@ fun PlanScreen(onBack: () -> Unit) {
             e.plans.forEach { plan ->
                 val details = plan.playProducts.firstNotNullOfOrNull { products[it] }
                 val current = plan.id == e.plan
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth()
+                Column(Modifier.padding(vertical = 6.dp).fillMaxWidth()
+                    .background(palette.card, RoundedCornerShape(14.dp))
                     .border(1.dp, if (current) palette.primarySolid else palette.border, RoundedCornerShape(14.dp))
                     .padding(16.dp)) {
                     val price = if (plan.id == "free") stringResource(R.string.mail_plan_free)

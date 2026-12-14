@@ -21,6 +21,8 @@ struct PlanView: View {
                 Spacer(minLength: 0)
             } else {
             List {
+                SettingsArtHeader(title: "Your plan", art: "plan")
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 if let e = entitlement {
                     Section("Current plan") {
                         Text(e.planName).font(.title2.weight(.semibold))
@@ -45,7 +47,9 @@ struct PlanView: View {
             }
             }
             }
-            .navigationTitle("Your plan")
+            .scrollContentBackground(.hidden)
+            .background(GM.color(light: 0xECF2FC, dark: 0x0A0A0C))
+            .navigationTitle("GrapMail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: onClose) }

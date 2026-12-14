@@ -278,9 +278,19 @@ fun LabelCreateScreen(vm: MailboxViewModel, onDone: () -> Unit,
 
     var saving by remember { mutableStateOf(false) }
 
-    MailScaffold(if (editing == null) stringResource(R.string.mail_labels_new_label) else stringResource(R.string.mail_labels_edit_label), onDone,
-        maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+    SettingsFrame(if (editing == null) R.string.mail_labels_new_label else R.string.mail_labels_edit_label,
+        R.drawable.gm_detail_labels, onDone) {
+        SettingsPanel {
+            if (name.isNotBlank()) {
+                val swatch = labelSwatch(chosen)
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(swatch.copy(alpha = .13f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(swatch))
+                    Spacer(Modifier.width(8.dp))
+                    Text(name.trim(), color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(16.dp))
+            }
             Text(stringResource(R.string.mail_labels_name), fontSize = 13.sp, color = palette.textSecondary)
             Spacer(Modifier.height(8.dp))
             BasicTextField(
@@ -1188,19 +1198,17 @@ fun PerAccountNotificationsScreen(onBack: () -> Unit) {
         }
     }
 
-    MailScaffold(stringResource(R.string.mail_peracct_per_account_notifications), onBack,
-        maxContentWidth = GMLayout.Form) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            SectionLabel(stringResource(R.string.mail_peracct_signed_accounts), palette)
+    SettingsFrame(R.string.mail_peracct_per_account_notifications, R.drawable.gm_detail_accounts, onBack) {
+        SettingsPanel(R.string.mail_peracct_signed_accounts) {
             val current = rows
             when {
                 current == null && !failed ->
                     Text(stringResource(R.string.mail_peracct_checking), fontSize = 13.sp, color = palette.textTertiary,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
                 current == null -> {
                     Text(stringResource(R.string.mail_peracct_account_list_did_not), fontSize = 13.sp,
                         color = palette.textSecondary,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
                     androidx.compose.material3.TextButton(onClick = { scope.launch { load() } }) {
                         Text(stringResource(R.string.mail_common_retry))
                     }
@@ -1208,14 +1216,14 @@ fun PerAccountNotificationsScreen(onBack: () -> Unit) {
                 current.isEmpty() ->
                     Text(stringResource(R.string.mail_peracct_no_accounts_signed_device), fontSize = 13.sp,
                         color = palette.textSecondary,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
                 else -> current.forEach { row ->
                     val busy = busyEmail == row.email
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(GrapGlyph.Account.vector, null, tint = palette.textSecondary,
+                        Icon(if (row.muted) GrapGlyph.Muted.vector else GrapGlyph.Bell.vector, null, tint = palette.primaryText,
                             modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1246,10 +1254,10 @@ fun PerAccountNotificationsScreen(onBack: () -> Unit) {
             error?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, fontSize = 12.sp, color = palette.error,
-                    modifier = Modifier.padding(horizontal = 20.dp))
+                    modifier = Modifier.padding(horizontal = 0.dp))
             }
             Spacer(Modifier.height(14.dp))
-            NoteBar(stringResource(R.string.mail_peracct_silencing_one_account_stops))
+            Text(stringResource(R.string.mail_peracct_silencing_one_account_stops), fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
             Spacer(Modifier.height(20.dp))
         }
     }
@@ -1349,17 +1357,8 @@ fun ScreenerScreen(vm: MailboxViewModel, onBack: () -> Unit, onOpenQueue: () -> 
 
     LaunchedEffect(Unit) { vm.loadScreener() }
 
-    MailScaffold(stringResource(R.string.mail_screener_screener), onBack, maxContentWidth = GMLayout.Form) {
-        // Scrolls, so the switch and Open queue stay reachable in a short
-        // window or at large text.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.size(if (com.grapsee.grapmail.ui.components.gmIsShortWindow()) 52.dp else 70.dp)
-                .clip(RoundedCornerShape(18.dp)).background(palette.softFill),
-                contentAlignment = Alignment.Center) {
-                Icon(GrapGlyph.Lock.vector, null, tint = palette.primarySolid, modifier = Modifier.size(30.dp))
-            }
-            Spacer(Modifier.height(16.dp))
+    SettingsFrame(R.string.mail_screener_screener, R.drawable.gm_detail_screener, onBack) {
+        SettingsPanel {
             Text(stringResource(R.string.mail_screener_unknown_sender_approval), fontSize = 19.sp, fontWeight = FontWeight.Bold,
                 color = palette.textPrimary)
             Spacer(Modifier.height(8.dp))

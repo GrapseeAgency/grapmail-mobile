@@ -1,5 +1,8 @@
 package com.grapsee.grapmail.ui.screens.mail
 
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
+
 import com.grapsee.grapmail.ui.components.GrapGlyph
 import com.grapsee.grapmail.ui.components.gmMaxWidth
 import com.grapsee.grapmail.ui.components.GMLayout
@@ -83,29 +86,7 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
         watchedIds.value = current
     }
 
-    // The list is capped and centred on wide windows (tablets, unfolded
-    // foldables, desktop windows); a phone in portrait is unchanged. The
-    // background still fills the whole window behind it.
-    Column(Modifier.fillMaxSize().background(palette.bg).statusBarsPadding().imePadding()
-        .gmMaxWidth(GMLayout.Readable)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 1.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The 22dp arrow keeps its place; its touch target is 48dp.
-            Box(
-                Modifier.size(48.dp).clip(CircleShape)
-                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = palette.textPrimary,
-                    modifier = Modifier.size(22.dp))
-            }
-            com.grapsee.grapmail.ui.components.GMCompactLabel(stringResource(R.string.mail_scheduled_title), 17f,
-                palette.textPrimary, modifier = Modifier.weight(1f), weight = FontWeight.SemiBold)
-        }
-
-        OfflineBanner()
+    SettingsFrame(R.string.mail_scheduled_title, R.drawable.gm_detail_scheduled, onBack, scroll = false) {
         // A failure over a list already on screen (a refresh, or a cancel the
         // server refused) keeps the list and says why above it; only a failure
         // with nothing to show replaces it with the error state.
@@ -132,7 +113,7 @@ fun ScheduledScreen(onBack: () -> Unit, vm: MailboxViewModel) {
                     body = stringResource(R.string.mail_scheduled_empty))
             }
             else -> {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(palette.card)) {
                     items(state.messages, key = { it.id }) { m ->
                         Column(
                             Modifier.fillMaxWidth()

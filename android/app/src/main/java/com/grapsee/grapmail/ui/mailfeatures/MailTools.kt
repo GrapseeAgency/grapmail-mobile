@@ -52,20 +52,14 @@ import java.util.Locale
  */
 
 @Composable
-fun MailFeatureScreenDialog(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun MailFeatureScreenDialog(title: Int, art: Int, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                content()
+        com.grapsee.grapmail.ui.components.SettingsFrame(title, art, onClose) {
+            com.grapsee.grapmail.ui.components.SettingsPanel {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
             }
         }
     }
@@ -82,8 +76,7 @@ fun FollowUpCenterScreen(onClose: () -> Unit) {
     var days by remember { mutableStateOf(prefs.followUpDays) }
     var items by remember { mutableStateOf(prefs.overdueAwaitingReplies(days)) }
 
-    MailFeatureScreenDialog(onClose = onClose) {
-        Text(stringResource(R.string.mail_features_followups_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    MailFeatureScreenDialog(R.string.mail_features_followups_title, R.drawable.gm_detail_alerts, onClose) {
         Text(
             pluralStringResource(R.plurals.mail_followup_window_intro, days, days),
             fontSize = 12.sp,
@@ -137,7 +130,6 @@ fun FollowUpCenterScreen(onClose: () -> Unit) {
             stringResource(R.string.mail_followup_local_note),
             fontSize = 11.sp,
         )
-        TextButton(onClick = onClose) { Text(stringResource(R.string.mail_common_close)) }
     }
 }
 
@@ -211,8 +203,7 @@ fun ImportAssistantScreen(onClose: () -> Unit) {
     var pasted by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
 
-    MailFeatureScreenDialog(onClose = onClose) {
-        Text(stringResource(R.string.mail_import_assistant_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    MailFeatureScreenDialog(R.string.mail_import_assistant_title, R.drawable.gm_detail_transfer, onClose) {
         Text(stringResource(R.string.mail_import_assistant_intro), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text(
             stringResource(R.string.mail_import_assistant_step1),
@@ -228,7 +219,7 @@ fun ImportAssistantScreen(onClose: () -> Unit) {
         )
         OutlinedTextField(
             value = pasted,
-            onValueChange = { pasted = it },
+            onValueChange = { pasted = it; result = null },
             label = { Text(stringResource(R.string.mail_import_assistant_paste)) },
             modifier = Modifier.fillMaxWidth().height(160.dp),
         )
@@ -254,6 +245,5 @@ fun ImportAssistantScreen(onClose: () -> Unit) {
             stringResource(R.string.mail_import_assistant_privacy),
             fontSize = 11.sp,
         )
-        TextButton(onClick = onClose) { Text(stringResource(R.string.mail_common_close)) }
     }
 }
