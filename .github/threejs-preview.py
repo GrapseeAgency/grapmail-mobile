@@ -58,6 +58,8 @@ with sync_playwright() as pw:
         small=browser.new_page(viewport={"width":240,"height":306},device_scale_factor=1,reduced_motion="reduce")
         small.set_content(rendered,wait_until="load",timeout=90000)
         small.wait_for_function("!!window.GrapMail3D")
+        if i!=1:
+            assert small.evaluate("document.getElementById(\"caption\").getBoundingClientRect().bottom <= document.getElementById(\"controls\").getBoundingClientRect().top"), "Compact caption overlaps controls"
         small.screenshot(path=str(out/f"small{i}.png"))
         small.close()
         (out/f"scene{i}.html").write_text(html)
