@@ -247,18 +247,9 @@ internal fun BundledAnimation(
 
                     holder[0] = this
                     val active = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-                    // TEMP-DIAGNOSTIC (revert after gate diagnosis): periodic
-                    // state probe so the emulator logcat shows exactly where
-                    // the scene script stalls - never shipped.
-                    val gmProbe = "<script>addEventListener('error',function(e){console.log('[GM-PROBE] error: '+(e.message||'')+' line:'+(e.lineno||''))});" +
-                        "setInterval(function(){try{var G=window.GrapMail3D;var c=document.querySelector('canvas');var cap=document.getElementById('caption');" +
-                        "console.log('[GM-PROBE] hidden='+document.hidden+' vis='+document.visibilityState+' host='+window.__grapmailHostActive+" +
-                        "' three='+typeof window.THREE+' gm3d='+(G?('scene'+G.scene+' calls='+(G.renderer?G.renderer.calls:'?')+' meshes='+G.meshes+' time='+G.time+' active='+G.active+' lost='+G.contextLost):'undef')+" +
-                        "' caption='+(cap?cap.textContent:'none')+' canvas='+(c?c.width+'x'+c.height:'none'))}catch(e){console.log('[GM-PROBE] probeerr '+e)}},3000);" +
-                        "console.log('[GM-PROBE] installed');</script>"
                     val initialHtml = if (isOnboardingFilm) html.replaceFirst(
                         "</head>",
-                        "<script>window.__grapmailHostActive=$active;</script>$gmProbe</head>",
+                        "<script>window.__grapmailHostActive=$active;</script></head>",
                     ) else html
                     loadDataWithBaseURL(ASSET_BASE, initialHtml, "text/html", "UTF-8", null)
                     if (!active) onPause()
