@@ -36,7 +36,7 @@ struct NotificationFiltersView: View {
                     Spacer(minLength: 0)
                 }
             }
-            .navigationTitle("Notification filters")
+            .navigationTitle("GrapMail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -118,6 +118,8 @@ struct NotificationFiltersView: View {
     @ViewBuilder private func form(_ s: NotificationSettingsInfo) -> some View {
         let zone = TimeZone.current.identifier
         Form {
+            SettingsArtHeader(title: "Notification filters", art: "filters")
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             Section("Alert me about") {
                 ForEach(Self.modes, id: \.value) { mode in
                     Button {
@@ -264,5 +266,8 @@ struct NotificationFiltersView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(GM.color(light: 0xECF2FC, dark: 0x0A0A0C))
+        .tint(GM.primaryText)
     }
 }

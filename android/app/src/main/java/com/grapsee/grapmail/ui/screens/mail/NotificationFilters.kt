@@ -26,6 +26,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,154 +131,153 @@ private fun NotificationFiltersScreen(onBack: () -> Unit) {
 
     val deviceZone = remember { java.util.TimeZone.getDefault().id }
 
-    MailScaffold(stringResource(R.string.mail_notify_title), onBack, maxContentWidth = GMLayout.Form) {
-        OfflineBanner()
+    SettingsFrame(R.string.mail_notify_title, R.drawable.gm_detail_filters, onBack) {
         if (settings == null) {
             if (loadError != null) ErrorState(onRetry = { reload++ }, message = loadError)
             else DetailSkeleton(label = stringResource(R.string.mail_notify_checking))
-            return@MailScaffold
+            return@SettingsFrame
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             val s = settings ?: return@Column
 
-            SectionLabel(stringResource(R.string.mail_notify_alert_me_about), palette)
-            listOf(
-                Triple("all", stringResource(R.string.mail_notify_mode_all), stringResource(R.string.mail_notify_mode_all_detail)),
-                Triple("priority", stringResource(R.string.mail_notify_mode_priority), stringResource(R.string.mail_notify_mode_priority_detail)),
-                Triple("none", stringResource(R.string.mail_notify_mode_none), stringResource(R.string.mail_notify_mode_none_detail)),
-            ).forEach { (value, title, detail) ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clickable(enabled = !saving, role = Role.RadioButton) { if (s.mode != value) change { it.copy(mode = value) } }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testTag("notify-mode-$value"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = s.mode == value, onClick = null, enabled = !saving,
-                        colors = RadioButtonDefaults.colors(selectedColor = palette.primarySolid))
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
-                        Text(detail, fontSize = 12.sp, color = palette.textSecondary)
+            SettingsPanel(R.string.mail_notify_alert_me_about) {
+                listOf(
+                    Triple("all", stringResource(R.string.mail_notify_mode_all), stringResource(R.string.mail_notify_mode_all_detail)),
+                    Triple("priority", stringResource(R.string.mail_notify_mode_priority), stringResource(R.string.mail_notify_mode_priority_detail)),
+                    Triple("none", stringResource(R.string.mail_notify_mode_none), stringResource(R.string.mail_notify_mode_none_detail)),
+                ).forEach { (value, title, detail) ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(enabled = !saving, role = Role.RadioButton) { if (s.mode != value) change { it.copy(mode = value) } }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("notify-mode-$value"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = s.mode == value, onClick = null, enabled = !saving,
+                            colors = RadioButtonDefaults.colors(selectedColor = palette.primarySolid))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            com.grapsee.grapmail.ui.components.GMCompactLabel(title, 15f, palette.textPrimary)
+                            Text(detail, fontSize = 12.sp, color = palette.textSecondary)
+                        }
                     }
                 }
             }
-
-            SectionLabel(stringResource(R.string.mail_notify_lock_screen), palette)
-            SwitchRow(stringResource(R.string.mail_notify_show_preview),
-                if (s.showPreview) stringResource(R.string.mail_notify_preview_on) else stringResource(R.string.mail_notify_preview_off),
-                s.showPreview, !saving, "notify-preview") { on -> change { it.copy(showPreview = on) } }
-
-            SectionLabel(stringResource(R.string.mail_notify_quiet_hours), palette)
-            SwitchRow(stringResource(R.string.mail_notify_quiet_pause),
+            SettingsPanel(R.string.mail_notify_lock_screen) {
+                SwitchRow(stringResource(R.string.mail_notify_show_preview),
+                    if (s.showPreview) stringResource(R.string.mail_notify_preview_on) else stringResource(R.string.mail_notify_preview_off),
+                    s.showPreview, !saving, "notify-preview") { on -> change { it.copy(showPreview = on) } }
+            }
+            SettingsPanel(R.string.mail_notify_quiet_hours) {
+                SwitchRow(stringResource(R.string.mail_notify_quiet_pause),
+                    if (s.quietHours.enabled) {
+                        val zone = s.quietHours.timeZone
+                        if (zone.isNotBlank()) stringResource(R.string.mail_notify_quiet_range_zone, s.quietHours.start, s.quietHours.end, zone)
+                        else stringResource(R.string.mail_notify_quiet_range, s.quietHours.start, s.quietHours.end)
+                    }
+                    else stringResource(R.string.mail_common_off),
+                    s.quietHours.enabled, !saving, "notify-quiet") { on ->
+                    change { it.copy(quietHours = it.quietHours.copy(enabled = on, timeZone = deviceZone)) }
+                }
                 if (s.quietHours.enabled) {
-                    val zone = s.quietHours.timeZone
-                    if (zone.isNotBlank()) stringResource(R.string.mail_notify_quiet_range_zone, s.quietHours.start, s.quietHours.end, zone)
-                    else stringResource(R.string.mail_notify_quiet_range, s.quietHours.start, s.quietHours.end)
-                }
-                else stringResource(R.string.mail_common_off),
-                s.quietHours.enabled, !saving, "notify-quiet") { on ->
-                change { it.copy(quietHours = it.quietHours.copy(enabled = on, timeZone = deviceZone)) }
-            }
-            if (s.quietHours.enabled) {
-                val sameTimes = stringResource(R.string.mail_notify_quiet_same_times)
-                // Wraps: at large text the two times stack instead of the
-                // second running off a narrow screen.
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TimeChip(stringResource(R.string.mail_notify_from), stringResource(R.string.mail_notify_change_from),
-                        s.quietHours.start, !saving) {
-                        pickTime(s.quietHours.start) { t ->
-                            if (t == s.quietHours.end) note = sameTimes
-                            else change { it.copy(quietHours = it.quietHours.copy(start = t, timeZone = deviceZone)) }
+                    val sameTimes = stringResource(R.string.mail_notify_quiet_same_times)
+                    // Wraps: at large text the two times stack instead of the
+                    // second running off a narrow screen.
+                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TimeChip(stringResource(R.string.mail_notify_from), stringResource(R.string.mail_notify_change_from),
+                            s.quietHours.start, !saving) {
+                            pickTime(s.quietHours.start) { t ->
+                                if (t == s.quietHours.end) note = sameTimes
+                                else change { it.copy(quietHours = it.quietHours.copy(start = t, timeZone = deviceZone)) }
+                            }
+                        }
+                        TimeChip(stringResource(R.string.mail_notify_to), stringResource(R.string.mail_notify_change_to),
+                            s.quietHours.end, !saving) {
+                            pickTime(s.quietHours.end) { t ->
+                                if (t == s.quietHours.start) note = sameTimes
+                                else change { it.copy(quietHours = it.quietHours.copy(end = t, timeZone = deviceZone)) }
+                            }
                         }
                     }
-                    TimeChip(stringResource(R.string.mail_notify_to), stringResource(R.string.mail_notify_change_to),
-                        s.quietHours.end, !saving) {
-                        pickTime(s.quietHours.end) { t ->
-                            if (t == s.quietHours.start) note = sameTimes
-                            else change { it.copy(quietHours = it.quietHours.copy(end = t, timeZone = deviceZone)) }
+                    SwitchRow(stringResource(R.string.mail_notify_vip_through),
+                        stringResource(R.string.mail_notify_vip_through_detail),
+                        s.quietHours.allowVip, !saving, "notify-quiet-vip") { on ->
+                        change { it.copy(quietHours = it.quietHours.copy(allowVip = on)) }
+                    }
+                }
+            }
+            SettingsPanel(R.string.mail_notify_vip_senders) {
+                Text(stringResource(R.string.mail_notify_vip_hint),
+                    fontSize = 12.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 0.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = vipInput, onValueChange = { vipInput = it }, singleLine = true,
+                        placeholder = { Text(stringResource(R.string.mail_notify_vip_placeholder)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                        modifier = Modifier.weight(1f).testTag("notify-vip-input"),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(enabled = !saving && vipInput.isNotBlank(), onClick = {
+                        val v = vipInput.trim().lowercase().removePrefix("@")
+                        val looksRight = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(v) ||
+                            Regex("^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$").matches(v)
+                        if (!looksRight) note = context.getString(R.string.mail_notify_vip_invalid, v)
+                        else { vipInput = ""; change(context.getString(R.string.mail_notify_vip_added, v)) { it.copy(vipSenders = it.vipSenders - v + v) } }
+                    }) { Text(stringResource(R.string.mail_common_add)) }
+                }
+                if (s.vipSenders.isEmpty()) {
+                    Text(stringResource(R.string.mail_notify_vip_empty), fontSize = 13.sp,
+                        color = palette.textTertiary, modifier = Modifier.padding(horizontal = 0.dp, vertical = 4.dp))
+                }
+                s.vipSenders.forEach { v ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.grapsee.grapmail.ui.components.GMCompactLabel(v, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
+                        TextButton(enabled = !saving, onClick = { change(context.getString(R.string.mail_notify_vip_removed, v)) { it.copy(vipSenders = it.vipSenders - v) } }) {
+                            Text(stringResource(R.string.mail_common_remove), color = palette.error)
                         }
                     }
                 }
-                SwitchRow(stringResource(R.string.mail_notify_vip_through),
-                    stringResource(R.string.mail_notify_vip_through_detail),
-                    s.quietHours.allowVip, !saving, "notify-quiet-vip") { on ->
-                    change { it.copy(quietHours = it.quietHours.copy(allowVip = on)) }
+            }
+            SettingsPanel(R.string.mail_notify_conversations) {
+                val unmutedAll = stringResource(R.string.mail_notify_unmuted_all)
+                val unfollowedAll = stringResource(R.string.mail_notify_unfollowed_all)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when (val n = s.mutedThreads.size) {
+                            0 -> stringResource(R.string.mail_notify_muted_none)
+                            else -> pluralStringResource(R.plurals.mail_notify_muted_count, n, n)
+                        },
+                        fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f),
+                    )
+                    if (s.mutedThreads.isNotEmpty()) TextButton(enabled = !saving, onClick = {
+                        change(unmutedAll) { it.copy(mutedThreads = emptyList()) }
+                    }) { Text(stringResource(R.string.mail_notify_unmute_all)) }
                 }
-            }
-
-            SectionLabel(stringResource(R.string.mail_notify_vip_senders), palette)
-            Text(stringResource(R.string.mail_notify_vip_hint),
-                fontSize = 12.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = vipInput, onValueChange = { vipInput = it }, singleLine = true,
-                    placeholder = { Text(stringResource(R.string.mail_notify_vip_placeholder)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                    modifier = Modifier.weight(1f).testTag("notify-vip-input"),
-                )
-                Spacer(Modifier.width(8.dp))
-                TextButton(enabled = !saving && vipInput.isNotBlank(), onClick = {
-                    val v = vipInput.trim().lowercase().removePrefix("@")
-                    val looksRight = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(v) ||
-                        Regex("^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$").matches(v)
-                    if (!looksRight) note = context.getString(R.string.mail_notify_vip_invalid, v)
-                    else { vipInput = ""; change(context.getString(R.string.mail_notify_vip_added, v)) { it.copy(vipSenders = it.vipSenders - v + v) } }
-                }) { Text(stringResource(R.string.mail_common_add)) }
-            }
-            if (s.vipSenders.isEmpty()) {
-                Text(stringResource(R.string.mail_notify_vip_empty), fontSize = 13.sp,
-                    color = palette.textTertiary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            }
-            s.vipSenders.forEach { v ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    com.grapsee.grapmail.ui.components.GMCompactLabel(v, 14f, palette.textPrimary, modifier = Modifier.weight(1f))
-                    TextButton(enabled = !saving, onClick = { change(context.getString(R.string.mail_notify_vip_removed, v)) { it.copy(vipSenders = it.vipSenders - v) } }) {
-                        Text(stringResource(R.string.mail_common_remove), color = palette.error)
-                    }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when (val n = s.watchedThreads.size) {
+                            0 -> stringResource(R.string.mail_notify_followed_none)
+                            else -> pluralStringResource(R.plurals.mail_notify_followed_count, n, n)
+                        },
+                        fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f),
+                    )
+                    if (s.watchedThreads.isNotEmpty()) TextButton(enabled = !saving, onClick = {
+                        change(unfollowedAll) { it.copy(watchedThreads = emptyList()) }
+                    }) { Text(stringResource(R.string.mail_common_clear)) }
                 }
+                Text(stringResource(R.string.mail_notify_mute_hint), fontSize = 12.sp,
+                    color = palette.textTertiary, modifier = Modifier.padding(horizontal = 0.dp))
             }
-
-            SectionLabel(stringResource(R.string.mail_notify_conversations), palette)
-            val unmutedAll = stringResource(R.string.mail_notify_unmuted_all)
-            val unfollowedAll = stringResource(R.string.mail_notify_unfollowed_all)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    when (val n = s.mutedThreads.size) {
-                        0 -> stringResource(R.string.mail_notify_muted_none)
-                        else -> pluralStringResource(R.plurals.mail_notify_muted_count, n, n)
-                    },
-                    fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f),
-                )
-                if (s.mutedThreads.isNotEmpty()) TextButton(enabled = !saving, onClick = {
-                    change(unmutedAll) { it.copy(mutedThreads = emptyList()) }
-                }) { Text(stringResource(R.string.mail_notify_unmute_all)) }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    when (val n = s.watchedThreads.size) {
-                        0 -> stringResource(R.string.mail_notify_followed_none)
-                        else -> pluralStringResource(R.plurals.mail_notify_followed_count, n, n)
-                    },
-                    fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f),
-                )
-                if (s.watchedThreads.isNotEmpty()) TextButton(enabled = !saving, onClick = {
-                    change(unfollowedAll) { it.copy(watchedThreads = emptyList()) }
-                }) { Text(stringResource(R.string.mail_common_clear)) }
-            }
-            Text(stringResource(R.string.mail_notify_mute_hint), fontSize = 12.sp,
-                color = palette.textTertiary, modifier = Modifier.padding(horizontal = 20.dp))
-
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.mail_notify_security_note),
-                fontSize = 12.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
+                fontSize = 12.sp, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 0.dp))
             if (saving) Text(stringResource(R.string.mail_common_saving), fontSize = 13.sp, color = palette.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                modifier = Modifier.padding(horizontal = 0.dp, vertical = 10.dp))
             note?.let {
                 Text(it, fontSize = 13.sp, color = palette.textSecondary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp).testTag("notify-note"))
+                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 10.dp).testTag("notify-note"))
             }
         }
     }
@@ -287,7 +288,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: 
     val palette = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
-            .padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
+            .padding(horizontal = 0.dp, vertical = 10.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

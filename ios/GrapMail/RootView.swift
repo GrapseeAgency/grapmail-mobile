@@ -1501,7 +1501,7 @@ struct RootView: View {
                                           onBack: { path.removeLast() })
                 case .mailSettings:
                     MailSettingsView(
-                        vm: mail,
+                        vm: mail, profile: account,
                         onBack: { path.removeLast() },
                         onSecurity: { path.append(.security) },
                         onScreener: { path.append(.mailScreener) },

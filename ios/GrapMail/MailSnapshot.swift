@@ -582,7 +582,7 @@ struct MailSnapshotView: View {
                 )
             case "mail-settings":
                 return AnyView(
-                secondary(MailSettingsView(vm: model, onBack: {},
+                secondary(MailSettingsView(vm: model, profile: profile, onBack: {},
                                            onSecurity: {}, onScreener: {}, onScheduled: {}, onLabels: {},
                                            onNotes: {}, onTasks: {}, onPrefs: {},
                                            onAddresses: {}, onConnections: {},

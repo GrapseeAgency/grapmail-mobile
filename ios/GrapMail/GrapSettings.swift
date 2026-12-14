@@ -125,6 +125,7 @@ struct SettingsCanvas<Content: View>: View {
 struct SettingsProfile: View {
     let name: String?
     let address: String
+    let photo: Data?
     var linked = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var title: String {
@@ -133,10 +134,8 @@ struct SettingsProfile: View {
     }
     var body: some View {
         HStack(spacing: 12) {
-            Image("gm_tile_avatar").resizable().scaledToFill()
-                .frame(width: 58, height: 58).clipShape(Circle())
-                .overlay(Text(String(title.prefix(1)).uppercased()).font(.title.bold()).foregroundColor(.white))
-                .accessibilityHidden(true)
+            AccountAvatar(photo: photo, name: title, address: address, size: linked ? 58 : 64)
+                .id(address)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).gmFont(21, .bold)
                 Text(address).gmFont(14).foregroundColor(GM.textSecondary)
@@ -238,5 +237,78 @@ struct SettingsDetail: View {
             }
             Text(value).gmFont(14).foregroundColor(GM.textSecondary)
         }.padding(.horizontal, 16).padding(.vertical, 12)
+    }
+}
+
+struct SettingsArtHeader: View {
+    let title: LocalizedStringKey
+    let art: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title).gmFont(31, .bold)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            Image("gm_detail_" + art).resizable().scaledToFit()
+                .frame(width: 92, height: 92).accessibilityHidden(true)
+        }
+        .foregroundColor(GM.textPrimary)
+        .padding(.leading, 6)
+    }
+}
+
+struct SettingsSheet<Content: View>: View {
+    let title: LocalizedStringKey
+    let art: String
+    let onBack: () -> Void
+    var scroll = true
+    @ViewBuilder var content: Content
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsArtHeader(title: title, art: art)
+            content
+        }.padding(.horizontal, 14).padding(.bottom, 24)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button(action: onBack) {
+                    GrapSymbol(.back, size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Back")
+                Text("GrapMail").gmFont(17, .bold)
+                Spacer()
+            }.padding(.horizontal, 8).padding(.vertical, 5)
+            GMOfflineBanner()
+            if scroll {
+                ScrollView { page }.scrollDismissesKeyboard(.interactively)
+            } else {
+                page.frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .foregroundColor(GM.textPrimary)
+        .gmMaxWidth(GMLayout.form)
+        .background(GM.color(light: 0xECF2FC, dark: 0x0A0A0C).ignoresSafeArea())
+    }
+}
+
+struct SettingsPanel<Content: View>: View {
+    var heading: LocalizedStringKey? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let heading {
+                Text(heading).gmFont(17, .semibold).foregroundColor(GM.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(GM.card, in: RoundedRectangle(cornerRadius: 18))
+        .padding(.bottom, 12)
     }
 }

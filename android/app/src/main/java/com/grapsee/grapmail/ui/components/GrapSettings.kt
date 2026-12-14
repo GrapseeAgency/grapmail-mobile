@@ -1,9 +1,9 @@
 package com.grapsee.grapmail.ui.components
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
@@ -66,28 +66,37 @@ internal enum class SettingsPage(val label: Int, val art: Int, val tile: Int = 0
 
 @Composable
 internal fun SettingsCanvas(page: SettingsPage, onBack: () -> Unit, search: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    SettingsFrame(page.label, page.art, onBack, home = page == SettingsPage.Home, search = search, content = content)
+}
+
+@Composable
+internal fun SettingsFrame(
+    label: Int, art: Int, onBack: () -> Unit, home: Boolean = false,
+    search: (() -> Unit)? = null, scroll: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val p = LocalPalette.current
-    val home = page == SettingsPage.Home
     val paper = if (p.isDark) p.bg else if (home) Color(0xFFF5F8FF) else Color(0xFFECF2FC)
     Column(Modifier.fillMaxSize().background(paper).statusBarsPadding().navigationBarsPadding().imePadding().gmMaxWidth(GMLayout.Form)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(GrapGlyph.Back.vector, stringResource(R.string.mail_common_back), tint = p.textPrimary) }
-            Text(if (home) stringResource(page.label) else "GrapMail", Modifier.weight(1f),
+            Text(if (home) stringResource(label) else "GrapMail", Modifier.weight(1f),
                 fontSize = if (home) 27.sp else 17.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
             if (search != null) IconButton(onClick = search) {
                 Icon(GrapGlyph.Search.vector, stringResource(R.string.settings_search), tint = p.textPrimary)
             }
         }
         OfflineBanner()
-        androidx.compose.runtime.key(page) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+        androidx.compose.runtime.key(label, search != null) {
+            Column(Modifier.weight(1f).fillMaxWidth()
+                .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 14.dp).padding(top = 8.dp, bottom = 28.dp)) {
                 if (!home) Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val title = stringResource(page.label)
+                    val title = stringResource(label)
                     val size = if (title.length > 11) 30 else 36
                     Text(title, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.Bold,
                         fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = (-1).sp, color = p.textPrimary)
-                    Image(painterResource(page.art), null, Modifier.fillMaxWidth(.33f).aspectRatio(1.37f))
+                    Image(painterResource(art), null, Modifier.fillMaxWidth(.33f).aspectRatio(1.37f))
                 }
                 content()
             }
@@ -96,16 +105,15 @@ internal fun SettingsCanvas(page: SettingsPage, onBack: () -> Unit, search: (() 
 }
 
 @Composable
-internal fun SettingsProfile(name: String?, address: String, onOpen: (() -> Unit)? = null) {
+internal fun SettingsProfile(name: String?, address: String, photo: ByteArray?, onOpen: (() -> Unit)? = null) {
     val p = LocalPalette.current
     val title = name?.takeIf { it.isNotBlank() } ?: address.substringBefore('@')
     val surface = if (onOpen != null) Modifier.clip(RoundedCornerShape(22.dp)).background(p.infoFill)
         .testTag("mail-settings-group-account").clickable(role = Role.Button, onClick = onOpen) else Modifier
     Row(Modifier.fillMaxWidth().then(surface).padding(horizontal = if (onOpen == null) 6.dp else 13.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-        Box(Modifier.size(if (onOpen == null) 62.dp else 56.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.drawable.gm_tile_avatar), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Text(title.take(title.offsetByCodePoints(0, if (title.isEmpty()) 0 else 1)).uppercase(), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+        androidx.compose.runtime.key(address) {
+            com.grapsee.grapmail.ui.screens.mail.AccountPhoto(photo, title, address, if (onOpen == null) 62.dp else 56.dp)
         }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 20.sp, color = p.textPrimary, fontWeight = FontWeight.Bold)
@@ -196,4 +204,21 @@ internal fun SettingsDetail(title: String, value: String) {
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = .5.dp, color = p.borderSoft)
+}
+
+@Composable
+internal fun SettingsPanel(
+    title: Int? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = LocalPalette.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.card)
+        .padding(16.dp)) {
+        if (title != null) {
+            Text(stringResource(title), Modifier.semantics { heading() }.padding(bottom = 8.dp),
+                fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+        }
+        content()
+    }
+    Spacer(Modifier.height(12.dp))
 }

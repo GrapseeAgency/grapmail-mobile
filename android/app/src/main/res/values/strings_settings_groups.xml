@@ -41,4 +41,9 @@
     <string name="settings_help">Get help or send feedback</string>
     <string name="settings_preview">Show mail previews</string>
     <string name="settings_empty">No matching settings</string>
+    <string name="settings_labels_intro">Give messages a label like Work or Travel. You can apply it from the message menu.</string>
+    <string name="settings_profile_caption">Name and profile photo</string>
+    <string name="settings_signature_hint">Added to outgoing mail unless an address has its own signature.</string>
+    <string name="settings_override_hint">Leave a field blank to use your main signature.</string>
+    <string name="settings_alias_hint">Send and receive mail at another address in this inbox.</string>
 </resources>

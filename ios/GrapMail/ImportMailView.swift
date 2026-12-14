@@ -111,14 +111,19 @@ struct ImportMailView: View {
             VStack(spacing: 0) {
                 GMOfflineBanner()
                 Form {
+                    SettingsArtHeader(title: "Import mail", art: "transfer")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                     if let job { progress(job) }
                     if let notice = error ?? statusError {
                         Text(notice).foregroundColor(GM.error).accessibilityIdentifier("import-error")
                     }
                     if !running { form }
                 }
+                .scrollContentBackground(.hidden)
+                .background(GM.color(light: 0xECF2FC, dark: 0x0A0A0C))
+                .tint(GM.primaryText)
             }
-            .navigationTitle("Import mail")
+            .navigationTitle("GrapMail")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -204,7 +209,7 @@ struct ImportMailView: View {
                     ForEach(Self.providers, id: \.self) { Text($0.label).tag($0) }
                 }
             )
-            .onChange(of: provider) { p in host = p.host }
+            .onChange(of: provider) { p in password = ""; host = p.host }
             Text(provider.help).font(.footnote).foregroundColor(GM.textSecondary)
             if let url = provider.helpURL.flatMap(URL.init(string:)) {
                 Button("Create an app password") { openURL(url) }

@@ -62,7 +62,6 @@ import com.grapsee.grapmail.data.LocaleDto
 import com.grapsee.grapmail.data.ProfileConnectionDto
 import com.grapsee.grapmail.data.ProfilePatch
 import com.grapsee.grapmail.data.ProfileSettingsPatch
-import com.grapsee.grapmail.logic.GenderOption
 import com.grapsee.grapmail.logic.ProfileViewModel
 import com.grapsee.grapmail.ui.components.AppTextField
 import com.grapsee.grapmail.ui.components.GMLayout
@@ -321,12 +320,8 @@ fun MailPrefsScreen(vm: ProfileViewModel, onBack: () -> Unit) {
     // address compose can send as, empty means "use the main one".
     var overrides by remember(s?.signatures) { mutableStateOf(s?.signatures ?: emptyMap()) }
     LaunchedEffect(Unit) { vm.load() }
-    MailScaffold(stringResource(R.string.mail_prefs_mail_settings), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_prefs_mail_settings, R.drawable.gm_detail_writing, onBack) {
+        Column(Modifier.fillMaxWidth()) {
             state.note?.let { NoteLine(it, state.noteIsBad) }
             if (s == null && state.fatal != null) {
                 Text(stringResource(R.string.mail_prefs_these_settings_could_not, state.fatal ?: ""), fontSize = 14.sp,
@@ -339,228 +334,235 @@ fun MailPrefsScreen(vm: ProfileViewModel, onBack: () -> Unit) {
                 return@Column
             }
 
-            SectionLabel(stringResource(R.string.mail_prefs_signature), palette)
-            Text(stringResource(R.string.mail_prefs_appended_what_send_every), fontSize = 12.sp, color = palette.textTertiary)
-            Box(Modifier.fillMaxWidth().heightIn(min = 80.dp)
-                .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-                .padding(12.dp)
-                .testTag("gm-signature-field")) {
-                BasicTextField(signature, { signature = it },
-                    textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary,
-                        lineHeight = 26.sp),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    decorationBox = { inner ->
-                        if (signature.isEmpty()) Text(stringResource(R.string.mail_prefs_none), fontSize = 15.sp,
-                            color = palette.textTertiary)
-                        inner()
-                    })
-            }
-            Text(stringResource(R.string.mail_prefs_save_signature), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (signature != s.signature) palette.primarySolid else palette.textTertiary,
-                modifier = Modifier.clickable(enabled = signature != s.signature && !state.busy) {
-                    vm.saveSettings(ProfileSettingsPatch(signature = signature))
-                }.padding(vertical = 8.dp))
-
-            // Compose reads `signatures[address]` for every send, so a phone
-            // that only edited the default offered an override it never let
-            // anyone set — the promise in the line above and the behaviour
-            // disagreed until this section landed. The address list is the
-            // profile's own (primary + aliases), the same source the Addresses
-            // screen renders, so the two can never disagree about the account.
-            SectionLabel(stringResource(R.string.mail_prefs_signature_per_address), palette)
-            Text(stringResource(R.string.mail_prefs_when_send_alias_what), fontSize = 12.sp, color = palette.textTertiary)
-            val signatureAddresses =
-                listOfNotNull(state.profile?.address?.takeIf { it.isNotBlank() }) +
-                    (state.profile?.aliases ?: emptyList()).map { it.address }
-            signatureAddresses.forEach { address ->
-                Text(address, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                    color = palette.textSecondary, modifier = Modifier.padding(top = 10.dp))
-                Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(top = 4.dp)
+            SettingsPanel(R.string.mail_prefs_signature) {
+                Text(stringResource(R.string.settings_signature_hint), fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().heightIn(min = 80.dp)
                     .border(1.dp, palette.border, RoundedCornerShape(12.dp))
                     .padding(12.dp)
-                    .semantics { contentDescription = CoreStrings.get(R.string.mail_prefs_signature_for, address) { "Signature for $address" } }
-                    .testTag("gm-sig-override-field")) {
-                    BasicTextField(overrides[address] ?: "",
-                        { v -> overrides = overrides + (address to v) },
-                        textStyle = TextStyle(fontSize = 14.sp, color = palette.textPrimary,
+                    .testTag("gm-signature-field")) {
+                    BasicTextField(signature, { signature = it },
+                        textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary,
                             lineHeight = 26.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         decorationBox = { inner ->
-                            if (overrides[address].isNullOrEmpty()) Text(stringResource(R.string.mail_prefs_uses_main_signature),
-                                fontSize = 14.sp, color = palette.textTertiary)
+                            if (signature.isEmpty()) Text(stringResource(R.string.mail_prefs_none), fontSize = 15.sp,
+                                color = palette.textTertiary)
                             inner()
                         })
                 }
-            }
-            // Blanks are dropped, not stored: an empty entry and no entry read
-            // the same at compose, but the profile should not accumulate keys
-            // for nothing.
-            val toSave = overrides.filterValues { it.isNotBlank() }
-            val dirty = toSave != s.signatures
-            Text(stringResource(R.string.mail_prefs_save_per_address_signatures), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (dirty) palette.primarySolid else palette.textTertiary,
-                modifier = Modifier.clickable(enabled = dirty && !state.busy) {
-                    vm.saveSettings(ProfileSettingsPatch(signatures = toSave))
-                }.padding(vertical = 8.dp))
+                Text(stringResource(R.string.mail_prefs_save_signature), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (signature != s.signature) palette.primarySolid else palette.textTertiary,
+                    modifier = Modifier.clickable(enabled = signature != s.signature && !state.busy) {
+                        vm.saveSettings(ProfileSettingsPatch(signature = signature))
+                    }.padding(vertical = 8.dp))
 
-            SectionLabel(stringResource(R.string.mail_prefs_auto_reply), palette)
-            Text(stringResource(R.string.mail_prefs_while_people_who_write),
-                fontSize = 12.sp, color = palette.textTertiary)
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.mail_prefs_send_auto_replies), fontSize = 15.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
-                androidx.compose.material3.Switch(checked = awayOn, onCheckedChange = { awayOn = it; awayError = null })
+                // Compose reads `signatures[address]` for every send, so a phone
+                // that only edited the default offered an override it never let
+                // anyone set — the promise in the line above and the behaviour
+                // disagreed until this section landed. The address list is the
+                // profile's own (primary + aliases), the same source the Addresses
+                // screen renders, so the two can never disagree about the account.
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = 80.dp)
-                .border(1.dp, if (awayError != null) palette.error else palette.border, RoundedCornerShape(12.dp))
-                .padding(12.dp)
-                .semantics { contentDescription = CoreStrings.get(R.string.mail_prefs_auto_reply_message) { "Auto-reply message" } }) {
-                BasicTextField(awayMessage, { awayMessage = it; awayError = null },
-                    textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary, lineHeight = 26.sp),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
-                    decorationBox = { inner ->
-                        if (awayMessage.isEmpty()) Text(stringResource(R.string.mail_prefs_im_away_until_monday),
-                            fontSize = 15.sp, color = palette.textTertiary)
-                        inner()
-                    })
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    AppTextField(stringResource(R.string.mail_prefs_first_day), awayFrom, { awayFrom = it.trim(); awayError = null }, hint = stringResource(R.string.mail_prefs_yyyy_mm_dd_optional))
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    AppTextField(stringResource(R.string.mail_prefs_last_day), awayTo, { awayTo = it.trim(); awayError = null }, hint = stringResource(R.string.mail_prefs_yyyy_mm_dd_optional))
-                }
-            }
-            awayError?.let { Text(it, fontSize = 12.sp, color = palette.error, modifier = Modifier.padding(top = 4.dp)) }
-            val awayDirty = s.vacation.enabled != awayOn || s.vacation.message != awayMessage ||
-                s.vacation.from != awayFrom || s.vacation.to != awayTo
-            Text(stringResource(R.string.mail_prefs_save_auto_reply), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (awayDirty && !state.busy) palette.primarySolid else palette.textTertiary,
-                modifier = Modifier.clickable(enabled = awayDirty && !state.busy) {
-                    awayError = vacationProblem(awayOn, awayMessage, awayFrom, awayTo)
-                    if (awayError == null) vm.saveSettings(ProfileSettingsPatch(vacation =
-                        com.grapsee.grapmail.data.VacationDto(awayOn, awayFrom, awayTo, awayMessage)))
-                }.padding(vertical = 8.dp))
-
-            SectionLabel(stringResource(R.string.mail_prefs_forwarding), palette)
-            Text(stringResource(R.string.mail_prefs_send_copy_every_message),
-                fontSize = 12.sp, color = palette.textTertiary)
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.mail_prefs_forward_my_mail), fontSize = 15.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
-                androidx.compose.material3.Switch(checked = forwardOn, onCheckedChange = { forwardOn = it; forwardError = null })
-            }
-            AppTextField(stringResource(R.string.mail_prefs_forward), forwardTo, { forwardTo = it.trim(); forwardError = null },
-                hint = "name@example.com", keyboard = KeyboardType.Email, error = forwardError)
-            val ownAddresses = (listOfNotNull(state.profile?.address) + (state.profile?.aliases ?: emptyList()).map { it.address })
-                .map { it.lowercase() }.toSet()
-            val forwardDirty = s.forwarding.enabled != forwardOn || s.forwarding.address != forwardTo
-            Text(stringResource(R.string.mail_prefs_save_forwarding), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (forwardDirty && !state.busy) palette.primarySolid else palette.textTertiary,
-                modifier = Modifier.clickable(enabled = forwardDirty && !state.busy) {
-                    val address = forwardTo.lowercase()
-                    forwardError = when {
-                        forwardOn && address.isEmpty() -> CoreStrings.get(R.string.mail_prefs_add_address_forward) { "Add the address to forward to." }
-                        address.isNotEmpty() && !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(address) ->
-                            CoreStrings.get(R.string.mail_prefs_forward_full_email_address) { "Forward to a full email address." }
-                        address in ownAddresses -> CoreStrings.get(R.string.mail_prefs_forwarding_own_address_would) { "Forwarding to your own address would loop." }
-                        else -> null
+            SettingsPanel(R.string.mail_prefs_signature_per_address) {
+                Text(stringResource(R.string.settings_override_hint), fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                val signatureAddresses =
+                    listOfNotNull(state.profile?.address?.takeIf { it.isNotBlank() }) +
+                        (state.profile?.aliases ?: emptyList()).map { it.address }
+                signatureAddresses.forEach { address ->
+                    Text(address, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = palette.textSecondary, modifier = Modifier.padding(top = 10.dp))
+                    Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(top = 4.dp)
+                        .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .semantics { contentDescription = CoreStrings.get(R.string.mail_prefs_signature_for, address) { "Signature for $address" } }
+                        .testTag("gm-sig-override-field")) {
+                        BasicTextField(overrides[address] ?: "",
+                            { v -> overrides = overrides + (address to v) },
+                            textStyle = TextStyle(fontSize = 14.sp, color = palette.textPrimary,
+                                lineHeight = 26.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            decorationBox = { inner ->
+                                if (overrides[address].isNullOrEmpty()) Text(stringResource(R.string.mail_prefs_uses_main_signature),
+                                    fontSize = 14.sp, color = palette.textTertiary)
+                                inner()
+                            })
                     }
-                    if (forwardError == null) vm.saveSettings(ProfileSettingsPatch(forwarding =
-                        com.grapsee.grapmail.data.ForwardingDto(forwardOn, address, true)))
-                }.padding(vertical = 8.dp))
-
-            SectionLabel(stringResource(R.string.mail_prefs_list_density), palette)
-            RadioRow(stringResource(R.string.mail_prefs_comfortable_roomier_list), s.density != "compact", {
-                if (s.density != "comfortable") vm.saveSettings(ProfileSettingsPatch(density = "comfortable"))
-            })
-            RadioRow(stringResource(R.string.mail_prefs_compact_more_messages_per), s.density == "compact", {
-                if (s.density != "compact") vm.saveSettings(ProfileSettingsPatch(density = "compact"))
-            })
-
-            // Choose your swipes: kept on this device (logic/MailSwipePrefs.kt),
-            // so it applies at once and needs no save.
-            SwipeActionsSetting()
-
-            // The app's own language is the system's per-app setting (Settings →
-            // App language), so it is not repeated here as a free-text field that
-            // nothing on this device read.
-            SectionLabel(stringResource(R.string.mail_prefs_time_zone_dates), palette)
-            Text(stringResource(R.string.mail_prefs_how_times_dates_appear), fontSize = 12.sp,
-                color = palette.textTertiary)
-            val deviceZone = java.time.ZoneId.systemDefault().id
-            RadioRow(stringResource(R.string.mail_prefs_devices_time_zone, deviceZone), s.locale.timezone.isBlank(), {
-                zoneError = null
-                if (s.locale.timezone.isNotBlank()) vm.saveSettings(ProfileSettingsPatch(
-                    locale = s.locale.copy(timezone = "")))
-            })
-            AppTextField(stringResource(R.string.mail_prefs_another_time_zone), timezone, { timezone = it.trim(); zoneError = null },
-                hint = stringResource(R.string.mail_prefs_e_g_europe_london), error = zoneError, modifier = Modifier.padding(top = 4.dp))
-            val zoneDirty = timezone.isNotBlank() && timezone != s.locale.timezone
-            Text(stringResource(R.string.mail_prefs_use_time_zone), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = if (zoneDirty && !state.busy) palette.primarySolid else palette.textTertiary,
-                modifier = Modifier.clickable(enabled = zoneDirty && !state.busy) {
-                    val zone = com.grapsee.grapmail.data.MailDisplayPrefs.zoneOrNull(timezone)
-                    if (zone == null) {
-                        zoneError = CoreStrings.get(R.string.mail_prefs_isnt_time_zone_use) { "That isn't a time zone. Use a name like Europe/London or America/New_York." }
-                    } else {
-                        vm.saveSettings(ProfileSettingsPatch(locale = s.locale.copy(timezone = zone.id)))
+                }
+                // Blanks are dropped, not stored: an empty entry and no entry read
+                // the same at compose, but the profile should not accumulate keys
+                // for nothing.
+                val toSave = overrides.filterValues { it.isNotBlank() }
+                val dirty = toSave != s.signatures
+                Text(stringResource(R.string.mail_prefs_save_per_address_signatures), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (dirty) palette.primarySolid else palette.textTertiary,
+                    modifier = Modifier.clickable(enabled = dirty && !state.busy) {
+                        vm.saveSettings(ProfileSettingsPatch(signatures = toSave))
+                    }.padding(vertical = 8.dp))
+            }
+            SettingsPanel(R.string.mail_prefs_auto_reply) {
+                Text(stringResource(R.string.mail_prefs_while_people_who_write),
+                    fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.mail_prefs_send_auto_replies), fontSize = 15.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = awayOn, onCheckedChange = { awayOn = it; awayError = null })
+                }
+                if (awayOn || awayError != null) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 80.dp)
+                        .border(1.dp, if (awayError != null) palette.error else palette.border, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .semantics { contentDescription = CoreStrings.get(R.string.mail_prefs_auto_reply_message) { "Auto-reply message" } }) {
+                        BasicTextField(awayMessage, { awayMessage = it; awayError = null },
+                            textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary, lineHeight = 26.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalPalette.current.cursor),
+                            decorationBox = { inner ->
+                                if (awayMessage.isEmpty()) Text(stringResource(R.string.mail_prefs_im_away_until_monday),
+                                    fontSize = 15.sp, color = palette.textTertiary)
+                                inner()
+                            })
                     }
-                }.padding(vertical = 8.dp))
-            Text(stringResource(R.string.mail_prefs_dates_mailbox_list), fontSize = 13.sp,
-                color = palette.textSecondary)
-            listOf("" to stringResource(R.string.mail_prefs_automatic_follows_device), "dmy" to stringResource(R.string.mail_prefs_day_first_25_10),
-                "mdy" to stringResource(R.string.mail_prefs_month_first_10_25), "ymd" to stringResource(R.string.mail_prefs_year_first_2026_10)).forEach { (code, label) ->
-                RadioRow(label, s.locale.dateFormat == code, {
-                    if (s.locale.dateFormat != code) vm.saveSettings(ProfileSettingsPatch(
-                        locale = s.locale.copy(dateFormat = code)))
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Box(Modifier.fillMaxWidth()) {
+                            AppTextField(stringResource(R.string.mail_prefs_first_day), awayFrom, { awayFrom = it.trim(); awayError = null }, hint = stringResource(R.string.mail_prefs_yyyy_mm_dd_optional))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth()) {
+                            AppTextField(stringResource(R.string.mail_prefs_last_day), awayTo, { awayTo = it.trim(); awayError = null }, hint = stringResource(R.string.mail_prefs_yyyy_mm_dd_optional))
+                        }
+                    }
+                }
+                awayError?.let { Text(it, fontSize = 12.sp, color = palette.error, modifier = Modifier.padding(top = 4.dp)) }
+                val awayDirty = s.vacation.enabled != awayOn || s.vacation.message != awayMessage ||
+                    s.vacation.from != awayFrom || s.vacation.to != awayTo
+                Text(stringResource(R.string.mail_prefs_save_auto_reply), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (awayDirty && !state.busy) palette.primarySolid else palette.textTertiary,
+                    modifier = Modifier.clickable(enabled = awayDirty && !state.busy) {
+                        awayError = vacationProblem(awayOn, awayMessage, awayFrom, awayTo)
+                        if (awayError == null) vm.saveSettings(ProfileSettingsPatch(vacation =
+                            com.grapsee.grapmail.data.VacationDto(awayOn, awayFrom, awayTo, awayMessage)))
+                    }.padding(vertical = 8.dp))
+            }
+            SettingsPanel(R.string.mail_prefs_forwarding) {
+                Text(stringResource(R.string.mail_prefs_send_copy_every_message),
+                    fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.mail_prefs_forward_my_mail), fontSize = 15.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = forwardOn, onCheckedChange = { forwardOn = it; forwardError = null })
+                }
+                if (forwardOn || forwardError != null) AppTextField(stringResource(R.string.mail_prefs_forward), forwardTo, { forwardTo = it.trim(); forwardError = null },
+                    hint = "name@example.com", keyboard = KeyboardType.Email, error = forwardError)
+                val ownAddresses = (listOfNotNull(state.profile?.address) + (state.profile?.aliases ?: emptyList()).map { it.address })
+                    .map { it.lowercase() }.toSet()
+                val forwardDirty = s.forwarding.enabled != forwardOn || s.forwarding.address != forwardTo
+                Text(stringResource(R.string.mail_prefs_save_forwarding), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (forwardDirty && !state.busy) palette.primarySolid else palette.textTertiary,
+                    modifier = Modifier.clickable(enabled = forwardDirty && !state.busy) {
+                        val address = forwardTo.lowercase()
+                        forwardError = when {
+                            forwardOn && address.isEmpty() -> CoreStrings.get(R.string.mail_prefs_add_address_forward) { "Add the address to forward to." }
+                            address.isNotEmpty() && !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(address) ->
+                                CoreStrings.get(R.string.mail_prefs_forward_full_email_address) { "Forward to a full email address." }
+                            address in ownAddresses -> CoreStrings.get(R.string.mail_prefs_forwarding_own_address_would) { "Forwarding to your own address would loop." }
+                            else -> null
+                        }
+                        if (forwardError == null) vm.saveSettings(ProfileSettingsPatch(forwarding =
+                            com.grapsee.grapmail.data.ForwardingDto(forwardOn, address, true)))
+                    }.padding(vertical = 8.dp))
+            }
+            SettingsPanel(R.string.mail_prefs_list_density) {
+                RadioRow(stringResource(R.string.mail_prefs_comfortable_roomier_list), s.density != "compact", {
+                    if (s.density != "comfortable") vm.saveSettings(ProfileSettingsPatch(density = "comfortable"))
                 })
-            }
+                RadioRow(stringResource(R.string.mail_prefs_compact_more_messages_per), s.density == "compact", {
+                    if (s.density != "compact") vm.saveSettings(ProfileSettingsPatch(density = "compact"))
+                })
 
-            // These two lists are enforced on delivery: the server turns each entry
-            // into a Screener decision (safe = approved, blocked = blocked), and a
-            // block applies whether or not the Screener is on. A sender can be on
-            // one list only, so adding to one takes it off the other.
-            SectionLabel(stringResource(R.string.mail_prefs_senders_always_accept), palette)
-            Text(stringResource(R.string.mail_prefs_mail_from_these_senders),
-                fontSize = 12.sp, color = palette.textTertiary)
-            AddRow(stringResource(R.string.mail_prefs_name_example_com_example), safeDraft, { safeDraft = it; safeError = null }, {
-                val sender = normalizedSender(safeDraft)
-                if (sender == null) {
-                    safeError = CoreStrings.get(R.string.mail_prefs_enter_address_like_name) { "Enter an address like name@example.com, or a domain like example.com." }
-                } else {
-                    vm.saveSettings(ProfileSettingsPatch(
-                        safeSenders = (s.safeSenders + sender).distinct(),
-                        blockedSenders = s.blockedSenders.filter { it != sender }))
-                    safeDraft = ""
-                }
-            }, state.busy, "gm-add-safe")
-            safeError?.let { Text(it, fontSize = 12.sp, color = palette.error) }
-            s.safeSenders.forEach { e ->
-                ListRow(e, { vm.saveSettings(ProfileSettingsPatch(
-                    safeSenders = s.safeSenders.filter { it != e })) }, "gm-safe-row")
-            }
+                // Choose your swipes: kept on this device (logic/MailSwipePrefs.kt),
+                // so it applies at once and needs no save.
+                SwipeActionsSetting()
 
-            SectionLabel(stringResource(R.string.mail_prefs_senders_block), palette)
-            Text(stringResource(R.string.mail_prefs_mail_from_blocked_senders),
-                fontSize = 12.sp, color = palette.textTertiary)
-            AddRow(stringResource(R.string.mail_prefs_name_example_com_example), blockedDraft, { blockedDraft = it; blockedError = null }, {
-                val sender = normalizedSender(blockedDraft)
-                if (sender == null) {
-                    blockedError = CoreStrings.get(R.string.mail_prefs_enter_address_like_name) { "Enter an address like name@example.com, or a domain like example.com." }
-                } else {
-                    vm.saveSettings(ProfileSettingsPatch(
-                        blockedSenders = (s.blockedSenders + sender).distinct(),
-                        safeSenders = s.safeSenders.filter { it != sender }))
-                    blockedDraft = ""
+                // The app's own language is the system's per-app setting (Settings →
+                // App language), so it is not repeated here as a free-text field that
+                // nothing on this device read.
+            }
+            SettingsPanel(R.string.mail_prefs_time_zone_dates) {
+                Text(stringResource(R.string.mail_prefs_how_times_dates_appear), fontSize = 12.sp,
+                    color = palette.textTertiary)
+                val deviceZone = java.time.ZoneId.systemDefault().id
+                RadioRow(stringResource(R.string.mail_prefs_devices_time_zone, deviceZone), s.locale.timezone.isBlank(), {
+                    zoneError = null
+                    if (s.locale.timezone.isNotBlank()) vm.saveSettings(ProfileSettingsPatch(
+                        locale = s.locale.copy(timezone = "")))
+                })
+                AppTextField(stringResource(R.string.mail_prefs_another_time_zone), timezone, { timezone = it.trim(); zoneError = null },
+                    hint = stringResource(R.string.mail_prefs_e_g_europe_london), error = zoneError, modifier = Modifier.padding(top = 4.dp))
+                val zoneDirty = timezone.isNotBlank() && timezone != s.locale.timezone
+                Text(stringResource(R.string.mail_prefs_use_time_zone), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (zoneDirty && !state.busy) palette.primarySolid else palette.textTertiary,
+                    modifier = Modifier.clickable(enabled = zoneDirty && !state.busy) {
+                        val zone = com.grapsee.grapmail.data.MailDisplayPrefs.zoneOrNull(timezone)
+                        if (zone == null) {
+                            zoneError = CoreStrings.get(R.string.mail_prefs_isnt_time_zone_use) { "That isn't a time zone. Use a name like Europe/London or America/New_York." }
+                        } else {
+                            vm.saveSettings(ProfileSettingsPatch(locale = s.locale.copy(timezone = zone.id)))
+                        }
+                    }.padding(vertical = 8.dp))
+                Text(stringResource(R.string.mail_prefs_dates_mailbox_list), fontSize = 13.sp,
+                    color = palette.textSecondary)
+                listOf("" to stringResource(R.string.mail_prefs_automatic_follows_device), "dmy" to stringResource(R.string.mail_prefs_day_first_25_10),
+                    "mdy" to stringResource(R.string.mail_prefs_month_first_10_25), "ymd" to stringResource(R.string.mail_prefs_year_first_2026_10)).forEach { (code, label) ->
+                    RadioRow(label, s.locale.dateFormat == code, {
+                        if (s.locale.dateFormat != code) vm.saveSettings(ProfileSettingsPatch(
+                            locale = s.locale.copy(dateFormat = code)))
+                    })
                 }
-            }, state.busy, "gm-add-blocked")
-            blockedError?.let { Text(it, fontSize = 12.sp, color = palette.error) }
-            s.blockedSenders.forEach { e ->
-                ListRow(e, { vm.saveSettings(ProfileSettingsPatch(
-                    blockedSenders = s.blockedSenders.filter { it != e })) }, "gm-blocked-row")
+
+                // These two lists are enforced on delivery: the server turns each entry
+                // into a Screener decision (safe = approved, blocked = blocked), and a
+                // block applies whether or not the Screener is on. A sender can be on
+                // one list only, so adding to one takes it off the other.
+            }
+            SettingsPanel(R.string.mail_prefs_senders_always_accept) {
+                Text(stringResource(R.string.mail_prefs_mail_from_these_senders),
+                    fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                AddRow(stringResource(R.string.mail_prefs_name_example_com_example), safeDraft, { safeDraft = it; safeError = null }, {
+                    val sender = normalizedSender(safeDraft)
+                    if (sender == null) {
+                        safeError = CoreStrings.get(R.string.mail_prefs_enter_address_like_name) { "Enter an address like name@example.com, or a domain like example.com." }
+                    } else {
+                        vm.saveSettings(ProfileSettingsPatch(
+                            safeSenders = (s.safeSenders + sender).distinct(),
+                            blockedSenders = s.blockedSenders.filter { it != sender }))
+                        safeDraft = ""
+                    }
+                }, state.busy, "gm-add-safe")
+                safeError?.let { Text(it, fontSize = 12.sp, color = palette.error) }
+                s.safeSenders.forEach { e ->
+                    ListRow(e, { vm.saveSettings(ProfileSettingsPatch(
+                        safeSenders = s.safeSenders.filter { it != e })) }, "gm-safe-row")
+                }
+            }
+            SettingsPanel(R.string.mail_prefs_senders_block) {
+                Text(stringResource(R.string.mail_prefs_mail_from_blocked_senders),
+                    fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                AddRow(stringResource(R.string.mail_prefs_name_example_com_example), blockedDraft, { blockedDraft = it; blockedError = null }, {
+                    val sender = normalizedSender(blockedDraft)
+                    if (sender == null) {
+                        blockedError = CoreStrings.get(R.string.mail_prefs_enter_address_like_name) { "Enter an address like name@example.com, or a domain like example.com." }
+                    } else {
+                        vm.saveSettings(ProfileSettingsPatch(
+                            blockedSenders = (s.blockedSenders + sender).distinct(),
+                            safeSenders = s.safeSenders.filter { it != sender }))
+                        blockedDraft = ""
+                    }
+                }, state.busy, "gm-add-blocked")
+                blockedError?.let { Text(it, fontSize = 12.sp, color = palette.error) }
+                s.blockedSenders.forEach { e ->
+                    ListRow(e, { vm.saveSettings(ProfileSettingsPatch(
+                        blockedSenders = s.blockedSenders.filter { it != e })) }, "gm-blocked-row")
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -586,18 +588,6 @@ private fun vacationProblem(on: Boolean, message: String, from: String, to: Stri
     return null
 }
 
-/** The same birthday rule sign-up applies: a real date, not in the future, 13 or older. */
-private fun birthdayProblem(value: String): String? {
-    val text = value.trim()
-    if (text.isEmpty()) return null
-    val date = runCatching { java.time.LocalDate.parse(text) }.getOrNull()
-        ?: return CoreStrings.get(R.string.mail_profile_enter_birthday_yyyy_mm) { "Enter your birthday as YYYY-MM-DD." }
-    val today = java.time.LocalDate.now()
-    if (date.isAfter(today) || date.year < 1900) return CoreStrings.get(R.string.mail_profile_enter_real_birthday) { "Enter a real birthday." }
-    if (java.time.Period.between(date, today).years < 13) return CoreStrings.get(R.string.mail_profile_grapmail_account_needs_least) { "A GrapMail account needs you to be at least 13." }
-    return null
-}
-
 // ── 96 · addresses ───────────────────────────────────────────────────────────
 
 /**
@@ -614,66 +604,66 @@ fun AddressesScreen(vm: ProfileViewModel, onBack: () -> Unit) {
     var label by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.load() }
-    MailScaffold(stringResource(R.string.mail_addr_addresses), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_addr_addresses, R.drawable.gm_detail_addresses, onBack) {
+        Column(Modifier.fillMaxWidth()) {
             state.note?.let { NoteLine(it, state.noteIsBad) }
-            SectionLabel(stringResource(R.string.mail_addr_grapmail_address), palette)
-            Text(state.profile?.address ?: (if (state.fatal != null) stringResource(R.string.mail_addr_could_not_read) else stringResource(R.string.mail_common_loading)),
-                fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary,
-                modifier = Modifier.fillMaxWidth().testTag("gm-primary-address")
-                    .background(palette.bgTinted, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp))
-            SectionLabel(stringResource(R.string.mail_addr_email_aliases), palette)
-            Text(stringResource(R.string.mail_addr_alias_delivers_into_same), fontSize = 12.sp, color = palette.textTertiary)
-            AddRow(stringResource(R.string.mail_addr_label_business_family), label, { label = it }, {
-                // `POST /aliases` mints the address itself; the label is what the
-                // person calls it by. The screen reloads from the profile after.
-                vmAliasCreate(vm, label) { label = "" }
-            }, state.busy, "gm-add-alias")
-            val aliases = state.profile?.aliases
-            when {
-                aliases == null && state.fatal != null ->
-                    Text(stringResource(R.string.mail_addr_aliases_could_not_read), fontSize = 14.sp,
-                        color = palette.textSecondary, modifier = Modifier.padding(vertical = 12.dp))
-                aliases != null && aliases.isEmpty() ->
-                    Text(stringResource(R.string.mail_addr_no_aliases_yet), fontSize = 14.sp, color = palette.textTertiary,
-                        modifier = Modifier.padding(vertical = 12.dp))
-                aliases != null -> aliases.forEach { a ->
-                    Row(Modifier.fillMaxWidth().testTag("gm-alias-row").padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(a.label.ifBlank { a.address }, fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium, color = palette.textPrimary)
-                            Text(a.address, fontSize = 13.sp, color = palette.textSecondary)
-                            if (!a.isActive) Text(stringResource(R.string.mail_addr_paused_nothing_new_arrives),
-                                fontSize = 12.sp, color = palette.warnInk)
-                        }
-                        Icon(GrapGlyph.Trash.vector, stringResource(R.string.mail_addr_remove, a.address),
-                            tint = palette.error,
-                            modifier = Modifier.size(20.dp)
-                                .clickable { pendingDelete = a.address })
-                    }
+            SettingsPanel(R.string.mail_addr_grapmail_address) {
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(state.profile?.address ?: (if (state.fatal != null) stringResource(R.string.mail_addr_could_not_read) else stringResource(R.string.mail_common_loading)),
+                    fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary,
+                    modifier = Modifier.fillMaxWidth().testTag("gm-primary-address")
+                        .background(palette.bgTinted, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp))
                 }
             }
-            pendingDelete?.let { address ->
-                Column(Modifier.fillMaxWidth().background(palette.warnChipBg, RoundedCornerShape(12.dp))
-                    .padding(16.dp).testTag("gm-alias-confirm")) {
-                    Text(stringResource(R.string.mail_addr_stop_receiving_mail_already, address),
-                        fontSize = 13.sp, color = palette.textPrimary)
-                    Row(Modifier.padding(top = 12.dp)) {
-                        Text(stringResource(R.string.mail_common_cancel), fontSize = 14.sp, color = palette.textSecondary,
-                            modifier = Modifier.weight(1f, fill = false).clickable { pendingDelete = null })
-                        Spacer(Modifier.width(24.dp))
-                        Text(stringResource(R.string.mail_addr_remove_address), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            color = palette.error,
-                            modifier = Modifier.weight(1f, fill = false).clickable {
-                                pendingDelete = null
-                                vmAliasDelete(vm, address)
-                            })
+            SettingsPanel(R.string.mail_addr_email_aliases) {
+                Text(stringResource(R.string.settings_alias_hint), fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                AddRow(stringResource(R.string.mail_addr_label_business_family), label, { label = it }, {
+                    // `POST /aliases` mints the address itself; the label is what the
+                    // person calls it by. The screen reloads from the profile after.
+                    vmAliasCreate(vm, label) { label = "" }
+                }, state.busy, "gm-add-alias")
+                val aliases = state.profile?.aliases
+                when {
+                    aliases == null && state.fatal != null ->
+                        Text(stringResource(R.string.mail_addr_aliases_could_not_read), fontSize = 14.sp,
+                            color = palette.textSecondary, modifier = Modifier.padding(vertical = 12.dp))
+                    aliases != null && aliases.isEmpty() ->
+                        Text(stringResource(R.string.mail_addr_no_aliases_yet), fontSize = 14.sp, color = palette.textTertiary,
+                            modifier = Modifier.padding(vertical = 12.dp))
+                    aliases != null -> aliases.forEach { a ->
+                        Row(Modifier.fillMaxWidth().testTag("gm-alias-row").padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.label.ifBlank { a.address }, fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium, color = palette.textPrimary)
+                                Text(a.address, fontSize = 13.sp, color = palette.textSecondary)
+                                if (!a.isActive) Text(stringResource(R.string.mail_addr_paused_nothing_new_arrives),
+                                    fontSize = 12.sp, color = palette.warnInk)
+                            }
+                            Icon(GrapGlyph.Trash.vector, stringResource(R.string.mail_addr_remove, a.address),
+                                tint = palette.error,
+                                modifier = Modifier.size(20.dp)
+                                    .clickable { pendingDelete = a.address })
+                        }
+                    }
+                }
+                pendingDelete?.let { address ->
+                    Column(Modifier.fillMaxWidth().background(palette.warnChipBg, RoundedCornerShape(12.dp))
+                        .padding(16.dp).testTag("gm-alias-confirm")) {
+                        Text(stringResource(R.string.mail_addr_stop_receiving_mail_already, address),
+                            fontSize = 13.sp, color = palette.textPrimary)
+                        Row(Modifier.padding(top = 12.dp)) {
+                            Text(stringResource(R.string.mail_common_cancel), fontSize = 14.sp, color = palette.textSecondary,
+                                modifier = Modifier.weight(1f, fill = false).clickable { pendingDelete = null })
+                            Spacer(Modifier.width(24.dp))
+                            Text(stringResource(R.string.mail_addr_remove_address), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                color = palette.error,
+                                modifier = Modifier.weight(1f, fill = false).clickable {
+                                    pendingDelete = null
+                                    vmAliasDelete(vm, address)
+                                })
+                        }
                     }
                 }
             }
@@ -717,88 +707,88 @@ fun ConnectionsScreen(vm: ProfileViewModel, onBack: () -> Unit, onOpen: (String)
         (query.isBlank() || c.product.lowercase().contains(query.trim().lowercase()) ||
             (c.host ?: "").contains(query.trim().lowercase()))
     }
-    MailScaffold(stringResource(R.string.mail_conn_connected_accounts), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
-            state.note?.let { NoteLine(it, state.noteIsBad) }
-            Text(stringResource(R.string.mail_conn_when_use_account_sign),
-                fontSize = 13.sp, color = palette.textSecondary,
-                modifier = Modifier.padding(vertical = 8.dp))
-            AppTextField("", query, { query = it }, hint = stringResource(R.string.mail_conn_search_connected_apps_name),
-                showLabel = false, modifier = Modifier.testTag("gm-connections-search"))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
-                listOf("all" to stringResource(R.string.mail_conn_all), "mailbox" to stringResource(R.string.mail_conn_mail), "products" to stringResource(R.string.mail_conn_grapsee_apps))
-                    .forEach { (key, label) ->
-                        val count = connected.count { c ->
-                            when (key) {
-                                "mailbox" -> c.scopes.contains("mailbox")
-                                "products" -> (c.host ?: "").contains('.').not()
-                                else -> true
+    SettingsFrame(R.string.mail_conn_connected_accounts, R.drawable.gm_detail_connections, onBack) {
+        Column(Modifier.fillMaxWidth()) {
+            SettingsPanel {
+                state.note?.let { NoteLine(it, state.noteIsBad) }
+                Text(stringResource(R.string.mail_conn_when_use_account_sign),
+                    fontSize = 13.sp, color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 8.dp))
+                AppTextField("", query, { query = it }, hint = stringResource(R.string.mail_conn_search_connected_apps_name),
+                    showLabel = false, modifier = Modifier.testTag("gm-connections-search"))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
+                    listOf("all" to stringResource(R.string.mail_conn_all), "mailbox" to stringResource(R.string.mail_conn_mail), "products" to stringResource(R.string.mail_conn_grapsee_apps))
+                        .forEach { (key, label) ->
+                            val count = connected.count { c ->
+                                when (key) {
+                                    "mailbox" -> c.scopes.contains("mailbox")
+                                    "products" -> (c.host ?: "").contains('.').not()
+                                    else -> true
+                                }
                             }
+                            Text("$label ($count)", fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (view == key) palette.primarySolid else palette.textSecondary,
+                                modifier = Modifier.testTag("gm-view-$key")
+                                    .clickable { view = key }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp))
                         }
-                        Text("$label ($count)", fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (view == key) palette.primarySolid else palette.textSecondary,
-                            modifier = Modifier.testTag("gm-view-$key")
-                                .clickable { view = key }
-                                .padding(horizontal = 10.dp, vertical = 6.dp))
-                    }
-            }
-            if (shown.isEmpty()) {
-                Text(if (connected.isEmpty()) stringResource(R.string.mail_conn_no_app_has_access)
-                    else stringResource(R.string.mail_conn_nothing_matches),
-                    fontSize = 14.sp, color = palette.textTertiary,
-                    modifier = Modifier.padding(vertical = 16.dp))
-            }
-            shown.forEach { c ->
-                Row(Modifier.fillMaxWidth().testTag("gm-connection-row")
-                    .padding(vertical = 12.dp)
-                    // The row opens the per-app page the web links from the same
-                    // list (`/mail/account/connections/<product>`); the Remove
-                    // control stays on the row because it is the one action a
-                    // person takes without wanting the detail.
-                    .clickable { onOpen(c.product) },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    val mono = c.product.replace(Regex("[^A-Za-z0-9 ]"), "")
-                        .split(" ").filter { it.isNotBlank() }
-                        .map { it.first() }.joinToString("").take(2).uppercase()
-                        .ifBlank { "?" }
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                        .background(palette.softFill), contentAlignment = Alignment.Center) {
-                        Text(mono, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            color = palette.primarySolid)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(c.product, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary)
-                        val scopes = c.scopes.joinToString(", ") { scopeWord(it) }
-                        Text(if (scopes.isBlank()) stringResource(R.string.mail_conn_signed_here) else stringResource(R.string.mail_conn_sees, scopes),
-                            fontSize = 12.sp, color = palette.textSecondary)
-                    }
-                    Text(stringResource(R.string.mail_common_remove), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        color = palette.error,
-                        modifier = Modifier.clickable { pendingRemove = c })
                 }
             }
-            pendingRemove?.let { c ->
-                Column(Modifier.fillMaxWidth().background(palette.warnChipBg, RoundedCornerShape(12.dp))
-                    .padding(16.dp).testTag("gm-connection-confirm")) {
-                    Text(stringResource(R.string.mail_conn_cut_off_loses_access, c.product),
-                        fontSize = 13.sp, color = palette.textPrimary)
-                    Row(Modifier.padding(top = 12.dp)) {
-                        Text(stringResource(R.string.mail_common_cancel), fontSize = 14.sp, color = palette.textSecondary,
-                            modifier = Modifier.weight(1f, fill = false).clickable { pendingRemove = null })
-                        Spacer(Modifier.width(24.dp))
-                        Text(stringResource(R.string.mail_conn_remove_access), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            SettingsPanel {
+                if (shown.isEmpty()) {
+                    Text(if (connected.isEmpty()) stringResource(R.string.mail_conn_no_app_has_access)
+                        else stringResource(R.string.mail_conn_nothing_matches),
+                        fontSize = 14.sp, color = palette.textTertiary,
+                        modifier = Modifier.padding(vertical = 16.dp))
+                }
+                shown.forEach { c ->
+                    Row(Modifier.fillMaxWidth().testTag("gm-connection-row")
+                        .padding(vertical = 12.dp)
+                        // The row opens the per-app page the web links from the same
+                        // list (`/mail/account/connections/<product>`); the Remove
+                        // control stays on the row because it is the one action a
+                        // person takes without wanting the detail.
+                        .clickable { onOpen(c.product) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        val mono = c.product.replace(Regex("[^A-Za-z0-9 ]"), "")
+                            .split(" ").filter { it.isNotBlank() }
+                            .map { it.first() }.joinToString("").take(2).uppercase()
+                            .ifBlank { "?" }
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                            .background(palette.softFill), contentAlignment = Alignment.Center) {
+                            Text(mono, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                color = palette.primarySolid)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c.product, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                color = palette.textPrimary)
+                            val scopes = c.scopes.joinToString(", ") { scopeWord(it) }
+                            Text(if (scopes.isBlank()) stringResource(R.string.mail_conn_signed_here) else stringResource(R.string.mail_conn_sees, scopes),
+                                fontSize = 12.sp, color = palette.textSecondary)
+                        }
+                        Text(stringResource(R.string.mail_common_remove), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                             color = palette.error,
-                            modifier = Modifier.weight(1f, fill = false).clickable {
-                                pendingRemove = null
-                                vm.saveConnections(connected.filter { it.product != c.product })
-                            })
+                            modifier = Modifier.clickable { pendingRemove = c })
+                    }
+                }
+                pendingRemove?.let { c ->
+                    Column(Modifier.fillMaxWidth().background(palette.warnChipBg, RoundedCornerShape(12.dp))
+                        .padding(16.dp).testTag("gm-connection-confirm")) {
+                        Text(stringResource(R.string.mail_conn_cut_off_loses_access, c.product),
+                            fontSize = 13.sp, color = palette.textPrimary)
+                        Row(Modifier.padding(top = 12.dp)) {
+                            Text(stringResource(R.string.mail_common_cancel), fontSize = 14.sp, color = palette.textSecondary,
+                                modifier = Modifier.weight(1f, fill = false).clickable { pendingRemove = null })
+                            Spacer(Modifier.width(24.dp))
+                            Text(stringResource(R.string.mail_conn_remove_access), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                color = palette.error,
+                                modifier = Modifier.weight(1f, fill = false).clickable {
+                                    pendingRemove = null
+                                    vm.saveConnections(connected.filter { it.product != c.product })
+                                })
+                        }
                     }
                 }
             }
@@ -981,7 +971,7 @@ fun ConnectionDetailScreen(vm: ProfileViewModel, product: String, onBack: () -> 
 
 /**
  * Personal info — the web's `/mail/account/profile`: the name on the account,
- * the birthday (with the same 13+ rule signup enforces), gender, the photo, and
+ * the photo and
  * how the person appears to recipients.
  */
 @Composable
@@ -993,10 +983,6 @@ fun ProfileEditScreen(vm: ProfileViewModel, onBack: () -> Unit, onRecoveryEmail:
     var last by remember(p?.lastName) { mutableStateOf(p?.lastName ?: "") }
     var display by remember(p?.displayName) { mutableStateOf(p?.displayName ?: "") }
     var formError by remember { mutableStateOf<String?>(null) }
-    var birthday by remember(p?.birthday) { mutableStateOf(p?.birthday ?: "") }
-    // Held as the code; a profile still holding the legacy English word
-    // ("Female") is read as its code so the right row is selected.
-    var gender by remember(p?.gender) { mutableStateOf(GenderOption.normalize(p?.gender) ?: "") }
     var photoError by remember { mutableStateOf<String?>(null) }
     val photoScope = rememberCoroutineScope()
 
@@ -1018,7 +1004,7 @@ fun ProfileEditScreen(vm: ProfileViewModel, onBack: () -> Unit, onRecoveryEmail:
     LaunchedEffect(Unit) { vm.load() }
     // Coming back from the recovery email screen, re-read the record so the
     // "verified" line is the server's answer, not the one from before.
-    val editLifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val editLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(editLifecycle) {
         var firstResume = true
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -1032,12 +1018,8 @@ fun ProfileEditScreen(vm: ProfileViewModel, onBack: () -> Unit, onRecoveryEmail:
     LaunchedEffect(p?.avatarUrl, state.busy) {
         if (!state.busy) vm.loadAvatar()
     }
-    MailScaffold(stringResource(R.string.mail_profile_personal_info), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
+    SettingsFrame(R.string.mail_profile_personal_info, R.drawable.gm_detail_profile, onBack) {
+        Column(Modifier.fillMaxWidth()) {
             state.note?.let { NoteLine(it, state.noteIsBad) }
             photoError?.let { NoteLine(it, true) }
             if (p == null) {
@@ -1047,62 +1029,53 @@ fun ProfileEditScreen(vm: ProfileViewModel, onBack: () -> Unit, onRecoveryEmail:
                     modifier = Modifier.padding(vertical = 16.dp))
                 return@Column
             }
-            Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 10.dp)) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(palette.softFill),
-                    contentAlignment = Alignment.Center) {
-                    AccountPhoto(state.avatar, p.name, p.address, 64.dp)
-                }
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(if (p.avatarUrl.isNullOrBlank() && state.avatar == null) stringResource(R.string.mail_profile_add_photo) else stringResource(R.string.mail_profile_change_photo),
-                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        color = palette.primarySolid,
-                        modifier = Modifier.clickable { picker.launch("image/*") })
-                    if (!p.avatarUrl.isNullOrBlank() || state.avatar != null) {
-                        Text(stringResource(R.string.mail_common_remove), fontSize = 13.sp, color = palette.error,
-                            modifier = Modifier.padding(top = 4.dp).clickable { vm.removeAvatar() })
+            SettingsPanel {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Box(Modifier.size(80.dp).clip(CircleShape).background(palette.softFill),
+                        contentAlignment = Alignment.Center) {
+                        AccountPhoto(state.avatar, p.name, p.address, 80.dp)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(if (p.avatarUrl.isNullOrBlank() && state.avatar == null) stringResource(R.string.mail_profile_add_photo) else stringResource(R.string.mail_profile_change_photo),
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            color = palette.primarySolid,
+                            modifier = Modifier.clickable(enabled = !state.busy) { picker.launch("image/*") }.padding(vertical = 12.dp))
+                        if (!p.avatarUrl.isNullOrBlank() || state.avatar != null) {
+                            Text(stringResource(R.string.mail_common_remove), fontSize = 13.sp, color = palette.error,
+                                modifier = Modifier.clickable(enabled = !state.busy) { vm.removeAvatar() }.padding(vertical = 12.dp))
+                        }
                     }
                 }
             }
-            SectionLabel(stringResource(R.string.mail_profile_name), palette)
-            AppTextField(stringResource(R.string.mail_profile_first_name), first, { first = it })
-            AppTextField(stringResource(R.string.mail_profile_last_name), last, { last = it },
-                modifier = Modifier.padding(top = 8.dp))
-            SectionLabel(stringResource(R.string.mail_profile_birthday), palette)
-            Text(stringResource(R.string.mail_profile_grapmail_address_can_receive),
-                fontSize = 12.sp, color = palette.textTertiary)
-            AppTextField(stringResource(R.string.mail_profile_birthday), birthday, { birthday = it },
-                hint = "YYYY-MM-DD",
-                // KeyboardType.Text, not a date keyboard: Compose has no Date
-                // keyboard type (the enum stops at ASCII/Percent), and the
-                // field takes the route's own `YYYY-MM-DD` free text.
-                keyboard = KeyboardType.Text, modifier = Modifier.padding(top = 6.dp))
-            SectionLabel(stringResource(R.string.mail_profile_gender), palette)
-            GenderOption.ALL.forEach { g ->
-                val label = GenderOption.labelRes(g)?.let { stringResource(it) } ?: g
-                RadioRow(label, gender == g, { gender = if (gender == g) "" else g })
+            SettingsPanel(R.string.mail_profile_name) {
+                AppTextField(stringResource(R.string.mail_profile_first_name), first, { first = it })
+                AppTextField(stringResource(R.string.mail_profile_last_name), last, { last = it },
+                    modifier = Modifier.padding(top = 8.dp))
             }
-            SectionLabel(stringResource(R.string.mail_profile_how_appear), palette)
-            AppTextField(stringResource(R.string.mail_profile_display_name), display, { display = it },
-                hint = stringResource(R.string.mail_profile_what_recipients_see))
-            // The recovery email is proven with a code before it counts, so it is
-            // changed through that flow rather than typed here: a plain save
-            // would store the address unverified, and reset links are only ever
-            // sent to a verified one. The recovery phone field is gone because
-            // GrapMail recovers by email only and nothing read it.
-            SectionLabel(stringResource(R.string.mail_profile_recovery), palette)
-            val recovery = p.recoveryEmail?.takeIf { it.isNotBlank() }
-            Text(
-                when {
-                    recovery == null -> stringResource(R.string.mail_profile_no_recovery_email_yet)
-                    p.recoveryEmailVerified == true -> stringResource(R.string.mail_profile_verified, recovery)
-                    else -> stringResource(R.string.mail_profile_not_verified_yet, recovery)
-                },
-                fontSize = 14.sp, color = palette.textSecondary, modifier = Modifier.padding(top = 4.dp))
-            Text(if (recovery == null) stringResource(R.string.mail_profile_add_recovery_email) else stringResource(R.string.mail_profile_change_recovery_email),
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.primarySolid,
-                modifier = Modifier.clickable(onClick = onRecoveryEmail).padding(vertical = 8.dp))
+            SettingsPanel(R.string.mail_profile_how_appear) {
+                AppTextField(stringResource(R.string.mail_profile_display_name), display, { display = it },
+                    hint = stringResource(R.string.mail_profile_what_recipients_see))
+                // The recovery email is proven with a code before it counts, so it is
+                // changed through that flow rather than typed here: a plain save
+                // would store the address unverified, and reset links are only ever
+                // sent to a verified one. The recovery phone field is gone because
+                // GrapMail recovers by email only and nothing read it.
+            }
+            SettingsPanel(R.string.mail_profile_recovery) {
+                val recovery = p.recoveryEmail?.takeIf { it.isNotBlank() }
+                Text(
+                    when {
+                        recovery == null -> stringResource(R.string.mail_profile_no_recovery_email_yet)
+                        p.recoveryEmailVerified == true -> stringResource(R.string.mail_profile_verified, recovery)
+                        else -> stringResource(R.string.mail_profile_not_verified_yet, recovery)
+                    },
+                    fontSize = 14.sp, color = palette.textSecondary, modifier = Modifier.padding(top = 4.dp))
+                Text(if (recovery == null) stringResource(R.string.mail_profile_add_recovery_email) else stringResource(R.string.mail_profile_change_recovery_email),
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.primarySolid,
+                    modifier = Modifier.clickable(onClick = onRecoveryEmail).padding(vertical = 8.dp))
+            }
             formError?.let {
                 Text(it, fontSize = 13.sp, color = palette.error, modifier = Modifier.padding(vertical = 6.dp))
             }
@@ -1118,11 +1091,10 @@ fun ProfileEditScreen(vm: ProfileViewModel, onBack: () -> Unit, onRecoveryEmail:
                             first.trim().length < 2 -> CoreStrings.get(R.string.mail_profile_enter_first_name_2) { "Enter your first name (2+ characters)." }
                             last.trim().length < 2 -> CoreStrings.get(R.string.mail_profile_enter_last_name_2) { "Enter your last name (2+ characters)." }
                             display.trim().length > 60 -> CoreStrings.get(R.string.mail_profile_keep_display_name_60) { "Keep the display name to 60 characters." }
-                            else -> birthdayProblem(birthday)
+                            else -> null
                         }
                         if (formError == null) vm.save(CoreStrings.get(R.string.mail_profile_saved) { "Saved." }, ProfilePatch(
-                            firstName = first.trim(), lastName = last.trim(), birthday = birthday.trim(),
-                            gender = gender, displayName = display.trim()))
+                            firstName = first.trim(), lastName = last.trim(), displayName = display.trim()))
                     }.padding(vertical = 14.dp))
             Spacer(Modifier.height(24.dp))
         }
@@ -1154,53 +1126,56 @@ fun PrivacyScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val p = state.profile
     LaunchedEffect(Unit) { vm.load() }
-    MailScaffold(stringResource(R.string.mail_privacy_data_privacy), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            // Phones: no change. Tablets, foldables and desktop windows: the
-            // form keeps a readable width, centred (ui/components/Adaptive.kt).
-            .gmMaxWidth(GMLayout.Form)
-            .padding(horizontal = 20.dp)) {
-            SectionLabel(stringResource(R.string.mail_privacy_what_kept), palette)
-            listOf(
-                stringResource(R.string.mail_privacy_grapmail_address_aliases_identity),
-                stringResource(R.string.mail_privacy_messages_stored_account_only),
-                stringResource(R.string.mail_privacy_when_agreed_terms_timestamp),
-            ).forEach {
-                Text("• $it", fontSize = 13.sp, color = palette.textSecondary,
-                    modifier = Modifier.padding(vertical = 4.dp))
+    SettingsFrame(R.string.mail_privacy_data_privacy, R.drawable.gm_detail_data, onBack) {
+        Column(Modifier.fillMaxWidth()) {
+            SettingsPanel(R.string.mail_privacy_what_kept) {
+                listOf(
+                    stringResource(R.string.mail_privacy_grapmail_address_aliases_identity),
+                    stringResource(R.string.mail_privacy_messages_stored_account_only),
+                    stringResource(R.string.mail_privacy_when_agreed_terms_timestamp),
+                ).forEachIndexed { index, detail ->
+                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GrapIconBadge(listOf(GrapGlyph.Address, GrapGlyph.Mail, GrapGlyph.Clock)[index], GrapIconTone.Blue, compact = true)
+                        Text(detail, fontSize = 14.sp, lineHeight = 20.sp, color = palette.textSecondary)
+                    }
+                }
             }
-            SectionLabel(stringResource(R.string.mail_privacy_controls), palette)
-            SettingRow(GrapGlyph.Account.vector, stringResource(R.string.mail_privacy_edit_personal_info), stringResource(R.string.mail_privacy_name_birthday_photo),
-                palette, onClick = onProfile)
-            SettingRow(GrapGlyph.Account.vector, stringResource(R.string.mail_privacy_change_phone_number), stringResource(R.string.mail_privacy_proven_code),
-                palette, onClick = onPhone)
-            SettingRow(GrapGlyph.Mail.vector, stringResource(R.string.mail_privacy_manage_addresses), stringResource(R.string.mail_privacy_primary_aliases),
-                palette, onClick = onAddresses)
-            SettingRow(GrapGlyph.Settings.vector, stringResource(R.string.mail_privacy_mail_settings), stringResource(R.string.mail_privacy_signature_density_locale),
-                palette, onClick = onPrefs)
-            SectionLabel(stringResource(R.string.mail_privacy_account), palette)
-            DetailLine(stringResource(R.string.mail_privacy_address), p?.address
-                ?: if (state.fatal != null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_common_loading), palette)
-            DetailLine(stringResource(R.string.mail_privacy_created), p?.createdAt?.take(10)
-                ?: if (p == null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_privacy_not_reported), palette)
-            DetailLine(stringResource(R.string.mail_privacy_terms_accepted), p?.termsAcceptedAt?.take(10)
-                ?: if (p == null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_privacy_not_recorded), palette)
-            DetailLine(stringResource(R.string.mail_privacy_2_step_verification), when (p?.twoFactorState) {
-                true -> stringResource(R.string.mail_privacy_on)
-                false -> stringResource(R.string.mail_common_off)
-                null -> if (p == null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_privacy_not_reported)
-            }, palette)
-            SectionLabel(stringResource(R.string.mail_privacy_deleting_account), palette)
-            Text(stringResource(R.string.mail_privacy_deleting_self_serve_permanent),
-                fontSize = 13.sp, color = palette.textSecondary,
-                modifier = Modifier.padding(vertical = 6.dp))
-            Text(stringResource(R.string.mail_privacy_delete_account), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = palette.primarySolid, modifier = Modifier.clickable(onClick = onDeleteAccount)
-                    .padding(vertical = 6.dp))
-            SectionLabel(stringResource(R.string.mail_privacy_documents), palette)
-            for (document in com.grapsee.grapmail.ui.screens.GrapMailLegalDocument.entries) {
-                Text(document.title, fontSize = 14.sp, color = palette.primarySolid,
-                    modifier = Modifier.fillMaxWidth().clickable { onLegal(document) }.padding(vertical = 12.dp))
+            SettingsPanel(R.string.mail_privacy_controls) {
+                SettingsLine(GrapGlyph.Account.vector, stringResource(R.string.mail_privacy_edit_personal_info), stringResource(R.string.settings_profile_caption),
+                    onClick = onProfile)
+                SettingsLine(GrapGlyph.Phone.vector, stringResource(R.string.mail_privacy_change_phone_number), stringResource(R.string.mail_privacy_proven_code),
+                    onClick = onPhone)
+                SettingsLine(GrapGlyph.Mail.vector, stringResource(R.string.mail_privacy_manage_addresses), stringResource(R.string.mail_privacy_primary_aliases),
+                    onClick = onAddresses)
+                SettingsLine(GrapGlyph.Settings.vector, stringResource(R.string.mail_privacy_mail_settings), stringResource(R.string.mail_privacy_signature_density_locale),
+                    onClick = onPrefs)
+            }
+            SettingsPanel(R.string.mail_privacy_account) {
+                DetailLine(stringResource(R.string.mail_privacy_address), p?.address
+                    ?: if (state.fatal != null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_common_loading), palette)
+                DetailLine(stringResource(R.string.mail_privacy_created), p?.createdAt?.take(10)
+                    ?: if (p == null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_privacy_not_reported), palette)
+                DetailLine(stringResource(R.string.mail_privacy_terms_accepted), p?.termsAcceptedAt?.take(10)
+                    ?: if (p == null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_privacy_not_recorded), palette)
+                DetailLine(stringResource(R.string.mail_privacy_2_step_verification), when (p?.twoFactorState) {
+                    true -> stringResource(R.string.mail_privacy_on)
+                    false -> stringResource(R.string.mail_common_off)
+                    null -> if (p == null) stringResource(R.string.mail_privacy_could_not_read) else stringResource(R.string.mail_privacy_not_reported)
+                }, palette)
+            }
+            SettingsPanel(R.string.mail_privacy_deleting_account) {
+                Text(stringResource(R.string.mail_privacy_deleting_self_serve_permanent),
+                    fontSize = 13.sp, color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 6.dp))
+                Text(stringResource(R.string.mail_privacy_delete_account), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = palette.error, modifier = Modifier.clickable(onClick = onDeleteAccount)
+                        .padding(vertical = 6.dp))
+            }
+            SettingsPanel(R.string.mail_privacy_documents) {
+                for (document in com.grapsee.grapmail.ui.screens.GrapMailLegalDocument.entries) {
+                    Text(document.title, fontSize = 14.sp, color = palette.primarySolid,
+                        modifier = Modifier.fillMaxWidth().clickable { onLegal(document) }.padding(vertical = 12.dp))
+                }
             }
             Spacer(Modifier.height(24.dp))
         }

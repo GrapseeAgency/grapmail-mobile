@@ -1739,6 +1739,22 @@ pin("iOS mailbox observes the account photo and starts live sync",
     "await account.watchAvatar()" in code_only(SW_ROOT)
     and "accountPhoto: account.state.avatar" in code_only(SW_ROOT)
     and "account.showSignupAvatar(photo)" in code_only(SW_ROOT))
+# Both profile entry points must use the signed-in photo, including after edits.
+pin("Settings and Account render the live account photo",
+    "accountPhoto = personal.avatar" in body_of(KT_MAIN, "composable(Routes.MAIL_SETTINGS)")
+    and KT_SECOND.count("address, accountPhoto)") >= 2
+    and "AccountPhoto(photo, title, address" in android("ui/components/GrapSettings.kt")
+    and "profile: account" in SW_ROOT
+    and SW_SECOND.count("photo: profile.state.avatar") >= 2
+    and "AccountAvatar(photo: photo" in ios("GrapSettings.swift"))
+kt_profile_edit = code_only(body_of(KT_ACCT, "fun ProfileEditScreen("))
+sw_profile_edit = code_only(body_of(SW_ACCT, "struct ProfileEditView: View"))
+pin("Personal info saves names without editing fixed identity fields",
+    "firstName = first.trim()" in kt_profile_edit and '"firstName": first.trimmed' in sw_profile_edit
+    and not re.search(r"\b(birthday|gender)\b", kt_profile_edit + sw_profile_edit, re.I)
+    and not re.search(r'\b(address|email)\s*=', kt_profile_edit)
+    and not re.search(r'"(address|email)"\s*:', sw_profile_edit))
+
 pin("iOS waits for loaded account data before showing editable fields",
     ".task(id: s != nil)" in SW_ACCT and ".task(id: p != nil)" in SW_ACCT
     and SW_ACCT.count("else if fieldsReady {") >= 2)
@@ -1749,13 +1765,13 @@ pin("iOS waits for loaded account data before showing editable fields",
 # which is identical on both sides and is checked as screen text above.)
 for seeded in ("Send the Q3 numbers before Friday", "Book the studio visit",
                "Sent with GrapMail", "business@grapmail.com", "Northwind SSO",
-               "1993-04-12", "2026-03-14", "deals@spamyard.example",
+               "Amira", "2026-03-14", "deals@spamyard.example",
                "hello@northwind.example"):
     pin(f"the seed value {seeded!r} exists in both hosts' account records",
         seeded in KT_HOST and seeded in SW_HOST)
 pin("Android waits on seeded content for the account band",
     all(f'settled="{m}"' in KT_WALK for m in
-        ("1993-04-12", "Send the Q3 numbers before Friday", "Book the studio visit",
+        ("Amira", "Send the Q3 numbers before Friday", "Book the studio visit",
          "Northwind SSO", "Sent with GrapMail", "business@grapmail.com", "2026-03-14")))
 pin("iOS waits on seeded content for the account band",
     all(f'"{m}"' in SW_WALK for m in

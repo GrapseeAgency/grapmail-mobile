@@ -573,10 +573,10 @@ final class ScreenshotWalkUITests: XCTestCase {
             "mail-sender-sheet": "Decide the sender",
             // The account band: markers are seeded values that exist only once
             // the profile document has landed. Where the value lives in a text
-            // FIELD (the birthday, the signature) rather than static text —
+            // FIELD (the name, the signature) rather than static text —
             // which this check cannot read — the marker is a neighbouring
             // static label the populated branch alone draws.
-            "account-profile": "Rather not say",
+            "account-profile": "Your name",
             "account-privacy": "2026-03-14",
             "mail-notes": "Send the Q3 numbers before Friday",
             "mail-tasks": "Book the studio visit",
@@ -738,7 +738,7 @@ final class ScreenshotWalkUITests: XCTestCase {
             // frame carries BOTH proofs: the name check runs in the loop,
             // and the marker below is settled content the seeded state
             // draws only once its data has landed.
-            ("111-account-profile-dark", "account-profile", "Rather not say"),
+            ("111-account-profile-dark", "account-profile", "Your name"),
             ("112-e2e-status-unlocked-dark", "e2e-status-unlocked",
              "Your key is unlocked for this session"),
             ("113-mail-subs-list-dark", "mail-subs-list", "10 or fewer emails recently")] {

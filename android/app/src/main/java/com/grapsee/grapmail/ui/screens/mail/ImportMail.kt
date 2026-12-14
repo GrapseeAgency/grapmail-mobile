@@ -26,6 +26,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.grapsee.grapmail.ui.components.SettingsFrame
+import com.grapsee.grapmail.ui.components.SettingsPanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,9 +139,8 @@ private fun ImportMailScreen(onBack: () -> Unit) {
         } while (true)
     }
 
-    MailScaffold(stringResource(R.string.mail_import_title), onBack, maxContentWidth = GMLayout.Form) {
-        com.grapsee.grapmail.ui.components.OfflineBanner()
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+    SettingsFrame(R.string.mail_import_title, R.drawable.gm_detail_transfer, onBack) {
+        Column(Modifier.fillMaxWidth()) {
             val j = job
             if (j != null) ImportProgress(j, cancelEnabled = !busy, onCancel = cancel@{
                 if (busy) return@cancel
@@ -170,74 +171,78 @@ private fun ImportMailScreen(onBack: () -> Unit) {
             }
             if (j != null && j.finishedAt == null) return@Column
 
-            Text(stringResource(R.string.mail_import_intro),
-                fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
-            Spacer(Modifier.height(14.dp))
-            // Chips keep their look; each sits in a 48dp touch target, which
-            // also supplies the gap between wrapped lines.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PROVIDERS.forEach { p ->
-                    val selected = p == provider
-                    Text(p.labelRes?.let { stringResource(it) } ?: p.label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) palette.onPrimary else palette.textPrimary,
-                        modifier = Modifier.align(Alignment.CenterVertically).minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (selected) palette.primarySolid else palette.card)
-                            .border(1.dp, if (selected) palette.primarySolid else palette.border, RoundedCornerShape(20.dp))
-                            .clickable(role = Role.RadioButton) { provider = p; host = p.host }
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .testTag("import-provider-${p.label.lowercase()}"))
+            SettingsPanel {
+                Text(stringResource(R.string.mail_import_intro),
+                    fontSize = 13.sp, lineHeight = 19.sp, color = palette.textSecondary)
+                Spacer(Modifier.height(14.dp))
+                // Chips keep their look; each sits in a 48dp touch target, which
+                // also supplies the gap between wrapped lines.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PROVIDERS.forEach { p ->
+                        val selected = p == provider
+                        Text(p.labelRes?.let { stringResource(it) } ?: p.label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) palette.onPrimary else palette.textPrimary,
+                            modifier = Modifier.align(Alignment.CenterVertically).minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (selected) palette.primarySolid else palette.card)
+                                .border(1.dp, if (selected) palette.primarySolid else palette.border, RoundedCornerShape(20.dp))
+                                .clickable(role = Role.RadioButton) { if (!selected) { password = ""; provider = p; host = p.host } }
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
+                                .testTag("import-provider-${p.label.lowercase()}"))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(provider.help), fontSize = 12.sp, lineHeight = 18.sp, color = palette.textSecondary)
+                provider.helpUrl?.let { url ->
+                    TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text(stringResource(R.string.mail_import_create_app_password)) }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(provider.help), fontSize = 12.sp, lineHeight = 18.sp, color = palette.textSecondary)
-            provider.helpUrl?.let { url ->
-                TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text(stringResource(R.string.mail_import_create_app_password)) }
-            }
-            if (provider.host.isEmpty()) {
-                OutlinedTextField(value = host, onValueChange = { host = it.trim() }, singleLine = true,
-                    label = { Text(stringResource(R.string.mail_import_imap_server)) }, placeholder = { Text("imap.example.com") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth().testTag("import-host"))
+            SettingsPanel {
+                if (provider.host.isEmpty()) {
+                    OutlinedTextField(value = host, onValueChange = { host = it.trim() }, singleLine = true,
+                        label = { Text(stringResource(R.string.mail_import_imap_server)) }, placeholder = { Text("imap.example.com") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth().testTag("import-host"))
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(value = username, onValueChange = { username = it.trim() }, singleLine = true,
+                    label = { Text(stringResource(R.string.mail_import_email_address)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth().testTag("import-username"))
                 Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.mail_import_app_password)) }, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().testTag("import-password"))
             }
-            OutlinedTextField(value = username, onValueChange = { username = it.trim() }, singleLine = true,
-                label = { Text(stringResource(R.string.mail_import_email_address)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth().testTag("import-username"))
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true,
-                label = { Text(stringResource(R.string.mail_import_app_password)) }, visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth().testTag("import-password"))
-
-            Spacer(Modifier.height(14.dp))
-            Text(stringResource(R.string.mail_import_folders), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-            listOf(Triple(stringResource(R.string.mail_box_inbox), inbox) { v: Boolean -> inbox = v },
-                Triple(stringResource(R.string.mail_box_sent), sent) { v: Boolean -> sent = v },
-                Triple(stringResource(R.string.mail_import_folder_archive), archive) { v: Boolean -> archive = v }).forEach { (label, checked, set) ->
-                // The whole row is the target, at least 48dp tall.
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { set(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = palette.primarySolid))
-                    Text(label, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+            SettingsPanel {
+                Text(stringResource(R.string.mail_import_folders), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                listOf(Triple(stringResource(R.string.mail_box_inbox), inbox) { v: Boolean -> inbox = v },
+                    Triple(stringResource(R.string.mail_box_sent), sent) { v: Boolean -> sent = v },
+                    Triple(stringResource(R.string.mail_import_folder_archive), archive) { v: Boolean -> archive = v }).forEach { (label, checked, set) ->
+                    // The whole row is the target, at least 48dp tall.
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { set(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = palette.primarySolid))
+                        Text(label, fontSize = 14.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.mail_import_how_far_back), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-            Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PERIODS.forEach { (value, label) ->
-                    val selected = months == value
-                    Text(stringResource(label), fontSize = 13.sp, color = if (selected) palette.onPrimary else palette.textPrimary,
-                        modifier = Modifier.align(Alignment.CenterVertically).minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) palette.primarySolid else palette.card)
-                            .border(1.dp, if (selected) palette.primarySolid else palette.border, RoundedCornerShape(16.dp))
-                            .clickable(role = Role.RadioButton) { months = value }
-                            .padding(horizontal = 14.dp, vertical = 8.dp))
+            SettingsPanel {
+                Text(stringResource(R.string.mail_import_how_far_back), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PERIODS.forEach { (value, label) ->
+                        val selected = months == value
+                        Text(stringResource(label), fontSize = 13.sp, color = if (selected) palette.onPrimary else palette.textPrimary,
+                            modifier = Modifier.align(Alignment.CenterVertically).minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (selected) palette.primarySolid else palette.card)
+                                .border(1.dp, if (selected) palette.primarySolid else palette.border, RoundedCornerShape(16.dp))
+                                .clickable(role = Role.RadioButton) { months = value }
+                                .padding(horizontal = 10.dp, vertical = 8.dp))
+                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
             val errHost = stringResource(R.string.mail_import_err_host)
             val errUser = stringResource(R.string.mail_import_err_user)
             val errPassword = stringResource(R.string.mail_import_err_password)

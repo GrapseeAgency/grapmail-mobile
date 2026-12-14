@@ -429,24 +429,16 @@ struct MailPrefsView: View {
     private var overridesDirty: Bool { overridesToSave != (s?.signatures ?? [:]) }
 
     var body: some View {
-        MailScaffold(title: String(localized: "Mail settings"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let note = vm.state.note {
-                        NoteLine(text: note, bad: vm.state.noteIsBad)
-                    }
-                    if s == nil {
-                        AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
-                                         fatal: vm.state.fatal, what: String(localized: "These settings"),
-                                         onRetry: { vm.load(force: true) })
-                    } else if fieldsReady {
-                        prefsBody
-                    }
-                    Spacer().frame(height: 24)
-                }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+        SettingsSheet(title: "Mail settings", art: "writing", onBack: onBack) {
+            if let note = vm.state.note {
+                NoteLine(text: note, bad: vm.state.noteIsBad)
+            }
+            if s == nil {
+                AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
+                                 fatal: vm.state.fatal, what: String(localized: "These settings"),
+                                 onRetry: { vm.load(force: true) })
+            } else if fieldsReady {
+                prefsBody
             }
         }
         .task { vm.load() }
@@ -467,193 +459,198 @@ struct MailPrefsView: View {
 
     private var prefsBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AccountSectionLabel(text: "Signature")
-            Text("Appended to what you send, on every address you write from unless an override says otherwise.")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            TextEditor(text: $signature)
-                .gmFont(15)
-                .frame(minHeight: 80)
-                .padding(8)
-                .overlay(RoundedRectangle(cornerRadius: GMShape.input)
-                    .strokeBorder(GM.border))
-                .accessibilityIdentifier("gm-signature-field")
-            Button {
-                vm.saveSettings(ProfileSettingsPatch(signature: signature))
-            } label: {
-                Text("Save signature")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(signature != s?.signature ? GM.primarySolid : GM.textTertiary)
-                    .padding(.vertical, 8)
-            }
-            .disabled(signature == s?.signature || vm.state.busy)
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("gm-save-signature")
+            SettingsPanel(heading: "Signature") {
+                Text("Added to outgoing mail unless an address has its own signature.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                TextEditor(text: $signature)
+                    .gmFont(15)
+                    .frame(minHeight: 80)
+                    .padding(8)
+                    .overlay(RoundedRectangle(cornerRadius: GMShape.input)
+                        .strokeBorder(GM.border))
+                    .accessibilityIdentifier("gm-signature-field")
+                Button {
+                    vm.saveSettings(ProfileSettingsPatch(signature: signature))
+                } label: {
+                    Text("Save signature")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(signature != s?.signature ? GM.primarySolid : GM.textTertiary)
+                        .padding(.vertical, 8)
+                }
+                .disabled(signature == s?.signature || vm.state.busy)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("gm-save-signature")
 
-            // The web's "Signature per address" section, same promise in the
-            // lead line: compose reads `signatures[address]` for every send,
-            // so a phone that only edited the default would offer an override
-            // it never let anyone set — the sentence here and the compose
-            // behaviour used to disagree until this section landed.
-            AccountSectionLabel(text: "Signature per address")
-            Text("When you send as an alias, this is what gets added, so an alias does not sign like your personal address. Leave one empty and that address uses the main signature above.")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            ForEach(signatureAddresses, id: \.self) { address in
-                Text(address)
-                    .gmFont(12, .medium).foregroundColor(GM.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 10)
-                TextEditor(text: Binding(
-                    get: { overrides[address] ?? "" },
-                    set: { overrides[address] = $0 }
-                ))
-                .gmFont(14)
-                .frame(minHeight: 60)
-                .padding(6)
-                .overlay(alignment: .topLeading) {
-                    if (overrides[address] ?? "").isEmpty {
-                        Text("Uses the main signature")
-                            .gmFont(14).foregroundColor(GM.textTertiary)
-                            .padding(.leading, 12).padding(.top, 12)
-                            .allowsHitTesting(false)
+                // The web's "Signature per address" section, same promise in the
+                // lead line: compose reads `signatures[address]` for every send,
+                // so a phone that only edited the default would offer an override
+                // it never let anyone set — the sentence here and the compose
+                // behaviour used to disagree until this section landed.
+            }
+            SettingsPanel(heading: "Signature per address") {
+                Text("Leave a field blank to use your main signature.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                ForEach(signatureAddresses, id: \.self) { address in
+                    Text(address)
+                        .gmFont(12, .medium).foregroundColor(GM.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 10)
+                    TextEditor(text: Binding(
+                        get: { overrides[address] ?? "" },
+                        set: { overrides[address] = $0 }
+                    ))
+                    .gmFont(14)
+                    .frame(minHeight: 60)
+                    .padding(6)
+                    .overlay(alignment: .topLeading) {
+                        if (overrides[address] ?? "").isEmpty {
+                            Text("Uses the main signature")
+                                .gmFont(14).foregroundColor(GM.textTertiary)
+                                .padding(.leading, 12).padding(.top, 12)
+                                .allowsHitTesting(false)
+                        }
                     }
+                    .overlay(RoundedRectangle(cornerRadius: GMShape.input)
+                        .strokeBorder(GM.border))
+                    .accessibilityLabel("Signature for \(address)")
+                    .accessibilityIdentifier("gm-sig-override-\(address)")
                 }
-                .overlay(RoundedRectangle(cornerRadius: GMShape.input)
-                    .strokeBorder(GM.border))
-                .accessibilityLabel("Signature for \(address)")
-                .accessibilityIdentifier("gm-sig-override-\(address)")
-            }
-            Button {
-                vm.saveSettings(ProfileSettingsPatch(signatures: overridesToSave))
-            } label: {
-                Text("Save per-address signatures")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(overridesDirty ? GM.primarySolid : GM.textTertiary)
-                    .padding(.vertical, 8)
-            }
-            .disabled(!overridesDirty || vm.state.busy)
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("gm-save-signatures")
-
-            MailNotificationPreviewSetting()
-
-            MailFeatureSettingsSection()
-
-            AccountSectionLabel(text: "List density")
-            AccountRadioRow(title: String(localized: "Comfortable — the roomier list"),
-                            selected: s?.density != "compact") {
-                if s?.density != "comfortable" {
-                    vm.saveSettings(ProfileSettingsPatch(density: "comfortable"))
+                Button {
+                    vm.saveSettings(ProfileSettingsPatch(signatures: overridesToSave))
+                } label: {
+                    Text("Save per-address signatures")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(overridesDirty ? GM.primarySolid : GM.textTertiary)
+                        .padding(.vertical, 8)
                 }
+                .disabled(!overridesDirty || vm.state.busy)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("gm-save-signatures")
             }
-            AccountRadioRow(title: String(localized: "Compact — more messages per screen"),
-                            selected: s?.density == "compact") {
-                if s?.density != "compact" {
-                    vm.saveSettings(ProfileSettingsPatch(density: "compact"))
-                }
-            }
-
-            // The app's own language is iOS's per-app setting (Settings → GrapMail
-            // → Language), so it is not repeated here as a free-text field that
-            // nothing on this device read.
-            AccountSectionLabel(text: "Time zone and dates")
-            Text("How times and dates appear in your mailbox list.")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            AccountRadioRow(title: String(localized: "This device's time zone (\(TimeZone.current.identifier))"),
-                            selected: (s?.locale.timezone ?? "").isEmpty) {
-                zoneError = nil
-                if let loc = s?.locale, !loc.timezone.isEmpty {
-                    vm.saveSettings(ProfileSettingsPatch(locale: LocaleInfo(
-                        language: loc.language, timezone: "", dateFormat: loc.dateFormat)))
-                }
-            }
-            AppTextField(title: String(localized: "Another time zone"), value: $timezone, error: zoneError,
-                         hint: String(localized: "e.g. Europe/London"))
-                .padding(.top, 4)
-                .onChange(of: timezone) { _ in zoneError = nil }
-            Button {
-                guard let loc = s?.locale else { return }
-                guard let zone = MailDisplay.zone(timezone.trimmed) else {
-                    zoneError = String(localized: "That isn't a time zone. Use a name like Europe/London or America/New_York.")
-                    return
-                }
-                vm.saveSettings(ProfileSettingsPatch(locale: LocaleInfo(
-                    language: loc.language, timezone: zone.identifier, dateFormat: loc.dateFormat)))
-            } label: {
-                Text("Use this time zone")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(zoneDirty ? GM.primarySolid : GM.textTertiary).padding(.vertical, 8)
-            }
-            .disabled(vm.state.busy || !zoneDirty)
-            .buttonStyle(.plain)
-            Text("Dates in the mailbox list:")
-                .gmFont(13).foregroundColor(GM.textSecondary)
-            ForEach([("", String(localized: "Automatic — follows this device")), ("dmy", String(localized: "day first (25/10/26)")),
-                     ("mdy", String(localized: "month first (10/25/26)")), ("ymd", String(localized: "year first (2026-10-25)"))], id: \.0) { code, label in
-                AccountRadioRow(title: label, selected: s?.locale.dateFormat == code) {
-                    if let loc = s?.locale, loc.dateFormat != code {
-                        vm.saveSettings(ProfileSettingsPatch(
-                            locale: LocaleInfo(language: loc.language, timezone: loc.timezone,
-                                               dateFormat: code)))
-                    }
-                }
-            }
-
+            // Independent sections retain their own save actions.
             autoReplySection
             forwardingSection
+            SettingsPanel { MailNotificationPreviewSetting() }
+            SettingsPanel { MailFeatureSettingsSection() }
 
-            // These two lists are enforced on delivery: the server turns each entry
-            // into a Screener decision (safe = approved, blocked = blocked), and a
-            // block applies whether or not the Screener is on. A sender can be on
-            // one list only, so adding to one takes it off the other.
-            AccountSectionLabel(text: "Senders you always accept")
-            Text("Mail from these senders always lands in your inbox, even when the Screener is on. Use an address (name@example.com) or a whole domain (example.com).")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            AccountAddRow(hint: "name@example.com or example.com", value: $safeDraft,
-                          busy: vm.state.busy, marker: "gm-add-safe") {
-                guard let sender = Self.normalizedSender(safeDraft) else {
-                    safeError = String(localized: "Enter an address like name@example.com, or a domain like example.com.")
-                    return
+            SettingsPanel(heading: "List density") {
+                AccountRadioRow(title: String(localized: "Comfortable — the roomier list"),
+                                selected: s?.density != "compact") {
+                    if s?.density != "comfortable" {
+                        vm.saveSettings(ProfileSettingsPatch(density: "comfortable"))
+                    }
                 }
-                vm.saveSettings(ProfileSettingsPatch(
-                    blockedSenders: (s?.blockedSenders ?? []).filter { $0 != sender },
-                    safeSenders: ((s?.safeSenders ?? []) + [sender]).uniq()))
-                safeDraft = ""
+                AccountRadioRow(title: String(localized: "Compact — more messages per screen"),
+                                selected: s?.density == "compact") {
+                    if s?.density != "compact" {
+                        vm.saveSettings(ProfileSettingsPatch(density: "compact"))
+                    }
+                }
+
+                // The app's own language is iOS's per-app setting (Settings → GrapMail
+                // → Language), so it is not repeated here as a free-text field that
+                // nothing on this device read.
             }
-            .onChange(of: safeDraft) { _ in safeError = nil }
-            if let safeError {
-                Text(safeError).gmFont(12).foregroundColor(GM.error)
+            SettingsPanel(heading: "Time zone and dates") {
+                Text("How times and dates appear in your mailbox list.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                AccountRadioRow(title: String(localized: "This device's time zone (\(TimeZone.current.identifier))"),
+                                selected: (s?.locale.timezone ?? "").isEmpty) {
+                    zoneError = nil
+                    if let loc = s?.locale, !loc.timezone.isEmpty {
+                        vm.saveSettings(ProfileSettingsPatch(locale: LocaleInfo(
+                            language: loc.language, timezone: "", dateFormat: loc.dateFormat)))
+                    }
+                }
+                AppTextField(title: String(localized: "Another time zone"), value: $timezone, error: zoneError,
+                             hint: String(localized: "e.g. Europe/London"))
+                    .padding(.top, 4)
+                    .onChange(of: timezone) { _ in zoneError = nil }
+                Button {
+                    guard let loc = s?.locale else { return }
+                    guard let zone = MailDisplay.zone(timezone.trimmed) else {
+                        zoneError = String(localized: "That isn't a time zone. Use a name like Europe/London or America/New_York.")
+                        return
+                    }
+                    vm.saveSettings(ProfileSettingsPatch(locale: LocaleInfo(
+                        language: loc.language, timezone: zone.identifier, dateFormat: loc.dateFormat)))
+                } label: {
+                    Text("Use this time zone")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(zoneDirty ? GM.primarySolid : GM.textTertiary).padding(.vertical, 8)
+                }
+                .disabled(vm.state.busy || !zoneDirty)
+                .buttonStyle(.plain)
+                Text("Dates in the mailbox list:")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                ForEach([("", String(localized: "Automatic — follows this device")), ("dmy", String(localized: "day first (25/10/26)")),
+                         ("mdy", String(localized: "month first (10/25/26)")), ("ymd", String(localized: "year first (2026-10-25)"))], id: \.0) { code, label in
+                    AccountRadioRow(title: label, selected: s?.locale.dateFormat == code) {
+                        if let loc = s?.locale, loc.dateFormat != code {
+                            vm.saveSettings(ProfileSettingsPatch(
+                                locale: LocaleInfo(language: loc.language, timezone: loc.timezone,
+                                                   dateFormat: code)))
+                        }
+                    }
+                }
+
+
+                // These two lists are enforced on delivery: the server turns each entry
+                // into a Screener decision (safe = approved, blocked = blocked), and a
+                // block applies whether or not the Screener is on. A sender can be on
+                // one list only, so adding to one takes it off the other.
             }
-            ForEach(s?.safeSenders ?? [], id: \.self) { e in
-                AccountListRow(text: e, marker: "gm-safe-row") {
+            SettingsPanel(heading: "Senders you always accept") {
+                Text("Mail from these senders always lands in your inbox, even when the Screener is on. Use an address (name@example.com) or a whole domain (example.com).")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                AccountAddRow(hint: "name@example.com or example.com", value: $safeDraft,
+                              busy: vm.state.busy, marker: "gm-add-safe") {
+                    guard let sender = Self.normalizedSender(safeDraft) else {
+                        safeError = String(localized: "Enter an address like name@example.com, or a domain like example.com.")
+                        return
+                    }
                     vm.saveSettings(ProfileSettingsPatch(
-                        safeSenders: (s?.safeSenders ?? []).filter { $0 != e }))
+                        blockedSenders: (s?.blockedSenders ?? []).filter { $0 != sender },
+                        safeSenders: ((s?.safeSenders ?? []) + [sender]).uniq()))
+                    safeDraft = ""
+                }
+                .onChange(of: safeDraft) { _ in safeError = nil }
+                if let safeError {
+                    Text(safeError).gmFont(12).foregroundColor(GM.error)
+                }
+                ForEach(s?.safeSenders ?? [], id: \.self) { e in
+                    AccountListRow(text: e, marker: "gm-safe-row") {
+                        vm.saveSettings(ProfileSettingsPatch(
+                            safeSenders: (s?.safeSenders ?? []).filter { $0 != e }))
+                    }
+                }
+            }
+            SettingsPanel(heading: "Senders you block") {
+                Text("Mail from blocked senders goes straight to Trash. Use an address (name@example.com) or a whole domain (example.com).")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                AccountAddRow(hint: "name@example.com or example.com", value: $blockedDraft,
+                              busy: vm.state.busy, marker: "gm-add-blocked") {
+                    guard let sender = Self.normalizedSender(blockedDraft) else {
+                        blockedError = String(localized: "Enter an address like name@example.com, or a domain like example.com.")
+                        return
+                    }
+                    vm.saveSettings(ProfileSettingsPatch(
+                        blockedSenders: ((s?.blockedSenders ?? []) + [sender]).uniq(),
+                        safeSenders: (s?.safeSenders ?? []).filter { $0 != sender }))
+                    blockedDraft = ""
+                }
+                .onChange(of: blockedDraft) { _ in blockedError = nil }
+                if let blockedError {
+                    Text(blockedError).gmFont(12).foregroundColor(GM.error)
+                }
+                ForEach(s?.blockedSenders ?? [], id: \.self) { e in
+                    AccountListRow(text: e, marker: "gm-blocked-row") {
+                        vm.saveSettings(ProfileSettingsPatch(
+                            blockedSenders: (s?.blockedSenders ?? []).filter { $0 != e }))
+                    }
                 }
             }
 
-            AccountSectionLabel(text: "Senders you block")
-            Text("Mail from blocked senders goes straight to Trash. Use an address (name@example.com) or a whole domain (example.com).")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            AccountAddRow(hint: "name@example.com or example.com", value: $blockedDraft,
-                          busy: vm.state.busy, marker: "gm-add-blocked") {
-                guard let sender = Self.normalizedSender(blockedDraft) else {
-                    blockedError = String(localized: "Enter an address like name@example.com, or a domain like example.com.")
-                    return
-                }
-                vm.saveSettings(ProfileSettingsPatch(
-                    blockedSenders: ((s?.blockedSenders ?? []) + [sender]).uniq(),
-                    safeSenders: (s?.safeSenders ?? []).filter { $0 != sender }))
-                blockedDraft = ""
-            }
-            .onChange(of: blockedDraft) { _ in blockedError = nil }
-            if let blockedError {
-                Text(blockedError).gmFont(12).foregroundColor(GM.error)
-            }
-            ForEach(s?.blockedSenders ?? [], id: \.self) { e in
-                AccountListRow(text: e, marker: "gm-blocked-row") {
-                    vm.saveSettings(ProfileSettingsPatch(
-                        blockedSenders: (s?.blockedSenders ?? []).filter { $0 != e }))
-                }
-            }
         }
     }
 
@@ -668,49 +665,53 @@ struct MailPrefsView: View {
 
     private var autoReplySection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AccountSectionLabel(text: "Auto-reply")
-            Text("While it's on, people who write to you get this message once every 4 days. Mailing lists and no-reply senders never get one.")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            Toggle("Send auto-replies", isOn: $awayOn)
-                .gmFont(15).padding(.vertical, 6)
-                .onChange(of: awayOn) { _ in awayError = nil }
-            TextEditor(text: $awayMessage)
-                .gmFont(15)
-                .frame(minHeight: 80)
-                .padding(8)
-                .overlay(alignment: .topLeading) {
-                    if awayMessage.isEmpty {
-                        Text("I'm away until Monday and will reply when I'm back.")
-                            .gmFont(15).foregroundColor(GM.textTertiary)
-                            .padding(.leading, 13).padding(.top, 16)
-                            .allowsHitTesting(false)
+            SettingsPanel(heading: "Auto-reply") {
+                Text("While it's on, people who write to you get this message once every 4 days. Mailing lists and no-reply senders never get one.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                Toggle("Send auto-replies", isOn: $awayOn)
+                    .gmFont(15).padding(.vertical, 6)
+                    .onChange(of: awayOn) { _ in awayError = nil }
+                if awayOn || awayError != nil {
+                    TextEditor(text: $awayMessage)
+                        .gmFont(15)
+                        .frame(minHeight: 80)
+                        .padding(8)
+                        .overlay(alignment: .topLeading) {
+                            if awayMessage.isEmpty {
+                                Text("I'm away until Monday and will reply when I'm back.")
+                                    .gmFont(15).foregroundColor(GM.textTertiary)
+                                    .padding(.leading, 13).padding(.top, 16)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .overlay(RoundedRectangle(cornerRadius: GMShape.input)
+                            .strokeBorder(awayError == nil ? GM.border : GM.error))
+                        .accessibilityLabel("Auto-reply message")
+                    VStack(spacing: 10) {
+                        AppTextField(title: String(localized: "First day"), value: $awayFrom, hint: String(localized: "YYYY-MM-DD (optional)"))
+                        AppTextField(title: String(localized: "Last day"), value: $awayTo, hint: String(localized: "YYYY-MM-DD (optional)"))
                     }
+                    .padding(.top, 8)
                 }
-                .overlay(RoundedRectangle(cornerRadius: GMShape.input)
-                    .strokeBorder(awayError == nil ? GM.border : GM.error))
-                .accessibilityLabel("Auto-reply message")
-            GMAdaptiveStack(spacing: 10) {
-                AppTextField(title: String(localized: "First day"), value: $awayFrom, hint: String(localized: "YYYY-MM-DD (optional)"))
-                AppTextField(title: String(localized: "Last day"), value: $awayTo, hint: String(localized: "YYYY-MM-DD (optional)"))
+                if let awayError {
+                    Text(awayError).gmFont(12).foregroundColor(GM.error).padding(.top, 4)
+                }
+                Button {
+                    awayError = Self.vacationProblem(on: awayOn, message: awayMessage,
+                                                     from: awayFrom.trimmed, to: awayTo.trimmed)
+                    guard awayError == nil else { return }
+                    vm.saveSettings(ProfileSettingsPatch(vacation: VacationInfo(
+                        enabled: awayOn, from: awayFrom.trimmed, to: awayTo.trimmed, message: awayMessage)))
+                } label: {
+                    Text("Save auto-reply")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(awayDirty ? GM.primarySolid : GM.textTertiary)
+                        .padding(.vertical, 8)
+                }
+                .disabled(!awayDirty || vm.state.busy)
+                .buttonStyle(.plain)
             }
-            .padding(.top, 8)
-            if let awayError {
-                Text(awayError).gmFont(12).foregroundColor(GM.error).padding(.top, 4)
-            }
-            Button {
-                awayError = Self.vacationProblem(on: awayOn, message: awayMessage,
-                                                 from: awayFrom.trimmed, to: awayTo.trimmed)
-                guard awayError == nil else { return }
-                vm.saveSettings(ProfileSettingsPatch(vacation: VacationInfo(
-                    enabled: awayOn, from: awayFrom.trimmed, to: awayTo.trimmed, message: awayMessage)))
-            } label: {
-                Text("Save auto-reply")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(awayDirty ? GM.primarySolid : GM.textTertiary)
-                    .padding(.vertical, 8)
-            }
-            .disabled(!awayDirty || vm.state.busy)
-            .buttonStyle(.plain)
+
         }
     }
 
@@ -722,36 +723,40 @@ struct MailPrefsView: View {
 
     private var forwardingSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AccountSectionLabel(text: "Forwarding")
-            Text("Send a copy of every message you receive to another address. The original always stays in GrapMail, and the copy is plain text. Turning it on also puts a security notice in your inbox, so you'd notice if someone else did.")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            Toggle("Forward my mail", isOn: $forwardOn)
-                .gmFont(15).padding(.vertical, 6)
-                .onChange(of: forwardOn) { _ in forwardError = nil }
-            AppTextField(title: String(localized: "Forward to"), value: $forwardTo, error: forwardError,
-                         hint: "name@example.com", keyboardType: .emailAddress)
-                .onChange(of: forwardTo) { _ in forwardError = nil }
-            Button {
-                let address = forwardTo.trimmed.lowercased()
-                let own = Set(signatureAddresses.map { $0.lowercased() })
-                if forwardOn && address.isEmpty {
-                    forwardError = String(localized: "Add the address to forward to.")
-                } else if !address.isEmpty && Self.normalizedSender(address)?.contains("@") != true {
-                    forwardError = String(localized: "Forward to a full email address.")
-                } else if own.contains(address) {
-                    forwardError = String(localized: "Forwarding to your own address would loop.")
-                } else {
-                    vm.saveSettings(ProfileSettingsPatch(forwarding: ForwardingInfo(
-                        enabled: forwardOn, address: address)))
+            SettingsPanel(heading: "Forwarding") {
+                Text("Send a copy of every message you receive to another address. The original always stays in GrapMail, and the copy is plain text. Turning it on also puts a security notice in your inbox, so you'd notice if someone else did.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                Toggle("Forward my mail", isOn: $forwardOn)
+                    .gmFont(15).padding(.vertical, 6)
+                    .onChange(of: forwardOn) { _ in forwardError = nil }
+                if forwardOn || forwardError != nil {
+                    AppTextField(title: String(localized: "Forward to"), value: $forwardTo, error: forwardError,
+                                 hint: "name@example.com", keyboardType: .emailAddress)
+                        .onChange(of: forwardTo) { _ in forwardError = nil }
                 }
-            } label: {
-                Text("Save forwarding")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(forwardDirty ? GM.primarySolid : GM.textTertiary)
-                    .padding(.vertical, 8)
+                Button {
+                    let address = forwardTo.trimmed.lowercased()
+                    let own = Set(signatureAddresses.map { $0.lowercased() })
+                    if forwardOn && address.isEmpty {
+                        forwardError = String(localized: "Add the address to forward to.")
+                    } else if !address.isEmpty && Self.normalizedSender(address)?.contains("@") != true {
+                        forwardError = String(localized: "Forward to a full email address.")
+                    } else if own.contains(address) {
+                        forwardError = String(localized: "Forwarding to your own address would loop.")
+                    } else {
+                        vm.saveSettings(ProfileSettingsPatch(forwarding: ForwardingInfo(
+                            enabled: forwardOn, address: address)))
+                    }
+                } label: {
+                    Text("Save forwarding")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(forwardDirty ? GM.primarySolid : GM.textTertiary)
+                        .padding(.vertical, 8)
+                }
+                .disabled(!forwardDirty || vm.state.busy)
+                .buttonStyle(.plain)
             }
-            .disabled(!forwardDirty || vm.state.busy)
-            .buttonStyle(.plain)
+
         }
     }
 
@@ -801,17 +806,7 @@ enum AccountDates {
         return date
     }
 
-    /// The sign-up rule: a real date, not in the future, 1900 or later, age 13+.
-    static func birthdayProblem(_ value: String) -> String? {
-        let text = value.trimmingCharacters(in: .whitespaces)
-        if text.isEmpty { return nil }
-        guard let date = parse(text) else { return String(localized: "Enter your birthday as YYYY-MM-DD.") }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
-        if date > Date() || cal.component(.year, from: date) < 1900 { return String(localized: "Enter a real birthday.") }
-        let age = cal.dateComponents([.year], from: date, to: Date()).year ?? 0
-        return age < 13 ? String(localized: "A GrapMail account needs you to be at least 13.") : nil
-    }
+
 }
 
 // ── 96 · addresses ───────────────────────────────────────────────────────────
@@ -828,56 +823,51 @@ struct AddressesView: View {
     @State private var pendingDelete: String?
 
     var body: some View {
-        MailScaffold(title: String(localized: "Addresses"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let note = vm.state.note {
-                        NoteLine(text: note, bad: vm.state.noteIsBad)
-                    }
-                    AccountSectionLabel(text: "Your GrapMail address")
-                    Text(vm.state.profile?.address
-                         ?? (vm.state.fatal != nil ? String(localized: "Could not be read") : String(localized: "Loading…")))
-                        .gmFont(16, .medium)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14).padding(.vertical, 12)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(GM.bgTinted))
-                        .accessibilityIdentifier("gm-primary-address")
-                    AccountSectionLabel(text: "Email aliases")
-                    Text("An alias delivers into the same mailbox under a second address. Mail you send from this app still goes out from your main address.")
-                        .gmFont(12).foregroundColor(GM.textTertiary)
-                    AccountAddRow(hint: "A label — business, family…", value: $label,
-                                  busy: vm.state.busy, marker: "gm-add-alias") {
-                        // `POST /aliases` mints the address itself; the label is what
-                        // the person calls it by. The screen reloads from the profile after.
-                        vm.aliasWrite(value: label.trimmed, remove: false)
-                        label = ""
-                    }
-                    aliasesBody
-                    if let address = pendingDelete {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Stop receiving at \(address)? Mail already delivered stays in the mailbox; nothing new arrives at this address.")
-                                .gmFont(13).foregroundColor(GM.textPrimary)
-                            GMAdaptiveStack(spacing: 24) {
-                                Button("Cancel") { pendingDelete = nil }
-                                    .foregroundColor(GM.textSecondary)
-                                Button("Remove address") {
-                                    pendingDelete = nil
-                                    vm.aliasWrite(value: address, remove: true)
-                                }
-                                .foregroundColor(GM.error)
-                                .fontWeight(.semibold)
-                            }
-                            .gmFont(14)
-                        }
-                        .padding(16)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(GM.warnChipBg))
-                        .accessibilityIdentifier("gm-alias-confirm")
-                    }
-                    Spacer().frame(height: 24)
+        SettingsSheet(title: "Addresses", art: "addresses", onBack: onBack) {
+            if let note = vm.state.note {
+                NoteLine(text: note, bad: vm.state.noteIsBad)
+            }
+            SettingsPanel(heading: "Your GrapMail address") {
+                Text(vm.state.profile?.address
+                     ?? (vm.state.fatal != nil ? String(localized: "Could not be read") : String(localized: "Loading…")))
+                    .gmFont(16, .medium)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(GM.bgTinted))
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("gm-primary-address")
+            }
+            SettingsPanel(heading: "Email aliases") {
+                Text("Receive mail at another address in this inbox.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                AccountAddRow(hint: "A label — business, family…", value: $label,
+                              busy: vm.state.busy, marker: "gm-add-alias") {
+                    // `POST /aliases` mints the address itself; the label is what
+                    // the person calls it by. The screen reloads from the profile after.
+                    vm.aliasWrite(value: label.trimmed, remove: false)
+                    label = ""
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+                aliasesBody
+                if let address = pendingDelete {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Stop receiving at \(address)? Mail already delivered stays in the mailbox; nothing new arrives at this address.")
+                            .gmFont(13).foregroundColor(GM.textPrimary)
+                        GMAdaptiveStack(spacing: 24) {
+                            Button("Cancel") { pendingDelete = nil }
+                                .foregroundColor(GM.textSecondary)
+                            Button("Remove address") {
+                                pendingDelete = nil
+                                vm.aliasWrite(value: address, remove: true)
+                            }
+                            .foregroundColor(GM.error)
+                            .fontWeight(.semibold)
+                        }
+                        .gmFont(14)
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(GM.warnChipBg))
+                    .accessibilityIdentifier("gm-alias-confirm")
+                }
             }
         }
         .task { vm.load() }
@@ -984,92 +974,86 @@ struct ConnectionsView: View {
     }
 
     var body: some View {
-        MailScaffold(title: String(localized: "Connected accounts"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let note = vm.state.note {
-                        NoteLine(text: note, bad: vm.state.noteIsBad)
+        SettingsSheet(title: "Connected accounts", art: "connections", onBack: onBack) {
+            SettingsPanel {
+                if let note = vm.state.note {
+                    NoteLine(text: note, bad: vm.state.noteIsBad)
+                }
+                Text("When you use this account to sign in somewhere, that app appears here with what it can reach, and you can remove it at any time.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                    .padding(.vertical, 8)
+                AppTextField(value: $query, hint: String(localized: "Search connected apps by name"))
+                    .accessibilityIdentifier("gm-connections-search")
+                // One row of filters while it fits; a column when the
+                // text size (or a narrow window) leaves no room for three.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(filters, id: \.0) { key, label in filterChip(key, label) }
                     }
-                    Text("When you use this account to sign in somewhere, that app appears here with what it can reach, and you can remove it at any time.")
-                        .gmFont(13).foregroundColor(GM.textSecondary)
-                        .padding(.vertical, 8)
-                    AppTextField(value: $query, hint: String(localized: "Search connected apps by name"))
-                        .accessibilityIdentifier("gm-connections-search")
-                    // One row of filters while it fits; a column when the
-                    // text size (or a narrow window) leaves no room for three.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(filters, id: \.0) { key, label in filterChip(key, label) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(filters, id: \.0) { key, label in filterChip(key, label) }
+                    }
+                }
+                .padding(.vertical, 10)
+                if vm.state.profile == nil {
+                    // Not read yet (or refused): never claim "no app has access".
+                    AccountReadState(profile: nil, loading: vm.state.loading,
+                                     fatal: vm.state.fatal, what: String(localized: "Connected accounts"),
+                                     onRetry: { vm.load(force: true) })
+                } else if shown.isEmpty {
+                    Text(connected.isEmpty ? "No app has access to this account."
+                                           : "Nothing matches that.")
+                        .gmFont(14).foregroundColor(GM.textTertiary)
+                        .padding(.vertical, 16)
+                }
+                ForEach(shown) { c in
+                    GMAdaptiveStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10).fill(GM.softFill)
+                                .frame(width: min(tile, 60), height: min(tile, 60))
+                            Text(monogram(c.product))
+                                .gmFont(14, .semibold, maxSize: 22)
+                                .foregroundColor(GM.primarySolid)
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            ForEach(filters, id: \.0) { key, label in filterChip(key, label) }
+                            Text(c.product).gmFont(15, .medium)
+                                .foregroundColor(GM.textPrimary)
+                            let scopes = c.scopes.map(scopeWord).joined(separator: ", ")
+                            Text(scopes.isEmpty ? "Signed in here" : "Sees: \(scopes)")
+                                .gmFont(12).foregroundColor(GM.textSecondary)
                         }
-                    }
-                    .padding(.vertical, 10)
-                    if vm.state.profile == nil {
-                        // Not read yet (or refused): never claim "no app has access".
-                        AccountReadState(profile: nil, loading: vm.state.loading,
-                                         fatal: vm.state.fatal, what: String(localized: "Connected accounts"),
-                                         onRetry: { vm.load(force: true) })
-                    } else if shown.isEmpty {
-                        Text(connected.isEmpty ? "No app has access to this account."
-                                               : "Nothing matches that.")
-                            .gmFont(14).foregroundColor(GM.textTertiary)
-                            .padding(.vertical, 16)
-                    }
-                    ForEach(shown) { c in
-                        GMAdaptiveStack(spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 10).fill(GM.softFill)
-                                    .frame(width: min(tile, 60), height: min(tile, 60))
-                                Text(monogram(c.product))
-                                    .gmFont(14, .semibold, maxSize: 22)
-                                    .foregroundColor(GM.primarySolid)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(c.product).gmFont(15, .medium)
-                                    .foregroundColor(GM.textPrimary)
-                                let scopes = c.scopes.map(scopeWord).joined(separator: ", ")
-                                Text(scopes.isEmpty ? "Signed in here" : "Sees: \(scopes)")
-                                    .gmFont(12).foregroundColor(GM.textSecondary)
-                            }
-                            Spacer()
-                            Button {
-                                pendingRemove = c
-                            } label: {
-                                Text("Remove").gmFont(13, .semibold)
-                                    .foregroundColor(GM.error)
-                            }
-                            .accessibilityIdentifier("gm-connection-row")
+                        Spacer()
+                        Button {
+                            pendingRemove = c
+                        } label: {
+                            Text("Remove").gmFont(13, .semibold)
+                                .foregroundColor(GM.error)
                         }
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onOpen(c.product) }
+                        .accessibilityIdentifier("gm-connection-row")
                     }
-                    if let c = pendingRemove {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Cut \(c.product) off? It loses access to what is listed beside it, and has to sign in again to get back in.")
-                                .gmFont(13).foregroundColor(GM.textPrimary)
-                            GMAdaptiveStack(spacing: 24) {
-                                Button("Cancel") { pendingRemove = nil }
-                                    .foregroundColor(GM.textSecondary)
-                                Button("Remove access") {
-                                    pendingRemove = nil
-                                    vm.saveConnections(keep: connected.filter { $0.product != c.product })
-                                }
-                                .foregroundColor(GM.error).fontWeight(.semibold)
-                            }
-                            .gmFont(14)
-                        }
-                        .padding(16)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(GM.warnChipBg))
-                        .accessibilityIdentifier("gm-connection-confirm")
-                    }
-                    Spacer().frame(height: 24)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onOpen(c.product) }
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+                if let c = pendingRemove {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Cut \(c.product) off? It loses access to what is listed beside it, and has to sign in again to get back in.")
+                            .gmFont(13).foregroundColor(GM.textPrimary)
+                        GMAdaptiveStack(spacing: 24) {
+                            Button("Cancel") { pendingRemove = nil }
+                                .foregroundColor(GM.textSecondary)
+                            Button("Remove access") {
+                                pendingRemove = nil
+                                vm.saveConnections(keep: connected.filter { $0.product != c.product })
+                            }
+                            .foregroundColor(GM.error).fontWeight(.semibold)
+                        }
+                        .gmFont(14)
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(GM.warnChipBg))
+                    .accessibilityIdentifier("gm-connection-confirm")
+                }
             }
         }
         .task { vm.load() }
@@ -1310,7 +1294,7 @@ struct ConnectionDetailView: View {
 // ── 90 · personal info ───────────────────────────────────────────────────────
 
 /// Personal info — the web's `/mail/account/profile`: the name on the account,
-/// the birthday (with the same 13+ rule signup enforces), gender, the photo,
+/// the account photo,
 /// and how the person appears to recipients.
 struct ProfileEditView: View {
     @ObservedObject var vm: ProfileModel
@@ -1319,10 +1303,8 @@ struct ProfileEditView: View {
     @State private var first = ""
     @State private var last = ""
     @State private var display = ""
-    @State private var birthday = ""
     @State private var formError: String?
     @State private var showRecoveryEmail = false
-    @State private var gender = ""
     @State private var photoError: String?
     @State private var photoItem: PhotosPickerItem?
     @State private var avatarPreview: UIImage?
@@ -1330,26 +1312,18 @@ struct ProfileEditView: View {
     private var p: ProfileDto? { vm.state.profile }
 
     var body: some View {
-        MailScaffold(title: String(localized: "Personal info"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let note = vm.state.note {
-                        NoteLine(text: note, bad: vm.state.noteIsBad)
-                    }
-                    if let photoError { NoteLine(text: photoError, bad: true) }
-                    if p == nil {
-                        AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
-                                         fatal: vm.state.fatal, what: String(localized: "Your account record"),
-                                         onRetry: { vm.load(force: true) })
-                    } else if fieldsReady {
-                        avatarRow
-                        fields
-                    }
-                    Spacer().frame(height: 24)
-                }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+        SettingsSheet(title: "Personal info", art: "profile", onBack: onBack) {
+            if let note = vm.state.note {
+                NoteLine(text: note, bad: vm.state.noteIsBad)
+            }
+            if let photoError { NoteLine(text: photoError, bad: true) }
+            if p == nil {
+                AccountReadState(profile: vm.state.profile, loading: vm.state.loading,
+                                 fatal: vm.state.fatal, what: String(localized: "Your account record"),
+                                 onRetry: { vm.load(force: true) })
+            } else if fieldsReady {
+                SettingsPanel { avatarRow }
+                fields
             }
         }
         .task { vm.load() }
@@ -1358,10 +1332,6 @@ struct ProfileEditView: View {
             first = profile.firstName ?? ""
             last = profile.lastName ?? ""
             display = profile.displayName ?? ""
-            birthday = profile.birthday ?? ""
-            // Held as the code; a profile still holding the legacy English
-            // word ("Female") is read as its code so the right row is selected.
-            gender = GenderOption.normalize(profile.gender) ?? ""
             fieldsReady = true
         }
         .task(id: vm.state.busy ? nil : p?.avatarUrl) {
@@ -1398,10 +1368,10 @@ struct ProfileEditView: View {
     private var avatarRow: some View {
         GMAdaptiveStack(spacing: 14) {
             ZStack {
-                Circle().fill(GM.softFill).frame(width: 64, height: 64)
+                Circle().fill(GM.softFill).frame(width: 80, height: 80)
                 if let img = avatarPreview {
                     Image(uiImage: img).resizable()
-                        .scaledToFill().frame(width: 64, height: 64).clipped()
+                        .scaledToFill().frame(width: 80, height: 80).clipped()
                         .clipShape(Circle())
                 } else {
                     Text(String((p?.name ?? "?").prefix(1)).uppercased())
@@ -1432,39 +1402,29 @@ struct ProfileEditView: View {
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AccountSectionLabel(text: "Your name")
-            AppTextField(title: String(localized: "First name"), value: $first)
-            AppTextField(title: String(localized: "Last name"), value: $last).padding(.top, 8)
-            AccountSectionLabel(text: "Birthday")
-            Text("A GrapMail address can receive mail from anyone, so the account requires an age of at least 13 — the same rule signup enforces.")
-                .gmFont(12).foregroundColor(GM.textTertiary)
-            AppTextField(title: String(localized: "Birthday"), value: $birthday, hint: String(localized: "YYYY-MM-DD"))
-                .padding(.top, 6)
-            AccountSectionLabel(text: "Gender")
-            // The account stores the code (GenderOption, ProfileOptions.swift);
-            // only the row label is translated.
-            ForEach(GenderOption.all, id: \.self) { g in
-                AccountRadioRow(title: GenderOption.label(g), selected: gender == g) {
-                    gender = (gender == g) ? "" : g
+            SettingsPanel(heading: "Your name") {
+                AppTextField(title: String(localized: "First name"), value: $first)
+                AppTextField(title: String(localized: "Last name"), value: $last).padding(.top, 8)
+            }
+            SettingsPanel(heading: "How you appear") {
+                AppTextField(title: String(localized: "Display name"), value: $display, hint: String(localized: "What recipients see"))
+                // A plain save here used to store the recovery email unverified, and
+                // reset links are only sent to a verified one. The recovery phone is
+                // gone: GrapMail recovers by email only, and nothing read it.
+            }
+            SettingsPanel(heading: "Recovery") {
+                Text(recoveryLine)
+                    .gmFont(14).foregroundColor(GM.textSecondary)
+                    .padding(.top, 4)
+                Button {
+                    showRecoveryEmail = true
+                } label: {
+                    Text((p?.recoveryEmail ?? "").isEmpty ? "Add recovery email" : "Change recovery email")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(GM.primarySolid).padding(.vertical, 8)
                 }
+                .buttonStyle(.plain)
             }
-            AccountSectionLabel(text: "How you appear")
-            AppTextField(title: String(localized: "Display name"), value: $display, hint: String(localized: "What recipients see"))
-            // A plain save here used to store the recovery email unverified, and
-            // reset links are only sent to a verified one. The recovery phone is
-            // gone: GrapMail recovers by email only, and nothing read it.
-            AccountSectionLabel(text: "Recovery")
-            Text(recoveryLine)
-                .gmFont(14).foregroundColor(GM.textSecondary)
-                .padding(.top, 4)
-            Button {
-                showRecoveryEmail = true
-            } label: {
-                Text((p?.recoveryEmail ?? "").isEmpty ? "Add recovery email" : "Change recovery email")
-                    .gmFont(14, .semibold)
-                    .foregroundColor(GM.primarySolid).padding(.vertical, 8)
-            }
-            .buttonStyle(.plain)
             if let formError {
                 Text(formError).gmFont(13).foregroundColor(GM.error).padding(.vertical, 6)
             }
@@ -1478,12 +1438,11 @@ struct ProfileEditView: View {
                 } else if display.trimmed.count > 60 {
                     formError = String(localized: "Keep the display name to 60 characters.")
                 } else {
-                    formError = AccountDates.birthdayProblem(birthday)
+                    formError = nil
                 }
                 guard formError == nil else { return }
                 vm.save(label: String(localized: "Saved."), personal: [
-                    "firstName": first.trimmed, "lastName": last.trimmed, "birthday": birthday.trimmed,
-                    "gender": gender, "displayName": display.trimmed,
+                    "firstName": first.trimmed, "lastName": last.trimmed, "displayName": display.trimmed,
                 ])
             } label: {
                 Text(vm.state.busy ? "Saving…" : "Save")
@@ -1527,73 +1486,70 @@ struct PrivacyView: View {
     private var p: ProfileDto? { vm.state.profile }
 
     var body: some View {
-        MailScaffold(title: String(localized: "Data & privacy"), onBack: onBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    AccountSectionLabel(text: "What is kept")
-                    ForEach([
-                        String(localized: "GrapMail address and aliases: the identity of the account and any extra addresses that deliver into it."),
-                        String(localized: "Your messages: stored for your account only. Nobody at Grapsee reads message contents to build profiles, and addresses are not sold."),
-                        String(localized: "When you agreed to the terms: a timestamp, so the record can answer “did they agree, and when?”"),
-                    ], id: \.self) { line in
-                        Text("• \(line)")
-                            .gmFont(13).foregroundColor(GM.textSecondary)
-                            .padding(.vertical, 4)
-                    }
-                    AccountSectionLabel(text: "Your controls")
-                    AccountControlRow(title: String(localized: "Edit personal info"), value: String(localized: "Name, birthday, photo"),
-                                      marker: "gm-privacy-profile", onClick: onProfile)
-                    AccountControlRow(title: String(localized: "Change phone number"), value: String(localized: "Proven with a code"),
-                                      marker: "gm-privacy-phone", onClick: onPhone)
-                    AccountControlRow(title: String(localized: "Manage addresses"), value: String(localized: "Primary and aliases"),
-                                      marker: "gm-privacy-addresses", onClick: onAddresses)
-                    AccountControlRow(title: String(localized: "Mail settings"), value: String(localized: "Signature, density, locale"),
-                                      marker: "gm-privacy-prefs", onClick: onPrefs)
-                    AccountSectionLabel(text: "This account")
-                    DetailLine2(label: "Address", value: p?.address
-                        ?? (vm.state.fatal != nil ? String(localized: "Could not be read") : String(localized: "Loading…")))
-                    DetailLine2(label: "Created", value: p.flatMap { String($0.createdAt?.prefix(10) ?? "") }.flatMap { $0.isEmpty ? nil : $0 }
-                        ?? (p == nil ? String(localized: "Could not be read") : String(localized: "Not reported")))
-                    DetailLine2(label: "Terms accepted", value: p.flatMap { String($0.termsAcceptedAt?.prefix(10) ?? "") }.flatMap { $0.isEmpty ? nil : $0 }
-                        ?? (p == nil ? String(localized: "Could not be read") : String(localized: "not recorded")))
-                    DetailLine2(label: "2-step verification", value: {
-                        switch p?.twoFactorState {
-                        case .some(true): return String(localized: "On")
-                        case .some(false): return String(localized: "Off")
-                        case .none: return p == nil ? String(localized: "Could not be read") : String(localized: "Not reported")
-                        }
-                    }())
-                    AccountSectionLabel(text: "Deleting the account")
-                    Text("Deletion removes the mailbox, every message in it, all aliases, and the GrapMail address itself. It is irreversible, so it asks for the account password and a final confirmation.")
+        SettingsSheet(title: "Data & privacy", art: "data", onBack: onBack) {
+            SettingsPanel(heading: "What is kept") {
+                ForEach([
+                    String(localized: "GrapMail address and aliases: the identity of the account and any extra addresses that deliver into it."),
+                    String(localized: "Your messages: stored for your account only. Nobody at Grapsee reads message contents to build profiles, and addresses are not sold."),
+                    String(localized: "When you agreed to the terms: a timestamp, so the record can answer “did they agree, and when?”"),
+                ], id: \.self) { line in
+                    Text(line)
                         .gmFont(13).foregroundColor(GM.textSecondary)
-                        .padding(.vertical, 6)
-                    Button("Delete account", role: .destructive) { showDeletion = true }
-                        .padding(.vertical, 8)
-                        .accessibilityIdentifier("gm-privacy-delete")
-                    Button {
-                        onSupport()
-                    } label: {
-                        Text("Go to help & support")
-                            .gmFont(14, .semibold)
-                            .foregroundColor(GM.primarySolid)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("gm-privacy-support")
-                    AccountSectionLabel(text: "The documents")
-                    Button {
-                        openExternal("https://grapsee.com/legal/grapmail-privacy-policy")
-                    } label: {
-                        Text("Privacy Policy · Terms of Service")
-                            .gmFont(14).foregroundColor(GM.primarySolid)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.plain)
-                    Spacer().frame(height: 24)
+                        .padding(.vertical, 4)
                 }
-                .padding(.horizontal, 20)
-                // Wide windows (iPad, Stage Manager, Mac): a centred form column.
-                .gmMaxWidth(GMLayout.form)
+            }
+            SettingsPanel(heading: "Your controls") {
+                AccountControlRow(glyph: .account, title: String(localized: "Edit personal info"), value: String(localized: "Name and profile photo"),
+                                  marker: "gm-privacy-profile", onClick: onProfile)
+                AccountControlRow(glyph: .phone, title: String(localized: "Change phone number"), value: String(localized: "Proven with a code"),
+                                  marker: "gm-privacy-phone", onClick: onPhone)
+                AccountControlRow(glyph: .address, title: String(localized: "Manage addresses"), value: String(localized: "Primary and aliases"),
+                                  marker: "gm-privacy-addresses", onClick: onAddresses)
+                AccountControlRow(glyph: .settings, title: String(localized: "Mail settings"), value: String(localized: "Signature, density, locale"),
+                                  marker: "gm-privacy-prefs", onClick: onPrefs)
+            }
+            SettingsPanel(heading: "This account") {
+                DetailLine2(label: "Address", value: p?.address
+                    ?? (vm.state.fatal != nil ? String(localized: "Could not be read") : String(localized: "Loading…")))
+                DetailLine2(label: "Created", value: p.flatMap { String($0.createdAt?.prefix(10) ?? "") }.flatMap { $0.isEmpty ? nil : $0 }
+                    ?? (p == nil ? String(localized: "Could not be read") : String(localized: "Not reported")))
+                DetailLine2(label: "Terms accepted", value: p.flatMap { String($0.termsAcceptedAt?.prefix(10) ?? "") }.flatMap { $0.isEmpty ? nil : $0 }
+                    ?? (p == nil ? String(localized: "Could not be read") : String(localized: "not recorded")))
+                DetailLine2(label: "2-step verification", value: {
+                    switch p?.twoFactorState {
+                    case .some(true): return String(localized: "On")
+                    case .some(false): return String(localized: "Off")
+                    case .none: return p == nil ? String(localized: "Could not be read") : String(localized: "Not reported")
+                    }
+                }())
+            }
+            SettingsPanel(heading: "Deleting the account") {
+                Text("Deletion removes the mailbox, every message in it, all aliases, and the GrapMail address itself. It is irreversible, so it asks for the account password and a final confirmation.")
+                    .gmFont(13).foregroundColor(GM.textSecondary)
+                    .padding(.vertical, 6)
+                Button("Delete account", role: .destructive) { showDeletion = true }
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("gm-privacy-delete")
+                Button {
+                    onSupport()
+                } label: {
+                    Text("Go to help & support")
+                        .gmFont(14, .semibold)
+                        .foregroundColor(GM.primarySolid)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("gm-privacy-support")
+            }
+            SettingsPanel(heading: "The documents") {
+                Button {
+                    openExternal("https://grapsee.com/legal/grapmail-privacy-policy")
+                } label: {
+                    Text("Privacy Policy · Terms of Service")
+                        .gmFont(14).foregroundColor(GM.primarySolid)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
             }
         }
         .task { vm.load() }
@@ -1680,13 +1636,15 @@ private struct DeleteAccountView: View {
 }
 
 private struct AccountControlRow: View {
+    let glyph: GrapGlyph
     let title: String
     let value: String
     let marker: String
     let onClick: () -> Void
     var body: some View {
         Button(action: onClick) {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
+                GrapSymbol(glyph, size: 22).foregroundColor(GM.primaryText).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).gmFont(15).foregroundColor(GM.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.85)

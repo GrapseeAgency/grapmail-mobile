@@ -1116,7 +1116,7 @@ for spec in "two-factor-on:40-sec-two-factor-on" \
     # (MailSnapshot.kt) — text that exists on screen only once the profile
     # document has landed in the model. A photograph of Loading… would prove
     # the frame shipped empty, which is the hole these waits exist to close.
-    account-profile) settled="1993-04-12" ;;
+    account-profile) settled="Amira" ;;
     account-privacy) settled="2026-03-14" ;;
     mail-notes) settled="Send the Q3 numbers before Friday" ;;
     mail-tasks) settled="Book the studio visit" ;;
@@ -1358,7 +1358,7 @@ adb shell am force-stop "$PKG"
 # reuse of the existing snapshot names: a `-dark` host case would be a second
 # copy of a screen, which §19 refuses. The account band carries the form
 # surfaces, the encryption band the state card, subscriptions the row list.
-for darkspec in "account-profile:Rather not say:111-account-profile-dark" \
+for darkspec in "account-profile:Amira:111-account-profile-dark" \
                 "e2e-status-unlocked:Your key is unlocked for this session:112-e2e-status-unlocked-dark" \
                 "mail-subs-list:10 or fewer emails recently:113-mail-subs-list-dark"; do
   nm="${darkspec%%:*}"; rest="${darkspec#*:}"; marker="${rest%%:*}"; pic="${rest##*:}"

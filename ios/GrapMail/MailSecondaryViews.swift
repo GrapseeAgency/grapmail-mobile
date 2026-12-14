@@ -171,23 +171,21 @@ struct LabelsView: View {
     @ScaledMetric(relativeTo: .body) private var swatchDot: CGFloat = 12
 
     var body: some View {
-        MailScaffold(title: String(localized: "Labels"), onBack: onBack) {
+        SettingsSheet(title: "Labels", art: "labels", onBack: onBack, scroll: vm.labelState.labels.isEmpty) {
             VStack(alignment: .leading, spacing: 0) {
-                NoteBar(text: "Labels are the real filter: the reference's Personal and Work chips have no backing in the API, so these are what the chip row is built from.")
-                // No Spacer here: at the accessibility sizes this row stacks,
-                // and a Spacer in a column would take the list's height.
-                HStack(spacing: 8) {
-                    Text(vm.labelState.labels.count == 1 ? LocalizedStringKey("1 label") : LocalizedStringKey("\(vm.labelState.labels.count) labels"))
-                        .gmFont(13).foregroundColor(GM.textSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("New label", action: onCreate)
-                        .gmFont(14, .medium)
-                        .lineLimit(1).minimumScaleFactor(0.85)
-                        .foregroundColor(GM.primarySolid)
+                if !vm.labelState.labels.isEmpty {
+                    HStack(spacing: 8) {
+                        Text(vm.labelState.labels.count == 1 ? LocalizedStringKey("1 label") : LocalizedStringKey("\(vm.labelState.labels.count) labels"))
+                            .gmFont(13).foregroundColor(GM.textSecondary)
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button("New label", action: onCreate)
+                            .gmFont(14, .medium)
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                            .foregroundColor(GM.primarySolid)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10)
-
                 if let notice {
                     Text(notice).gmFont(12).foregroundColor(GM.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -201,14 +199,16 @@ struct LabelsView: View {
                     GMErrorState(title: "Couldn't load your labels", message: error,
                                  onRetry: { vm.refreshLabels(force: true) })
                 } else if vm.labelState.labels.isEmpty {
-                    // Not “becomes a filter on the inbox”, which is what this said
-                    // on both platforms: the listing returns no label field per row
-                    // and takes no label query, so nothing filters by label today.
-                    // A promise the app cannot keep is the same defect as a control
-                    // that goes nowhere, and a parity diff cannot see it because the
-                    // two sides agree on the wrong words.
-                    CenteredState(title: "No labels yet",
-                                  detail: "Create one and it becomes available in the Label sheet.", artwork: "mail_empty_labels")
+                    SettingsPanel(heading: "No labels yet") {
+                        Text("Give messages a label like Work or Travel. You can apply it from the message menu.")
+                            .gmFont(14).foregroundColor(GM.textSecondary)
+                        Button(action: onCreate) {
+                            Label("New label", systemImage: "plus")
+                                .gmFont(16, .semibold).foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(GM.primarySolid, in: RoundedRectangle(cornerRadius: 14))
+                        }.buttonStyle(.plain)
+                    }
                 } else {
                     List {
                         ForEach(vm.labelState.labels) { label in
@@ -242,9 +242,9 @@ struct LabelsView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .background(GM.card, in: RoundedRectangle(cornerRadius: 18))
                 }
             }
-            .secondaryColumn(GMLayout.readable)
         }
         .task { vm.refreshLabels() }
     }
@@ -794,6 +794,7 @@ struct AttachmentPreviewView: View {
 
 struct MailSettingsView: View {
     @ObservedObject var vm: MailboxModel
+    @ObservedObject var profile: ProfileModel
     let onBack: () -> Void
     let onSecurity: () -> Void
     let onScreener: () -> Void
@@ -893,10 +894,19 @@ struct MailSettingsView: View {
 
     private var address: String { vm.state.accountAddress ?? String(localized: "Not loaded") }
 
+    private var membershipDate: String {
+        guard let raw = vm.state.memberSince else { return String(localized: "Not reported") }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: String(raw.prefix(10))) else { return raw }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
     private var dashboard: some View {
         VStack(spacing: 0) {
             Button { open(.account) } label: {
-                SettingsProfile(name: vm.state.accountName, address: address, linked: true)
+                SettingsProfile(name: profile.state.profile?.name ?? vm.state.accountName, address: address, photo: profile.state.avatar, linked: true)
             }.buttonStyle(.plain).multilineTextAlignment(.leading)
                 .accessibilityIdentifier("mail-settings-group-account")
             SettingsTiles(open: open).padding(.vertical, 20)
@@ -913,7 +923,7 @@ struct MailSettingsView: View {
     // Reuse each destination's label, icon and action in search.
     private var profileLink: SettingsLink {
         SettingsLink(glyph: .account, title: String(localized: "Personal info"),
-                   detail: String(localized: "Name, birthday, photo"), action: onProfile)
+                   detail: String(localized: "Name and profile photo"), action: onProfile)
     }
     private var addressesLink: SettingsLink {
         SettingsLink(glyph: .address, title: String(localized: "Addresses"),
@@ -1062,7 +1072,11 @@ struct MailSettingsView: View {
         .sheet(isPresented: $showPlan) { PlanView(onClose: { showPlan = false }) }
         .sheet(isPresented: $showNotificationFilters) { NotificationFiltersView() }
         .sheet(isPresented: $showImport) { ImportMailView() }
+        .task(id: profile.state.busy ? nil : profile.state.profile?.avatarUrl) {
+            if !profile.state.busy { profile.loadAvatar() }
+        }
         .task {
+            profile.load()
             vm.loadAliases()
             // The notification row reports the system's answer, so it reads it
             // when the screen appears rather than carrying a remembered value
@@ -1072,7 +1086,7 @@ struct MailSettingsView: View {
     }
 
     @ViewBuilder private var accountSettings: some View {
-        SettingsProfile(name: vm.state.accountName, address: address)
+        SettingsProfile(name: profile.state.profile?.name ?? vm.state.accountName, address: address, photo: profile.state.avatar)
         SettingsCard {
             profileLink
             Divider().padding(.horizontal, 12)
@@ -1085,7 +1099,7 @@ struct MailSettingsView: View {
         SettingsCard(heading: "Account details") {
             SettingsDetail(title: "Mailbox status", value: vm.state.accountStatus ?? String(localized: "Not reported"))
             Divider().padding(.horizontal, 12)
-            SettingsDetail(title: "Member since", value: vm.state.memberSince ?? String(localized: "Not reported"))
+            SettingsDetail(title: "Member since", value: membershipDate)
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                 Divider().padding(.horizontal, 12)
                 SettingsDetail(title: "App version", value: version)

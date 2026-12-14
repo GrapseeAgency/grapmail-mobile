@@ -174,36 +174,23 @@ fun LabelsScreen(vm: MailboxViewModel, onBack: () -> Unit, onCreate: () -> Unit,
     val palette = LocalPalette.current
     val state by vm.labelState.collectAsStateWithLifecycle()
     var notice by remember { mutableStateOf<String?>(null) }
-    val largeText = gmPrefersStackedRows()
-
     LaunchedEffect(Unit) { vm.refreshLabels() }
 
-    MailScaffold(stringResource(R.string.mail_labels_labels), onBack) {
+    SettingsFrame(R.string.mail_labels_labels, R.drawable.gm_detail_labels, onBack, scroll = false) {
         Column(Modifier.fillMaxSize()) {
-            NoteBar(stringResource(R.string.mail_labels_labels_real_filter_references))
             notice?.let {
                 Text(it, fontSize = 12.sp, color = palette.textSecondary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
-            // At large text the count and the button share no line: the count
-            // sits above a full-width button instead of being squeezed to a
-            // column of single words.
-            if (largeText) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.labels.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(pluralStringResource(R.plurals.mail_labels_count, state.labels.size, state.labels.size),
-                        fontSize = 13.sp, color = palette.textSecondary)
-                    OutlineButton(stringResource(R.string.mail_labels_new_label), onClick = onCreate,
-                        trailing = { Icon(GrapGlyph.Add.vector, null, tint = palette.primarySolid,
-                            modifier = Modifier.size(16.dp)) })
+                        Modifier.weight(1f), fontSize = 14.sp, color = palette.textSecondary)
+                    androidx.compose.material3.Button(onClick = onCreate) {
+                        Icon(GrapGlyph.Add.vector, null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.mail_labels_new_label))
+                    }
                 }
-            } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(pluralStringResource(R.plurals.mail_labels_count, state.labels.size, state.labels.size),
-                    fontSize = 13.sp, color = palette.textSecondary, modifier = Modifier.weight(1f))
-                OutlineButton(stringResource(R.string.mail_labels_new_label), onClick = onCreate, fill = false,
-                    trailing = { Icon(GrapGlyph.Add.vector, null, tint = palette.primarySolid,
-                        modifier = Modifier.size(16.dp)) })
             }
             // A refresh that failed over labels already shown keeps them and
             // says so; only a failure with nothing to show is the error state.
@@ -216,17 +203,21 @@ fun LabelsScreen(vm: MailboxViewModel, onBack: () -> Unit, onCreate: () -> Unit,
                     title = stringResource(R.string.states_labels_failed_title),
                     message = state.error)
             } else if (state.labels.isEmpty()) {
-                // Not “becomes a filter on the inbox”, which is what this said on
-                // both platforms. The listing returns no label field per row and
-                // takes no label query, so nothing filters by label today; a
-                // promise the app cannot keep is the same defect as a control that
-                // goes nowhere, and the parity gate cannot see it because both
-                // sides agreed on the wrong words.
-                EmptyState(GrapGlyph.Label.vector, stringResource(R.string.mail_labels_no_labels_yet),
-                    body = stringResource(R.string.mail_labels_create_one_becomes_available),
-                    actionLabel = stringResource(R.string.mail_labels_new_label), onAction = onCreate)
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    SettingsPanel(R.string.mail_labels_no_labels_yet) {
+                        Text(stringResource(R.string.settings_labels_intro), fontSize = 14.sp,
+                            lineHeight = 21.sp, color = palette.textSecondary)
+                        Spacer(Modifier.height(16.dp))
+                        androidx.compose.material3.Button(onClick = onCreate, modifier = Modifier.fillMaxWidth(),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = palette.primarySolid,
+                                contentColor = palette.onPrimary), shape = RoundedCornerShape(14.dp)) {
+                            Icon(GrapGlyph.Add.vector, null, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.mail_labels_new_label), Modifier.padding(6.dp))
+                        }
+                    }
+                }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(palette.card)) {
                     items(state.labels, key = { it.id }) { label ->
                         // The row is the edit affordance. It already looked
                         // tappable and did nothing, which is the one thing this
@@ -701,6 +692,11 @@ fun AttachmentPreviewScreen(vm: MailboxViewModel, attachmentId: String, onBack: 
     }
 }
 
+internal fun settingsDate(raw: String): String = runCatching {
+    java.time.LocalDate.parse(raw.take(10)).format(
+        java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+}.getOrDefault(raw)
+
 // ── 80 settings ──────────────────────────────────────────────────────────────
 
 // One definition for both the section row and its direct search result.
@@ -739,6 +735,8 @@ fun MailSettingsScreen(
     onSignOut: () -> Unit,
     onPlan: () -> Unit = {},
     onProviders: () -> Unit = {},
+    accountPhoto: ByteArray? = null,
+    profileName: String? = null,
 ) {
     val palette = LocalPalette.current
     // The alias list is a read with a state, not a value that appears: `GET
@@ -781,7 +779,7 @@ fun MailSettingsScreen(
     if (showNotificationFilters) NotificationFiltersDialog(onDismiss = { showNotificationFilters = false })
 
     val profileLink = SettingsShortcut(GrapGlyph.Account, R.string.mail_settings_personal_info,
-        R.string.mail_settings_name_birthday_photo, onProfile, "profile avatar")
+        R.string.settings_profile_caption, onProfile, "profile avatar")
     val addressesLink = SettingsShortcut(GrapGlyph.Address, R.string.mail_settings_addresses,
         R.string.mail_settings_extra_addresses, onAddresses, "aliases alias sending as")
     val connectionsLink = SettingsShortcut(GrapGlyph.Link, R.string.mail_settings_connected_accounts,
@@ -873,7 +871,7 @@ fun MailSettingsScreen(
                     if (!found) Text(stringResource(R.string.settings_empty), Modifier.padding(16.dp), color = palette.textSecondary)
                 }
             } else {
-                SettingsProfile(name, address) { open(SettingsPage.Account) }
+                SettingsProfile(profileName?.takeIf { it.isNotBlank() } ?: name, address, accountPhoto) { open(SettingsPage.Account) }
                 SettingsTiles(open)
                 Spacer(Modifier.height(12.dp))
                 SettingsLine(GrapGlyph.Edit.vector, stringResource(SettingsPage.Tools.label),
@@ -885,7 +883,7 @@ fun MailSettingsScreen(
                     destructive = true, modifier = Modifier.testTag("mail-sign-out"), onClick = onSignOut)
             }
             SettingsPage.Account -> {
-                SettingsProfile(name, address)
+                SettingsProfile(profileName?.takeIf { it.isNotBlank() } ?: name, address, accountPhoto)
                 SettingsCard {
                     profileLink.Row()
                     addressesLink.Row()
@@ -896,7 +894,7 @@ fun MailSettingsScreen(
                     SettingsDetail(stringResource(R.string.mail_settings_mailbox_status),
                         account.second ?: stringResource(R.string.mail_settings_not_reported))
                     SettingsDetail(stringResource(R.string.mail_settings_member_since),
-                        account.third ?: stringResource(R.string.mail_settings_not_reported))
+                        account.third?.let(::settingsDate) ?: stringResource(R.string.mail_settings_not_reported))
                     SettingsDetail(stringResource(R.string.mail_settings_version),
                         com.grapsee.grapmail.BuildConfig.VERSION_NAME + " (" + com.grapsee.grapmail.BuildConfig.VERSION_CODE + ")")
                 }

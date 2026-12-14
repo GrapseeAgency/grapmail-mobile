@@ -2406,8 +2406,16 @@ fun GrapMailNav(
         }
         composable(Routes.MAIL_SETTINGS) { entry ->
             val mail: MailboxViewModel = signedInViewModel(nav, entry)
+            val profile: com.grapsee.grapmail.logic.ProfileViewModel = signedInViewModel(nav, entry)
+            val personal by profile.state.collectAsStateWithLifecycle()
+            LaunchedEffect(profile) { profile.load() }
+            LaunchedEffect(profile, personal.profile?.avatarUrl, personal.busy) {
+                if (!personal.busy) profile.loadAvatar()
+            }
             MailSettingsScreen(
                 vm = mail,
+                accountPhoto = personal.avatar,
+                profileName = personal.profile?.name,
                 onBack = { nav.popBackStack() },
                 onSecurity = { nav.navigate(Routes.SECURITY) },
                 onScreener = { nav.navigate(Routes.MAIL_SCREENER) },
