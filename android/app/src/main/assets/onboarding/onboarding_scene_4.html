@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--caption:var(--grapmail-host-caption,#c7d9f4);--accent:#6f9fff;--panel:#183355;--edge:#5c80b7}
 *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--grapmail-native-background,transparent)}body{display:grid;place-items:center;-webkit-tap-highlight-color:transparent}#stage{position:relative;width:100%;height:100%;max-width:440px;max-height:560px;isolation:isolate;container-type:inline-size}#viewport{position:absolute;inset:0 0 calc(1.8% + clamp(44px,12cqw,52px) + 38px);overflow:hidden;pointer-events:none}#viewport canvas{display:block;width:100%;height:100%}#stage[data-scene="1"] #viewport{bottom:7%}#caption{position:absolute;bottom:calc(1.8% + clamp(44px,12cqw,52px) + 7px);left:3%;right:3%;text-align:center;color:var(--caption);font-size:clamp(10px,3.4cqw,15px);font-weight:650;letter-spacing:.15px;line-height:1.35;pointer-events:none}#stage[data-scene="1"] #caption{bottom:5%}#controls{position:absolute;bottom:1.8%;left:5%;right:5%;display:flex;gap:8px;justify-content:center}button{font:650 clamp(11px,3.9cqw,15px)/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:#eef5ff;border:1px solid var(--edge);background:var(--panel);min-width:0;min-height:44px;max-height:52px;height:12cqw;border-radius:12px;padding:4px 6px;flex:1}button.primary{background:linear-gradient(145deg,#3e73ce,#244b98);border-color:#89b6ff}button[aria-pressed=true]{border-color:#b6d8ff;background:#4268a3}button:disabled{opacity:.42;cursor:default}button:focus-visible{outline:2px solid #d6e9ff;outline-offset:2px}#replay{position:absolute;right:2%;top:2%;z-index:4;width:36px;height:36px;min-height:36px;border-radius:50%;background:#13284380;border:1px solid #7692c055;color:#d8e9ff;font-size:23px;padding:0}#fallback{position:absolute;inset:10% 8% 22%;display:none;place-items:center;color:var(--caption);text-align:center;font-size:14px;line-height:1.6}#stage.unavailable #fallback{display:grid}#stage.unavailable #replay{display:none}#stage.unavailable #viewport{display:none}#stage.context-lost #viewport{visibility:hidden}#stage.context-lost #fallback{display:grid}#stage.context-lost #replay{display:none}.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-</style></head><body><main id="stage"><div id="viewport" aria-hidden="true"></div><div id="fallback">The 3D preview is unavailable on this device. You can continue using GrapMail normally.</div><div id="caption" role="status" aria-live="polite"></div><div id="controls"></div><button id="replay" type="button" aria-label="Replay animation">&#8635;</button></main>
+</style></head><body><main id="stage"><div id="viewport" aria-hidden="true"></div><div id="fallback">The 3D preview is unavailable on this device. You can continue using GrapMail normally.</div><div id="caption" role="status" aria-live="polite"></div><div id="controls"></div><button id="replay" type="button" aria-label="Play animation again" title="Play animation again">&#8635;</button></main>
 <!-- Three.js r160, MIT license. Offline data URL; unaffected by native accent recoloring.
 The MIT License
 
@@ -48,7 +48,7 @@ if(SCENE===5)button('open','Open my mailbox',true).onclick=openMailbox;
 function fail(){stage.classList.add('unavailable');say('3D preview unavailable');if(SCENE!==5)controls.replaceChildren();else if($('open'))$('open').disabled=false}
 if(!window.THREE){fail();return}const T=THREE;
 try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});}catch(e){fail();return}
-renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;view.appendChild(renderer.domElement);
+renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;view.appendChild(renderer.domElement);
 world=new T.Scene();camera=new T.OrthographicCamera(-3,3,3,-3,.1,80);
 // Environment reflections are generated entirely inside Three.js. No image assets.
 let envTarget;
@@ -94,38 +94,213 @@ function plate(p,x,y,z,w,h,text){slab(p,w,h,.035,.055,mat.deep,x,y,z,.012);label
 function tray(p,x,y,w=2.62,h=1.25,title='INBOX'){const g=group(p,x,y,0);slab(g,w,h,.18,.12,mat.deep,0,0,-.29,.042);slab(g,w-.12,h*.83,.08,.10,mat.pocket,0,.04,-.145,.018);const f=shape(g,[[-w/2,-h/2],[w/2,-h/2],[w/2,h*.29],[w*.24,h*.29],[w*.15,-h*.04],[-w*.15,-h*.04],[-w*.24,h*.29],[-w/2,h*.29]],.17,mat.blue,0,0,.46,.04);for(const side of [-1,1]){const sidewall=slab(g,.15,h-.1,.84,.055,mat.edge,side*(w/2-.08),-.02,.07,.027);screw(g,side*(w/2-.18),-h/2+.13,.58)}const bottom=slab(g,w-.1,.12,.83,.045,mat.deep,0,-h/2+.06,.08,.022);plate(g,0,-.29,.58,w*.58,.26,title);return g}
 function seal(p,r=.42){const g=group(p);const disk=cylinder(g,r,r,.12,mat.amber,0,0,0,64);disk.rotation.x=Math.PI/2;const face=cylinder(g,r*.83,r*.83,.06,mat.mint,0,0,.09,64);face.rotation.x=Math.PI/2;rod(g,[-r*.40,0,.14],[-r*.08,-r*.29,.14],r*.075,mat.deep);rod(g,[-r*.08,-r*.29,.14],[r*.43,r*.32,.14],r*.075,mat.deep);return g}
 const sceneRoot=group(world);
-function setup1(){ground.position.y=-2.58;const e=envelope(sceneRoot,4.9,2.65);e.g.position.y=-1.13;const card=paper(e.g,2.85,2.75,'','', '#2a65a5','address');card.position.z=.06;const stamp=seal(card,.27);stamp.position.set(.90,-.86,.09);let t0=0;drawScene=t=>{const f=cue(t,.12,1.62),r=cue(t,1.62,3.85),s=cue(t,3.95,4.8);e.flap.rotation.x=lerp(-.35,2.46,f);card.position.y=lerp(-.65,2.0,r);card.rotation.x=lerp(.04,-.07,r);card.rotation.y=lerp(-.02,.07,r);stamp.scale.setScalar(Math.max(.001,s));stamp.position.z=lerp(.45,.10,s);say(t<1.3?'A space of your own':t<3.9?'Your personal address':'Your address is ready')};duration=5.8;}
-function setup2(){ground.position.y=-2.60;const base=slab(sceneRoot,5.97,.30,1.82,.12,mat.dark,0,-2.31,.03,.065);const left=tray(sceneRoot,-1.56,-1.62,2.62,1.34,'INBOX'),right=tray(sceneRoot,1.56,-1.62,2.62,1.34,'REVIEW');
- // The rails are physical channels for the paper, not floating diagram arrows.
- for(const x of [-1.56,1.56]){for(const k of [-1,1])tube(sceneRoot,[[x+k*1.02,2.48,-.40],[x+k*1.02,1.52,-.28],[x+k*1.02,.05,-.14],[x+k*1.02,-1.15,-.1]],.065,mat.metal);slab(sceneRoot,2.20,3.30,.16,.18,mat.deep,x,.62,-.49,.045);slab(sceneRoot,2.03,3.13,.035,.13,mat.pocket,x,.62,-.37,.015);plate(sceneRoot,x,2.02,-.305,1.74,.27,x<0?'KNOWN SENDER':'NEW SENDER');for(let n=0;n<4;n++)slab(sceneRoot,1.46,.021,.02,.009,mat.edge,x,1.58-n*.51,-.312,.003)}
- const hinge=group(sceneRoot,.43,.23,.49);slab(hinge,.13,.97,.22,.055,mat.metal,0,0,0,.027);const gate=group(hinge);slab(gate,2.18,.22,.30,.08,mat.edge,1.12,0,0,.035);slab(gate,2.12,.09,.31,.04,mat.metal,1.12,.035,.01,.018);for(const x of [.20,2.00])screw(gate,x,0,.18);const lock=slab(gate,.32,.32,.15,.055,mat.amber,1.12,-.10,.20,.02);const l=mail(sceneRoot,'Lina Carter','Known sender','mint'),u=mail(sceneRoot,'New sender','First message','violet');const pending=seal(sceneRoot,.19);pending.position.set(-.52,-1.48,.74);pending.visible=false;
- // Two separate messages persist in the receiving pocket on accept.
- let decision='';function updateButtons(enabled){$('accept').disabled=!enabled;$('decline').disabled=!enabled}
- resetState=()=>{decision='';updateButtons(false)};choose=v=>{if(decision||!$('accept')||$('accept').disabled)return;decision=v;updateButtons(false);play('decision',2.5,v)};
- drawScene=t=>{let d=action==='decision'?cue(t,.18,1.9):0,a=action==='decision'?1:cue(t,.22,2.15),b=action==='decision'?1:cue(t,1.55,3.35);l.position.set(-1.56,lerp(2.45,-1.13,a),lerp(.37,.08,a));l.rotation.set(rad(lerp(-9,0,a)),rad(lerp(-5,0,a)),rad(lerp(-5,-4,a)));u.position.set(1.56,lerp(2.85,.94,b),.38);u.rotation.z=rad(lerp(7,0,b));gate.rotation.y=0;pending.visible=a>.98;if(action==='decision'){if(payload==='accept'){gate.rotation.y=-Math.PI*.50*cue(t,0,.48);l.position.x=lerp(-1.56,-1.86,d);l.position.y=lerp(-1.13,-.88,d);u.position.x=lerp(1.56,-1.28,d);u.position.y=lerp(.94,-1.08,d)+.65*Math.sin(Math.PI*d);u.position.z=lerp(.38,.19,d)+.23*Math.sin(Math.PI*d);u.rotation.z=rad(-8*Math.sin(Math.PI*d)+8*d);u.scale.setScalar(1);say(d>.99?'Accepted. Two messages in your inbox.':'Opening the gate for this sender')}else{u.position.x=lerp(1.56,4.15,d);u.position.y=lerp(.94,1.8,d);u.position.z=lerp(.38,.0,d);u.rotation.y=rad(60*d);u.scale.setScalar(lerp(1,.001,d));say(d>.99?'Declined. Your inbox still has one message.':'The sender stays outside your inbox')}}else{u.scale.setScalar(1);u.rotation.y=0;updateButtons(t>=3.35);say(t<1.1?'Known sender':t<2.65?'Trusted mail delivered':'New sender held in Screener')}};duration=4.4;}
-function setup3(){ground.position.y=-2.72;slab(sceneRoot,6.18,.30,1.85,.14,mat.dark,0,-2.39,.02,.065);const pocket=tray(sceneRoot,-1.79,-1.75,2.37,1.28,'LATER');const stop=tray(sceneRoot,1.79,-1.75,2.37,1.28,'STOPPED');
- const shelf=group(sceneRoot,0,.58,-.24);slab(shelf,3.1,3.52,.20,.21,mat.deep,0,0,0,.05);slab(shelf,2.88,3.30,.065,.15,mat.pocket,0,0,.13,.023);
- const kept=paper(sceneRoot,2.18,2.73,'FIELD NOTES','Stories worth keeping','#416f94','newsletter');const sleep=paper(sceneRoot,2.04,2.56,'DESIGN NOTES','Read when you have time','#6c99ac','newsletter');const cancel=paper(sceneRoot,2.04,2.56,'SHOP DIGEST','A recurring promotion','#b17b83','newsletter');
- const cal=group(sceneRoot,-1.8,-.39,.15);const disk=cylinder(cal,.33,.33,.085,mat.metal,0,0,0);disk.rotation.x=Math.PI/2;const face=cylinder(cal,.28,.28,.04,mat.deep,0,0,.062);face.rotation.x=Math.PI/2;for(let i=0;i<12;i++){const a=i*Math.PI/6;rod(cal,[.225*Math.sin(a),.225*Math.cos(a),.087],[.25*Math.sin(a),.25*Math.cos(a),.087],.010,mat.metal)}const hands=group(cal,0,0,.10);rod(hands,[0,0,0],[0,.18,0],.018,mat.paper);rod(hands,[0,0,0],[.13,.04,0],.018,mat.paper);sphere(hands,.026,mat.metal);
- const lever=group(sceneRoot,1.79,-.38,.20);slab(lever,.82,.35,.15,.12,mat.deep,0,0,0,.03);const knob=slab(lever,.32,.25,.17,.07,mat.rose,-.21,0,.12,.03);let selected='both';resetState=()=>{selected='both';$('snooze').setAttribute('aria-pressed','false');$('unsubscribe').setAttribute('aria-pressed','false')};choose=v=>{selected=v;$('snooze').setAttribute('aria-pressed',String(v==='snooze'));$('unsubscribe').setAttribute('aria-pressed',String(v==='unsubscribe'));play('demo',5.6,v)};
- drawScene=t=>{const fan=cue(t,.22,1.24),a=selected==='unsubscribe'?0:cue(t,1.65,3.35),b=selected==='snooze'?0:cue(t,2.45,4.35);kept.position.set(0,.82,.46);kept.rotation.set(rad(-2),0,rad(-2));sleep.position.set(lerp(-.08,-1.79,Math.max(fan*.39,a)),lerp(.90,-1.05,a),lerp(.29,.09,a));sleep.rotation.z=rad(lerp(-5,-2,a)-15*fan*(1-a));sleep.scale.setScalar(lerp(.95,.69,a));cancel.position.set(lerp(.06,1.79,Math.max(fan*.39,b)),lerp(.86,-.99,b),lerp(.17,.04,b));cancel.rotation.z=rad(lerp(8,4,b)+14*fan*(1-b));cancel.scale.setScalar(lerp(.96,.65,b));hands.rotation.z=-Math.PI*1.3*a;knob.position.x=lerp(-.21,.21,b);knob.material=b>.5?mat.rose:mat.mint;say(t<1.5?'Three newsletters, different priorities':a<.99&&selected!=='unsubscribe'?'Snooze a message for tomorrow':b<.99&&selected!=='snooze'?'Stop future issues from this sender':selected==='both'?'One saved for later. One subscription stopped.':selected==='snooze'?'This message will return tomorrow.':'Future newsletters stopped.')};duration=5.6;}
+// Explicit object choreography: paths are evaluated in three dimensions, not screen pixels.
+function arc(o,a,b,c,d,u){const v=1-u;o.position.set(v*v*v*a[0]+3*v*v*u*b[0]+3*v*u*u*c[0]+u*u*u*d[0],v*v*v*a[1]+3*v*v*u*b[1]+3*v*u*u*c[1]+u*u*u*d[1],v*v*v*a[2]+3*v*v*u*b[2]+3*v*u*u*c[2]+u*u*u*d[2])}
+function settle(t,a,b){let u=clamp((t-a)/(b-a));return 1-Math.pow(1-u,3)*Math.cos(u*Math.PI*1.8)}
+function pilaster(p,x,y,h){slab(p,.17,h,.22,.055,mat.metal,x,y,-.28,.025);screw(p,x,y+h/2-.11,-.13)}
+function setup1(){
+ ground.position.y=-2.50;
+ const e=envelope(sceneRoot,4.86,2.68);e.g.position.set(0,-1.08,0);
+ // A real pocket: side walls and floor prevent the paper from appearing below the envelope.
+ slab(e.g,.13,2.45,.49,.05,mat.edge,-2.32,-.06,.035,.021);
+ slab(e.g,.13,2.45,.49,.05,mat.edge,2.32,-.06,.035,.021);
+ slab(e.g,4.63,.12,.49,.045,mat.deep,0,-1.22,.035,.023);
+ const card=paper(e.g,3.00,2.44,'','', '#315e93','address');
+ const stamp=seal(e.g,.26);const namePlate=label(e.g,1.18,.20,'GRAPMAIL','#e2ecfa',.52,0,-.94,.62);
+ const pin=group(e.g,0,1.26,-.17);rod(pin,[-2.18,0,0],[2.18,0,0],.045,mat.edge);
+ drawScene=t=>{
+   const f=cue(t,.18,1.38),r=cue(t,1.30,3.05),s=cue(t,3.05,4.55),land=cue(t,4.55,5.12);
+   e.g.rotation.y=rad(lerp(-10,0,cue(t,0,1.7)));
+   e.g.rotation.x=rad(lerp(-6,0,cue(t,0,1.7)));
+   e.flap.rotation.x=lerp(-.30,-3.34,f);
+   card.visible=t>=.72;card.position.set(0,lerp(-.015,1.98,r),lerp(.085,.04,r));card.rotation.set(rad(-8*Math.sin(Math.PI*r)),rad(5*Math.sin(Math.PI*r)),rad(-3*Math.sin(Math.PI*r)));
+   stamp.visible=t>=3.03;stamp.position.set(lerp(2.52,.98,s),lerp(1.75,card.position.y-.68,s),lerp(1.55,.15,s));stamp.rotation.set(rad(lerp(-22,0,s)),rad(lerp(68,0,s)),rad(lerp(35,0,s)));stamp.scale.setScalar(lerp(.76,1,s)*(1+.055*Math.sin(Math.PI*land)));
+   say(t<.72?'A space of your own':t<1.38?'Open your new mailbox':t<3.05?'Your personal address':t<4.55?'Your address is being prepared':'Your address is ready');
+ };
+ duration=5.7;
+}
+function setup2(){
+ ground.position.y=-2.62;
+ slab(sceneRoot,6.03,.28,1.91,.17,mat.dark,0,-2.34,.02,.05);
+ const left=tray(sceneRoot,-1.56,-1.56,2.63,1.33,'INBOX'),right=tray(sceneRoot,1.56,-1.56,2.63,1.33,'REVIEW');
+ for(const x of [-1.56,1.56]){
+   slab(sceneRoot,2.24,3.25,.18,.17,mat.deep,x,.65,-.43,.044);
+   slab(sceneRoot,2.04,3.03,.04,.12,mat.pocket,x,.65,-.30,.014);
+   for(const k of [-1,1]){pilaster(sceneRoot,x+k*1.12,.65,3.46);rod(sceneRoot,[x+k*.93,2.06,-.23],[x+k*.93,-.89,-.12],.043,mat.edge)}
+   plate(sceneRoot,x,2.00,-.19,1.68,.26,x<0?'KNOWN SENDER':'FIRST CONTACT');
+ }
+ const hinge=group(sceneRoot,.46,.28,.49);slab(hinge,.16,.76,.24,.055,mat.metal,0,.0,0,.025);
+ const gate=group(hinge);slab(gate,2.18,.24,.24,.08,mat.edge,1.08,0,0,.028);slab(gate,2.04,.075,.25,.027,mat.metal,1.08,.07,0,.011);
+ const latch=slab(gate,.27,.32,.18,.046,mat.amber,1.10,-.10,.15,.017);for(const x of [.18,1.98])screw(gate,x,0,.16);
+ const l=mail(sceneRoot,'Lina Carter','Known sender','mint'),u=mail(sceneRoot,'New sender','First message','violet');
+ const approved=seal(sceneRoot,.16);approved.position.set(-.49,-1.40,.72);
+ const light0=sphere(sceneRoot,.055,mat.mint,-2.53,1.97,-.13),light1=sphere(sceneRoot,.055,mat.amber,2.54,1.97,-.13);
+ let decision='';
+ function updateButtons(enabled){$('accept').disabled=!enabled;$('decline').disabled=!enabled}
+ resetState=()=>{decision='';updateButtons(false)};
+ choose=v=>{if(decision||$('accept').disabled)return;decision=v;updateButtons(false);play('decision',3.0,v)};
+ drawScene=t=>{
+   const active=action==='decision',a=active?1:cue(t,.18,1.78),b=active?1:cue(t,1.72,3.38),d=active?cue(t,.63,2.53):0;
+   l.visible=active||t>=.04;u.visible=active||t>=1.55;
+   arc(l,[-2.45,2.61,1.03],[-2.72,1.90,1.08],[-1.56,.75,.20],[-1.56,-1.05,.04],a);
+   l.rotation.set(rad(-20*(1-a)),rad(-30*(1-a)),rad(-13*(1-a)-3*a));l.scale.setScalar(lerp(.85,1,a));
+   arc(u,[2.45,2.78,1.14],[2.80,2.00,1.15],[1.56,1.67,.55],[1.56,.96,.38],b);
+   u.rotation.set(rad(-16*(1-b)),rad(25*(1-b)),rad(11*(1-b)));u.scale.setScalar(1);
+   gate.rotation.y=0;latch.position.y=-.10;approved.visible=a>.98;light0.visible=a>.98;light1.visible=b>.98;
+   if(active){
+     if(payload==='accept'){
+       const unlock=cue(t,0,.34);latch.position.y=lerp(-.10,.15,unlock);gate.rotation.y=-Math.PI*.51*cue(t,.22,.65);
+       l.position.x=lerp(-1.56,-1.72,d);l.position.y=lerp(-1.05,-1.17,d);l.position.z=lerp(.04,-.13,d);
+       // Gate clears first. The envelope lifts forward, crosses above the divider, then descends into the inbox.
+       arc(u,[1.56,.96,.38],[1.48,1.93,1.58],[-1.31,1.65,1.65],[-1.40,-.79,.16],d);
+       u.rotation.set(rad(-18*Math.sin(Math.PI*d)),rad(-26*Math.sin(Math.PI*d)),rad(12*Math.sin(Math.PI*d)+5*d));u.scale.setScalar(lerp(1,.92,d));light1.material=d>.98?mat.mint:mat.amber;
+       say(d>.99?'Accepted. Two messages in your inbox.':t<.65?'Unlock the Screener gate':'Deliver the newly approved message');
+     }else{
+       arc(u,[1.56,.96,.38],[2.10,1.54,1.25],[3.80,2.40,.90],[4.6,2.8,.05],d);
+       u.rotation.set(rad(-18*d),rad(60*d),rad(-25*d));u.scale.setScalar(lerp(1,.52,d));u.visible=d<.995;light1.material=d>.95?mat.rose:mat.amber;
+       say(d>.99?'Declined. Your inbox still has one message.':'Return the sender without delivering mail');
+     }
+   }else{light1.material=mat.amber;updateButtons(t>=3.4);say(t<1.78?'Known mail goes straight to the inbox':t<3.4?'A first-time sender approaches':'New sender held in Screener')}
+ };
+ duration=4.5;
+}
+function setup3(){
+ ground.position.y=-2.68;slab(sceneRoot,6.13,.28,1.85,.16,mat.dark,0,-2.36,.04,.05);
+ const later=tray(sceneRoot,-1.89,-1.62,2.14,1.39,'LATER');
+ const center=tray(sceneRoot,.10,-1.67,2.17,1.29,'KEEP');
+ // The right-hand feed gate controls FUTURE issues; the current issue remains in Keep.
+ const feed=group(sceneRoot,1.91,-.46,-.13);
+ slab(feed,1.71,.15,.75,.07,mat.deep,0,-1.68,.07,.024);
+ for(const x of [-.68,.68])slab(feed,.19,.74,.34,.06,mat.edge,x,-1.40,.03,.024);
+ slab(feed,1.95,3.05,.19,.15,mat.deep,0,.45,-.18,.037);
+ slab(feed,1.78,2.86,.04,.10,mat.pocket,0,.45,-.05,.014);
+ for(const x of [-.86,.86])slab(feed,.12,2.84,.27,.04,mat.edge,x,.45,.06,.018);
+ plate(feed,0,1.67,.03,1.47,.24,'FUTURE MAIL');
+ const gate=group(feed,-.86,.02,.34);
+ slab(gate,1.72,.24,.25,.055,mat.edge,.86,0,0,.026);slab(gate,1.58,.075,.26,.026,mat.metal,.86,.07,0,.011);
+ const stopHandle=group(feed,.76,.04,.55);rod(stopHandle,[0,0,0],[0,.49,0],.047,mat.metal);sphere(stopHandle,.13,mat.rose,0,.52,0);
+ const activeLight=sphere(feed,.061,mat.mint,-.69,1.64,.12);
+ const kept=paper(sceneRoot,1.93,2.24,'FIELD NOTES','Stories worth keeping','#456e96','newsletter');
+ const sleep=paper(sceneRoot,1.83,2.12,'DESIGN NOTES','Read when you have time','#518d90','newsletter');
+ const shop=paper(sceneRoot,1.83,2.12,'SHOP DIGEST','Current issue','#b17b83','newsletter');
+ const future=paper(sceneRoot,1.57,1.86,'SHOP DIGEST','Next issue','#b17b83','newsletter');
+ const cal=group(sceneRoot,-1.89,-.14,.48);const disk=cylinder(cal,.30,.30,.075,mat.metal);disk.rotation.x=Math.PI/2;const face=cylinder(cal,.253,.253,.04,mat.deep,0,0,.053);face.rotation.x=Math.PI/2;
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;rod(cal,[.203*Math.sin(a),.203*Math.cos(a),.085],[.226*Math.sin(a),.226*Math.cos(a),.085],.009,mat.metal)}
+ const hands=group(cal,0,0,.095);rod(hands,[0,0,0],[0,.16,0],.017,mat.paper);rod(hands,[0,0,0],[.12,.035,0],.017,mat.paper);sphere(hands,.024,mat.metal);
+ let selected='both',heldS=false,heldU=false;
+ resetState=()=>{selected='both';heldS=heldU=false;$('snooze').setAttribute('aria-pressed','false');$('unsubscribe').setAttribute('aria-pressed','false')};
+ choose=v=>{heldS=selected==='both'||selected==='snooze'||heldS;heldU=selected==='both'||selected==='unsubscribe'||heldU;selected=v;$('snooze').setAttribute('aria-pressed',String(v==='snooze'));$('unsubscribe').setAttribute('aria-pressed',String(v==='unsubscribe'));play('demo',6.3,v)};
+ drawScene=t=>{
+   const intro=action==='intro',fan=intro?cue(t,.08,.91):1;
+   const a=selected==='unsubscribe'?(heldS?1:0):cue(t,.82,2.75);
+   const b=selected==='snooze'?(heldU?1:0):cue(t,2.52,3.56);
+   const returning=selected!=='snooze',c=returning?cue(t,3.57,4.76):0,d=returning?cue(t,4.78,5.75):0;
+   kept.position.set(.08,lerp(.63,-.66,cue(t,.42,1.82)),.34);kept.rotation.set(rad(-2),0,rad(-2));kept.scale.setScalar(lerp(1,.78,cue(t,.42,1.82)));
+   arc(sleep,[lerp(-.08,-.58,fan),.82,.47],[-1.0,1.68,1.15],[-1.89,.77,1.17],[-1.89,-.61,.08],a);
+   sleep.rotation.set(rad(-13*Math.sin(Math.PI*a)),rad(-25*Math.sin(Math.PI*a)),rad(-18*fan*(1-a)-3*a));sleep.scale.setScalar(lerp(.96,.73,a));
+   shop.position.set(lerp(.18,.47,fan),lerp(.72,-.90,cue(t,.4,1.75)),lerp(.24,.02,cue(t,.4,1.75)));shop.rotation.z=rad(14*fan*(1-cue(t,.4,1.75))+5*cue(t,.4,1.75));shop.scale.setScalar(lerp(.96,.72,cue(t,.4,1.75)));
+   hands.rotation.z=-Math.PI*1.33*a;cal.position.y=lerp(-.14,.26,a);
+   gate.rotation.y=lerp(-Math.PI*.48,0,b);stopHandle.rotation.z=lerp(-.49,.67,b);activeLight.material=b>.93?mat.rose:mat.mint;
+   future.visible=returning&&t>=3.57&&d<.995;future.position.set(1.91,lerp(2.72,.71,c),.48);
+   if(d>0)arc(future,[1.91,.71,.48],[2.23,1.46,1.10],[3.62,2.28,.84],[4.30,2.8,.2],d);
+   future.rotation.set(rad(-19*Math.sin(Math.PI*d)),rad(44*d),rad(-9+28*d));future.scale.setScalar(lerp(.88,.48,d));
+   say(t<.82?'Choose which mail deserves your attention':a<.99&&selected!=='unsubscribe'?'Snooze this message until tomorrow':b<.99&&selected!=='snooze'?'Unsubscribe: close the future-mail gate':returning&&d<.99?'Future issues are returned. Existing mail stays.':selected==='both'?'One saved for later. One subscription stopped.':selected==='snooze'?'This message will return tomorrow.':'Future newsletters stopped.');
+ };
+ duration=6.3;
+}
 // The phone is a real beveled volume. The texture is only the screen's text
 // and interface content; all silhouettes, surfaces and movement are 3D meshes.
 function phone(p,w=2.95,h=5.42){const g=group(p);slab(g,w,h,.24,.29,mat.dark,0,0,0,.055);slab(g,w-.05,h-.07,.08,.27,mat.metal,0,0,.127,.032);slab(g,w-.13,h-.17,.07,.25,mat.deep,0,0,.17,.02);const screenW=w-.24,screenH=h-.30;const sm=new T.MeshBasicMaterial({toneMapped:false});const screenGeom=new T.ShapeGeometry(rounded(screenW,screenH,.18),20);const sp=screenGeom.getAttribute('position'),uv=screenGeom.getAttribute('uv');for(let i=0;i<sp.count;i++)uv.setXY(i,sp.getX(i)/screenW+.5,sp.getY(i)/screenH+.5);uv.needsUpdate=true;const display=mesh(screenGeom,sm,g,0,0,.241,false);slab(g,.57,.09,.018,.035,mat.dark,0,h/2-.22,.263,.008);sphere(g,.028,mat.deep,.21,h/2-.22,.276);slab(g,.055,.55,.08,.021,mat.metal,-w/2-.016,.85,0,.008);slab(g,.055,.29,.08,.021,mat.metal,w/2+.016,1.10,0,.008);
  let current='';function screen(light,count,priority,quiet,final=false){let k=[light,count,priority,quiet,final].join(':');if(k===current)return;current=k;const tx=texture(640,Math.round(640*screenH/screenW),(c,W,H)=>{const bg=light?'#eff4fb':'#102038',fg=light?'#203958':'#eef5ff',muted=light?'#64758e':'#99afca',line=light?'#c8d5e7':'#2e4667',chip=light?'#dce8fb':'#274870';c.fillStyle=bg;c.fillRect(0,0,W,H);lineText(c,'9:41',W*.075,H*.043,22,fg,650);lineText(c,'GrapMail',W*.075,H*.107,32,fg,750);c.fillStyle=chip;c.fillRect(W*.075,H*.132,W*.85,H*.058);lineText(c,'Search mail',W*.12,H*.168,22,muted,500);lineText(c,'Inbox',W*.075,H*.24,32,fg,750);c.textAlign='right';lineText(c,`${count} unread`,W*.925,H*.24,20,muted,550);c.textAlign='left';if(final){lineText(c,'All clear.',W*.075,H*.42,45,fg,750);lineText(c,'Your inbox is ready.',W*.075,H*.47,25,muted,500);lineText(c,'Write your first message',W*.075,H*.55,25,fg,650);c.fillStyle=chip;c.fillRect(W*.075,H*.60,W*.85,H*.074);lineText(c,'Compose',W*.12,H*.647,26,fg,700)}else{let rows=count===0?[['Calendar','Tomorrow\'s agenda'],['Design Notes','Ideas worth saving']]:count===1?[['Lina Carter','Project update'],['Calendar','Tomorrow\'s agenda'],['Design Notes','Ideas worth saving']]:count===2?[['Calendar','Tomorrow\'s agenda'],['Lina Carter','Project update'],['Design Notes','Ideas worth saving']]:[['Lina Carter','One more priority message'],['Calendar','Tomorrow\'s agenda'],['Lina Carter','Project update']];rows.forEach((r,i)=>{let y=H*(.285+i*.155);c.fillStyle=line;c.fillRect(W*.075,y,W*.85,2);c.fillStyle=i===0&&count>0?'#6a9eed':chip;c.beginPath();c.arc(W*.133,y+H*.052,W*.047,0,Math.PI*2);c.fill();c.textAlign='center';lineText(c,r[0][0],W*.133,y+H*.062,25,fg,700);c.textAlign='left';lineText(c,r[0],W*.21,y+H*.043,26,fg,700);lineText(c,r[1],W*.21,y+H*.077,20,muted,500);if(i===0&&count>0){c.fillStyle='#80a9ef';c.beginPath();c.arc(W*.90,y+H*.045,6,0,Math.PI*2);c.fill()}});if(priority&&!quiet){c.fillStyle=light?'#dae9ff':'#2d5184';c.fillRect(W*.075,H*.76,W*.85,H*.098);lineText(c,'Priority message',W*.12,H*.796,24,fg,700);lineText(c,'Lina Carter',W*.12,H*.833,20,muted,550)}else{lineText(c,quiet?'Notifications silent':'Important notifications',W*.075,H*.82,22,muted,650)}}c.fillStyle=chip;c.fillRect(W*.075,H*.925,W*.85,2);lineText(c,'Inbox      Screener      Compose',W*.075,H*.957,19,muted,600)},);if(sm.map)sm.map.dispose();sm.map=tx;sm.needsUpdate=true}return {g,screen}}
 function bell(p){const g=group(p),body=group(g,0,.15,0);const profile=[[0,.49],[.12,.48],[.25,.43],[.37,.31],[.42,.09],[.47,-.16],[.57,-.26],[.57,-.30],[.47,-.31],[.44,-.25],[.37,-.14],[.33,.08],[.28,.29],[.14,.39],[0,.40]].map(v=>new T.Vector2(v[0],v[1]));const bell=mesh(new T.LatheGeometry(profile,64),mat.amber,body);const ring=mesh(new T.TorusGeometry(.56,.032,10,64),mat.metal,body,0,-.27,0);ring.rotation.x=Math.PI/2;sphere(body,.10,mat.metal,0,.54,0);const clapper=group(body,0,.20,0);rod(clapper,[0,0,0],[0,-.55,0],.038,mat.metal);sphere(clapper,.11,mat.dark,0,-.55,0);return {g,body,clapper}}
-function setup4(){ground.position.y=-2.97;const device=phone(sceneRoot,2.92,5.35);device.g.position.set(-.72,.04,.04);device.g.rotation.y=-.12;device.g.rotation.z=-.035;const stand=slab(sceneRoot,3.2,.21,1.27,.10,mat.dark,-.7,-2.78,-.05,.055);const b=bell(sceneRoot);b.g.position.set(1.70,.52,.23);const support=group(sceneRoot,1.70,-.86,-.15);slab(support,1.40,.23,.82,.1,mat.deep,0,0,0,.05);rod(support,[-.54,.11,-.20],[-.54,1.65,-.20],.075,mat.metal);rod(support,[.54,.11,-.20],[.54,1.65,-.20],.075,mat.metal);rod(support,[-.54,1.65,-.20],[.54,1.65,-.20],.072,mat.metal);rod(support,[0,1.65,-.20],[0,1.42,.38],.058,mat.metal);const mute=slab(b.g,.64,.14,.49,.065,mat.rose,.91,-.12,.13,.032);const incoming=mail(sceneRoot,'Lina Carter','Priority message','mint');incoming.scale.setScalar(.72);const routine=mail(sceneRoot,'Calendar','Routine update','violet');routine.scale.setScalar(.72);const finalMail=mail(sceneRoot,'Lina Carter','Priority message','mint');finalMail.scale.setScalar(.72);
- let count=0,manualBase=0,fromMode='dark',fromAlert='important';function buttons(){ $('theme').textContent='Theme: '+mode[0].toUpperCase()+mode.slice(1);$('alerts').textContent=alertMode==='silent'?'Stay silent':'Important only';$('alerts').setAttribute('aria-pressed',String(alertMode==='silent'))}
- resetState=()=>{count=0;mode='dark';alertMode='important';buttons()};choose=v=>{if(v==='theme'){fromMode=mode;mode=['dark','light','system'][(['dark','light','system'].indexOf(mode)+1)%3];buttons();play('theme',1.15)}else{fromAlert=alertMode;alertMode=alertMode==='silent'?'important':'silent';manualBase=count;buttons();play('alert',2.3)}};
- function delivery(o,t,a,b){const u=cue(t,a,b);o.position.set(lerp(.55,-.73,u),lerp(2.22,1.10,u),lerp(1.48,.05,u));o.rotation.set(rad(-10*(1-u)),rad(10*(1-u)),rad(12*(1-u)));o.scale.setScalar(.72*lerp(1,.001,cue(t,b-.17,b+.16)));o.visible=t>=a&&t<b+.16;return u}
- drawScene=t=>{let light,quiet,show=false,ring=0;incoming.visible=routine.visible=finalMail.visible=false;if(action==='intro'){let a=delivery(incoming,t,.28,1.62),b0=delivery(routine,t,3.12,4.35),c=delivery(finalMail,t,5.75,7.0);count=Number(a>=.999)+Number(b0>=.999)+Number(c>=.999);mode=t>=2.6?'light':'dark';alertMode=t>=5.2?'silent':'important';light=mode==='light';quiet=alertMode==='silent';show=t>=1.62&&t<2.7;ring=show?Math.sin((t-1.62)*22)*Math.pow(1-cue(t,1.62,2.7),2):0;buttons();say(t<1.62?'A priority message arrives':t<2.7?'Important alert delivered':t<4.35?'Change your appearance':t<5.2?'Routine mail, no alert':t<7?'Silent mode still receives mail':'Mail received. No interruption.')}else{light=mode==='light'||mode==='system'&&matchMedia('(prefers-color-scheme: light)').matches;quiet=alertMode==='silent';if(action==='alert'){let u=delivery(finalMail,t,.12,1.38);count=manualBase+Number(u>=.999);show=u>=.999&&!quiet;ring=show?Math.sin((t-1.38)*23)*(1-cue(t,1.38,2.3)):0;say(u>=.999?(quiet?'Mail received silently':'Priority alert delivered'):'A new priority message')}else say(light?'Daylight appearance':'Midnight appearance')}
- device.g.rotation.y=-.12+(action==='theme'?.10*Math.sin(Math.PI*clamp(t/1.15)):0);b.body.rotation.z=ring*.18;b.clapper.rotation.z=-ring*.25;mute.position.x=lerp(.91,.34,quiet?1:0);mute.position.y=quiet?-.30:-.12;device.screen(light,count,show,quiet);};duration=7.8;}
+function setup4(){
+ ground.position.y=-2.97;
+ const device=phone(sceneRoot,2.92,5.35);device.g.position.set(-.72,.04,.04);
+ slab(sceneRoot,3.2,.23,1.32,.10,mat.dark,-.72,-2.78,-.04,.049);
+ const b=bell(sceneRoot);b.g.position.set(1.76,.60,.23);
+ // Full-height stand reaches the floor. The bell and mute pad are mechanically supported.
+ const support=group(sceneRoot,1.76,-2.65,-.10);
+ slab(support,1.55,.23,1.13,.12,mat.deep,0,0,0,.044);
+ rod(support,[-.58,.13,-.23],[-.58,3.99,-.23],.071,mat.metal);
+ rod(support,[.58,.13,-.23],[.58,3.99,-.23],.071,mat.metal);
+ rod(support,[-.58,3.99,-.23],[.58,3.99,-.23],.069,mat.metal);
+ rod(support,[0,3.99,-.23],[0,3.96,.32],.064,mat.metal);
+ rod(support,[0,3.96,.32],[0,3.93,.32],.064,mat.metal);
+ const muteRail=group(b.g,0,-.44,.02);slab(muteRail,1.36,.075,.42,.035,mat.deep,.14,0,0,.012);
+ const mute=slab(muteRail,.55,.16,.47,.065,mat.rose,.74,.10,.05,.025);
+ const switchBase=slab(support,.97,.29,.11,.10,mat.pocket,0,.50,.54,.020);
+ const slider=slab(support,.38,.21,.15,.075,mat.mint,-.24,.50,.64,.020);
+ const incoming=mail(sceneRoot,'Lina Carter','Priority message','mint');
+ const routine=mail(sceneRoot,'Calendar','Routine update','violet');
+ const finalMail=mail(sceneRoot,'Lina Carter','Priority message','mint');
+ let count=0,manualBase=0,fromMode='dark',fromAlert='important';
+ function buttons(){$('theme').textContent='Theme: '+mode[0].toUpperCase()+mode.slice(1);$('alerts').textContent=alertMode==='silent'?'Stay silent':'Important only';$('alerts').setAttribute('aria-pressed',String(alertMode==='silent'))}
+ resetState=()=>{count=0;mode='dark';alertMode='important';buttons()};
+ choose=v=>{if(v==='theme'){fromMode=mode;mode=['dark','light','system'][(['dark','light','system'].indexOf(mode)+1)%3];buttons();play('theme',1.6)}else{fromAlert=alertMode;alertMode=alertMode==='silent'?'important':'silent';manualBase=count;buttons();play('alert',2.8)}};
+ function delivery(o,t,a,b){
+   const u=cue(t,a,b);arc(o,[1.16,2.65,1.15],[.90,2.12,1.75],[-.82,1.55,1.31],[-.72,.84,.35],u);
+   o.rotation.set(rad(-24*(1-u)),rad(34*(1-u)),rad(16*Math.sin(Math.PI*u)));
+   o.scale.setScalar(lerp(.74,.12,cue(t,b-.30,b)));o.visible=t>=a&&t<b;return u;
+ }
+ drawScene=t=>{
+   let light,quiet,show=false,ring=0,slide=0,tilt=0;incoming.visible=routine.visible=finalMail.visible=false;
+   if(action==='intro'){
+     let a=delivery(incoming,t,.17,1.60),b0=delivery(routine,t,3.40,4.52),c=delivery(finalMail,t,5.88,7.25);
+     count=Number(a>=.999)+Number(b0>=.999)+Number(c>=.999);
+     mode=t>=2.92?'light':'dark';alertMode=t>=5.44?'silent':'important';light=mode==='light';quiet=alertMode==='silent';
+     show=t>=1.60&&t<2.92;ring=show?Math.sin((t-1.60)*23)*Math.pow(1-cue(t,1.60,2.90),1.3):0;
+     tilt=Math.sin(Math.PI*cue(t,2.65,3.36));slide=cue(t,5.0,5.65);buttons();
+     say(t<1.60?'A priority message arrives':t<2.92?'Important alert delivered':t<3.40?'Switch to daylight appearance':t<4.52?'A routine message arrives':t<5.0?'Routine mail. No alert.':t<5.88?'Silence the notification bell':t<7.25?'Silent mode still receives mail':'Mail received. No interruption.');
+   }else{
+     light=mode==='light'||mode==='system'&&matchMedia('(prefers-color-scheme: light)').matches;quiet=alertMode==='silent';
+     if(action==='alert'){
+       const u=delivery(finalMail,t,.65,1.91);
+       count=manualBase+Number(u>=.999);slide=lerp(fromAlert==='silent'?1:0,quiet?1:0,cue(t,0,.50));
+       show=u>=.999&&!quiet;ring=show?Math.sin((t-1.91)*24)*(1-cue(t,1.91,2.8)):0;
+       say(t<.65?(quiet?'Engage silent mode':'Release the notification bell'):u>=.999?(quiet?'Mail received silently':'Priority alert delivered'):'A new priority message');
+     }else{slide=quiet?1:0;tilt=Math.sin(Math.PI*cue(t,0,1.6));if(t<.65)light=fromMode==='light'||fromMode==='system'&&matchMedia('(prefers-color-scheme: light)').matches;say(mode==='system'?'Follow system appearance':mode==='light'?'Daylight appearance':'Midnight appearance')}
+   }
+   device.g.rotation.set(rad(-4*tilt),rad(-9+31*tilt),rad(-2+3*tilt));
+   b.body.rotation.z=ring*.32;b.clapper.rotation.z=-ring*.44;
+   mute.position.x=lerp(.74,.08,slide);slider.position.x=lerp(-.24,.24,slide);slider.material=slide>.5?mat.rose:mat.mint;
+   device.screen(light,count,show,quiet);
+ };
+ duration=8.0;
+}
 function pen(p){const g=group(p);const body=cylinder(g,.105,.108,2.1,mat.blue,0,0,0,32);cylinder(g,.107,.107,.12,mat.amber,0,-.88,0,32);cylinder(g,.105,.025,.32,mat.metal,0,-1.18,0,32);cylinder(g,.025,.008,.12,mat.deep,0,-1.38,0,16);cylinder(g,.11,.11,.16,mat.deep,0,1.03,0,32);rod(g,[.11,.94,.03],[.15,.24,.03],.026,mat.amber);return g}
-function setup5(){ground.position.y=-2.77;const base=tray(sceneRoot,-.45,-1.94,4.95,1.12,'YOUR MAILBOX');const e=envelope(sceneRoot,4.35,2.28);e.g.position.set(-.45,-.98,-.12);e.g.scale.setScalar(.91);const dev=phone(sceneRoot,2.57,4.70);dev.g.position.set(-.78,.16,-.12);dev.g.rotation.y=-.13;const note=paper(sceneRoot,1.84,2.55,'','', '#466ca5','blank');const p=pen(sceneRoot);p.scale.setScalar(.81);const ready=seal(sceneRoot,.28);ready.position.set(-2.13,1.35,.14);dev.screen(false,0,false,false,true);
+function setup5(){
+ ground.position.y=-2.76;
+ slab(sceneRoot,5.80,.28,1.95,.18,mat.dark,0,-2.47,.16,.055);
+ const dock=tray(sceneRoot,-.80,-1.77,3.30,1.23,'YOUR MAILBOX');
+ const e=envelope(sceneRoot,3.65,2.14);e.g.position.set(-.80,-.78,.17);
+ const dev=phone(sceneRoot,2.43,4.55);dev.screen(false,0,false,false,true);
+ // An angled writing rest supports the page and pen instead of leaving them floating.
+ const desk=group(sceneRoot,1.66,-1.12,-.16);
+ slab(desk,1.98,2.72,.18,.14,mat.deep,0,.50,0,.035);desk.rotation.z=rad(-8);desk.rotation.x=rad(-7);
+ slab(desk,1.75,.13,.35,.05,mat.edge,0,-.77,.16,.018);
+ slab(desk,1.64,.16,.70,.07,mat.deep,0,-1.12,.09,.025);for(const x of [-.65,.65])slab(desk,.15,.57,.28,.05,mat.edge,x,-.93,.02,.018);
+ const note=paper(sceneRoot,1.77,2.49,'','', '#466ca5','blank');
+ const p=pen(sceneRoot);p.scale.setScalar(.72);
+ const ready=seal(sceneRoot,.23);const line=slab(note,1.08,.016,.012,.004,mat.blue,-.02,-.68,.053,.003);line.scale.x=.001;
  resetState=()=>{opened=false;$('open').disabled=true;$('open').textContent='Open my mailbox'};
- drawScene=t=>{const a=cue(t,.12,1.5),b=cue(t,1.05,3.05),c=cue(t,3.05,4.8),d=cue(t,4.55,5.35);e.flap.rotation.x=lerp(-.35,2.46,a);e.g.position.y=lerp(-.98,-1.88,b);e.g.rotation.x=lerp(0,rad(-73),b);e.g.position.z=lerp(-.12,.47,b);dev.g.position.y=lerp(-2.12,.35,b);dev.g.position.z=lerp(-.26,.04,b);dev.g.scale.setScalar(lerp(.53,1,b));note.position.set(lerp(.05,1.74,c),lerp(-.58,.34,c),lerp(-.22,.38,c));note.rotation.z=rad(lerp(1,-9,c));note.rotation.y=rad(lerp(-10,-14,c));note.scale.setScalar(Math.max(.001,lerp(.48,1,c)));note.visible=c>.01;p.position.set(lerp(2.55,2.43,c),lerp(1.8,.38,c),.65);p.rotation.z=rad(lerp(-4,15,c));p.visible=c>.24;ready.scale.setScalar(Math.max(.001,d));ready.visible=d>.01;$('open').disabled=t<5.3;say(t<1.3?'Your own mailbox':t<3.05?'A fresh inbox, ready to use':t<4.8?'Write your first message':'Your inbox. Your terms.')};duration=5.8;}
+ drawScene=t=>{
+   const a=cue(t,.14,1.48),b=cue(t,1.15,3.08),c=cue(t,2.85,4.65),d=cue(t,4.40,5.48),write=cue(t,4.65,5.36);
+   e.flap.rotation.x=lerp(-.30,-3.02,a);e.g.position.set(-.80,lerp(-.78,-1.80,b),lerp(.17,.69,b));e.g.rotation.x=rad(lerp(0,-65,b));e.g.scale.setScalar(lerp(1,.89,b));
+   dev.g.visible=t>=1.12;dev.g.position.set(-.80,lerp(-1.48,.40,b),lerp(-.22,.04,b));dev.g.scale.setScalar(lerp(.38,1,b));dev.g.rotation.set(rad(lerp(-16,0,b)),rad(lerp(-28,-8,b)),0);
+   desk.visible=c>.01;desk.position.x=lerp(3.54,1.66,c);
+   note.visible=c>.01;arc(note,[3.55,.94,.42],[2.64,1.50,1.21],[1.66,.97,1.0],[1.66,-.62,.16],c);note.rotation.set(rad(lerp(-20,-7,c)),rad(lerp(-27,0,c)),rad(lerp(-25,-8,c)));note.scale.setScalar(lerp(.85,1,c));
+   p.visible=t>=3.55;arc(p,[2.94,2.12,1.22],[2.93,1.12,1.10],[2.12,.42,.72],[2.24,-.46,.42],cue(t,3.55,4.65));p.rotation.set(rad(lerp(-20,-7,c)),0,rad(lerp(-45,-10,c)));
+   p.position.x+=.20*Math.sin(Math.PI*write);p.position.y-=.23*write;
+   line.scale.x=Math.max(.001,write);line.position.x=-.02-.54*(1-write);
+   ready.visible=d>.01;ready.position.set(lerp(-2.55,-2.03,d),lerp(1.75,1.24,d),.35);ready.rotation.y=rad(lerp(-65,0,d));ready.scale.setScalar(Math.max(.001,d));
+   $('open').disabled=t<5.48;
+   say(t<1.45?'Open your own mailbox':t<3.08?'Your empty inbox is ready':t<4.65?'A place to write your first message':'Your inbox. Your terms.');
+ };
+ duration=6.1;
+}
 const setups=[setup1,setup2,setup3,setup4,setup5];try{setups[SCENE-1]()}catch(e){console.error('GrapMail scene initialization failed',e);renderer.dispose();if(envTarget)envTarget.dispose();fail();return}
-function positionCamera(t){const center=[.10,.04,.0,.02,.10][SCENE-1],a=lerp(.25,.36,cue(t,0,duration));const R=13;camera.position.set(Math.sin(a)*R,2.65+center,Math.cos(a)*R);camera.lookAt(0,center,0)}
+let cameraYaw=-.36,cameraStart=-.36;
+function positionCamera(t){const center=[.12,.04,.0,.02,.10][SCENE-1],u=cue(t,0,endTime||duration);cameraYaw=action==='intro'?lerp(-.36,.29,u):lerp(cameraStart,.29,u)+.16*Math.sin(Math.PI*u);const R=13;camera.position.set(Math.sin(cameraYaw)*R,3.1+center+.45*Math.sin(Math.PI*u),Math.cos(cameraYaw)*R);camera.lookAt(0,center,0)}
 function canRender(){return !disposed&&!contextLost&&hostActive&&!document.hidden&&sizedW>0&&sizedH>0}
 function render(t){if(disposed)return;clock=t;if(!canRender())return;drawScene(t);positionCamera(t);renderer.render(world,camera)}
 function fit(){if(disposed||contextLost)return;const vw=document.documentElement.clientWidth||window.innerWidth,vh=document.documentElement.clientHeight||window.innerHeight;if(!(vw>0&&vh>0))return;const w=Math.min(vw,vh*440/560,440);stage.style.width=w+'px';stage.style.height=w*560/440+'px';const W=view.clientWidth,H=view.clientHeight;if(!(W>0&&H>0)){sizedW=sizedH=0;return}if(!hostActive||document.hidden)return;const dpr=Math.min(devicePixelRatio||1,1.65);if(W!==sizedW||H!==sizedH||dpr!==sizedDpr){const aspect=W/H,half=Math.max(SCENE===4?3.35:3.42,3.40/aspect);camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();renderer.setPixelRatio(dpr);renderer.setSize(W,H,false);sizedW=W;sizedH=H;sizedDpr=dpr}render(clock)}
@@ -133,8 +308,8 @@ function fit(){if(disposed||contextLost)return;const vw=document.documentElement
 // frame, not on a hidden animation backlog or an unsolicited replay.
 function suspend(){cancelAnimationFrame(raf);raf=0;if(playing)clock=endTime;playing=false}
 function setHostActive(active){if(disposed)return;const next=!!active;window.__grapmailHostActive=next;if(next===hostActive)return;hostActive=next;if(next)fit();else suspend()}
-function play(kind='intro',seconds=duration,value=''){if(disposed||contextLost)return;cancelAnimationFrame(raf);action=kind;payload=value;endTime=seconds;playing=!still()&&hostActive&&!document.hidden;start=performance.now();last=0;if(!playing){render(seconds);return}render(0);function frame(now){if(disposed||contextLost||!hostActive||document.hidden){suspend();return}const t=Math.min(seconds,(now-start)/1000);if(now-last>=32||t>=seconds){last=now;render(t)}if(t<seconds)raf=requestAnimationFrame(frame);else{raf=0;playing=false}}raf=requestAnimationFrame(frame)}
-function reset(){if(disposed||contextLost)return;resetState();play('intro',duration)}replay.onclick=reset;
+function play(kind='intro',seconds=duration,value='',explicit=false){if(disposed||contextLost)return;cancelAnimationFrame(raf);cameraStart=cameraYaw;action=kind;payload=value;endTime=seconds;playing=(explicit||!still())&&hostActive&&!document.hidden;start=performance.now();last=0;if(!playing){render(seconds);return}render(0);function frame(now){if(disposed||contextLost||!hostActive||document.hidden){suspend();return}const t=Math.min(seconds,(now-start)/1000);if(now-last>=32||t>=seconds){last=now;render(t)}if(t<seconds)raf=requestAnimationFrame(frame);else{raf=0;playing=false}}raf=requestAnimationFrame(frame)}
+function reset(explicit=false){if(disposed||contextLost)return;resetState();play('intro',duration,'',explicit)}replay.onclick=()=>reset(true);
 const resize=()=>fit();if(window.ResizeObserver){resizeObserver=new ResizeObserver(resize);resizeObserver.observe(view)}window.addEventListener('resize',resize,{passive:true});
 const visibility=()=>{if(document.hidden)suspend();else fit()};document.addEventListener('visibilitychange',visibility);
 const calm=()=>{suspend();if(still())clock=endTime;fit()};if(mq.addEventListener)mq.addEventListener('change',calm);else if(mq.addListener)mq.addListener(calm);
@@ -144,7 +319,7 @@ renderer.domElement.addEventListener('webglcontextlost',lost);renderer.domElemen
 function dispose(){if(disposed)return;disposed=true;suspend();if(resizeObserver)resizeObserver.disconnect();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);if(mq.removeEventListener)mq.removeEventListener('change',calm);else if(mq.removeListener)mq.removeListener(calm);window.removeEventListener('pagehide',pagehide);window.removeEventListener('pageshow',pageshow);renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.domElement.removeEventListener('webglcontextrestored',restored);const geometries=new Set(),materials=new Set(Object.values(mat)),textures=new Set();world.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);if(m.map)textures.add(m.map)}}});textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());if(envTarget)envTarget.dispose();if(key.shadow)key.shadow.dispose();renderer.dispose();if(!contextLost)renderer.forceContextLoss();renderer.domElement.remove()}
 const pagehide=e=>{if(e.persisted)suspend();else dispose()},pageshow=e=>{if(e.persisted)fit()};window.addEventListener('pagehide',pagehide);window.addEventListener('pageshow',pageshow);
 // Deterministic review hook. The native app never invokes this.
-window.GrapMail3D={revision:T.REVISION,scene:SCENE,setHostActive,dispose,resize:fit,get active(){return hostActive},get contextLost(){return contextLost},seek(t){if(disposed||contextLost)return;suspend();render(Math.max(0,Math.min(duration,t)))},get time(){return clock},get duration(){return duration},get meshes(){let n=0;world.traverse(o=>{if(o.isMesh)n++});return n},get renderer(){return renderer.info.render},get webgl(){return renderer.capabilities.isWebGL2?2:1}};
+window.GrapMail3D={revision:T.REVISION,scene:SCENE,setHostActive,dispose,resize:fit,get active(){return hostActive},get contextLost(){return contextLost},seek(t){if(disposed||contextLost)return;suspend();render(Math.max(0,Math.min(endTime||duration,t)))},get actionDuration(){return endTime||duration},get playing(){return playing},get time(){return clock},get duration(){return duration},get meshes(){let n=0;world.traverse(o=>{if(o.isMesh)n++});return n},get renderer(){return renderer.info.render},get webgl(){return renderer.capabilities.isWebGL2?2:1}};
 say(captions[SCENE-1]);try{fit();reset()}catch(e){console.error('GrapMail 3D render failed',e);dispose();fail()}
 })();
 </script></body></html>
