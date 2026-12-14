@@ -1372,7 +1372,7 @@ fun GrapMailNav(
         // `onboarding-5`, one scene each, with the real pager state.
         if (snapshot.startsWith("onboarding-")) {
             val scene = snapshot.removePrefix("onboarding-").toIntOrNull() ?: 1
-            OnboardingScreen(onFinish = {}, initialScene = scene - 1)
+            OnboardingScreen(onFinish = {}, initialScene = scene - 1, testCapture = true)
             return
         }
         if (snapshot.startsWith("mail-") || snapshot.startsWith("account-") ||

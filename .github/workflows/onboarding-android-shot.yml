@@ -50,7 +50,7 @@ jobs:
           profile: pixel
           emulator-boot-timeout: 900
           disable-animations: false
-          emulator-options: -no-window -no-audio -no-boot-anim -skin 360x800 -no-hw -no-snapshot
+          emulator-options: -no-window -no-audio -no-boot-anim -skin 360x800 -gpu swiftshader -feature -Vulkan -no-snapshot
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             bash scripts/android-onboarding-render.sh "$RUNNER_TEMP/onboarding-pixels/bin/python"

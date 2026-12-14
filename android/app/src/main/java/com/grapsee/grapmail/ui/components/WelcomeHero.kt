@@ -96,6 +96,12 @@ internal fun BundledAnimation(
     interactive: Boolean = false,
     onOpenMailbox: (() -> Unit)? = null,
     still: Boolean = false,
+    /** Snapshot-host only: composite this WebView in software so screencap
+     *  captures it. On the CI emulator the opaque WebView presents through
+     *  a SurfaceFlinger hardware overlay that display capture drops - the
+     *  scene renders (draw calls, DOM caption) but frames show backdrop
+     *  only. Real launches never set this. */
+    testCapture: Boolean = false,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentOpenMailbox by rememberUpdatedState(onOpenMailbox)
@@ -165,6 +171,7 @@ internal fun BundledAnimation(
                     // gradient over it) and keeps the view on the ordinary,
                     // fully opaque compositing path.
                     setBackgroundColor(backdrop.toArgb())
+                    if (testCapture) setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
