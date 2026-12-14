@@ -83,6 +83,7 @@ struct OnboardingHeroView: UIViewRepresentable {
     let filename: String
     let onOpenMailbox: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onOpenMailbox: onOpenMailbox)
@@ -117,16 +118,38 @@ struct OnboardingHeroView: UIViewRepresentable {
 
         context.coordinator.lastLoadedFilename = filename
         context.coordinator.lastReducedMotion = reduceMotion
+        context.coordinator.isActive = scenePhase == .active
         context.coordinator.load(filename, into: webView, still: reduceMotion)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        if context.coordinator.lastLoadedFilename != filename || context.coordinator.lastReducedMotion != reduceMotion {
-            context.coordinator.lastLoadedFilename = filename
-            context.coordinator.lastReducedMotion = reduceMotion
-            context.coordinator.load(filename, into: uiView, still: reduceMotion)
+        let coordinator = context.coordinator
+        coordinator.onOpenMailbox = onOpenMailbox
+        let active = scenePhase == .active
+        if coordinator.lastLoadedFilename != filename || coordinator.lastReducedMotion != reduceMotion {
+            coordinator.lastLoadedFilename = filename
+            coordinator.lastReducedMotion = reduceMotion
+            coordinator.isActive = active
+            coordinator.recoveryAttempted = false
+            coordinator.needsReload = false
+            coordinator.load(filename, into: uiView, still: reduceMotion)
+        } else if active && coordinator.needsReload {
+            coordinator.isActive = true
+            coordinator.needsReload = false
+            coordinator.load(filename, into: uiView, still: reduceMotion)
+        } else if coordinator.isActive != active {
+            coordinator.isActive = active
+            coordinator.syncActivity(uiView)
         }
+    }
+
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        coordinator.isActive = false
+        uiView.evaluateJavaScript("if(window.GrapMail3D) window.GrapMail3D.dispose();", completionHandler: nil)
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "grapmail")
+        uiView.navigationDelegate = nil
+        uiView.stopLoading()
     }
 
     /// The scenes are authored as standalone full-viewport animations and paint
@@ -146,6 +169,7 @@ struct OnboardingHeroView: UIViewRepresentable {
 
     static let fitScript = """
     (function () {
+      if (window.__gmFitViewport) { window.__gmFitViewport(); return; }
       var html = document.documentElement;
       function fit() {
         var h = window.innerHeight || html.clientHeight || 0;
@@ -154,6 +178,7 @@ struct OnboardingHeroView: UIViewRepresentable {
         document.body.style.height = h + 'px';
         return true;
       }
+      window.__gmFitViewport = fit;
       var frames = 0;
       (function settle() {
         fit();
@@ -167,7 +192,11 @@ struct OnboardingHeroView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var lastLoadedFilename: String = ""
         var lastReducedMotion = false
-        let onOpenMailbox: () -> Void
+        var isActive = true
+        var recoveryAttempted = false
+        var needsReload = false
+        private var mailboxOpened = false
+        var onOpenMailbox: () -> Void
 
         init(onOpenMailbox: @escaping () -> Void) {
             self.onOpenMailbox = onOpenMailbox
@@ -178,6 +207,7 @@ struct OnboardingHeroView: UIViewRepresentable {
         /// in place before the first layout — the same delivery the bundled
         /// welcome animation uses.
         func load(_ name: String, into webView: WKWebView, still: Bool) {
+            mailboxOpened = false
             guard
                 let url = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "onboarding")
                     ?? Bundle.main.url(forResource: name, withExtension: "html"),
@@ -190,7 +220,8 @@ struct OnboardingHeroView: UIViewRepresentable {
                 let stillStyle = still ? """
                 <style id="native-host-still">*,*::before,*::after{animation:none!important;transition:none!important}</style>
                 """ : ""
-                html = html.replacingCharacters(in: headEnd, with: OnboardingHeroView.hostBackgroundScript + stillStyle + "</head>")
+                let activeScript = "<script>window.__grapmailHostActive=\(isActive ? "true" : "false");</script>"
+                html = html.replacingCharacters(in: headEnd, with: OnboardingHeroView.hostBackgroundScript + stillStyle + activeScript + "</head>")
             }
             if let bodyEnd = html.range(of: "</body>") {
                 html = html.replacingCharacters(in: bodyEnd, with: "<script>\(OnboardingHeroView.fitScript)</script></body>")
@@ -201,14 +232,15 @@ struct OnboardingHeroView: UIViewRepresentable {
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "grapmail" else { return }
-            // The scene posts `{type:'grapmail:open-mailbox'}`; anything else the
-            // artwork may announce is not a host action yet, so it is ignored
-            // rather than guessed at.
-            if let body = message.body as? [String: Any],
-               let type = body["type"] as? String,
-               type.contains("open-mailbox") {
-                DispatchQueue.main.async { self.onOpenMailbox() }
+            guard message.name == "grapmail", message.frameInfo.isMainFrame,
+                  lastLoadedFilename == "onboarding_scene_5", isActive, !mailboxOpened,
+                  let body = message.body as? [String: Any],
+                  body["type"] as? String == "grapmail:open-mailbox",
+                  body["scene"] as? Int == 5 else { return }
+            mailboxOpened = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isActive, self.lastLoadedFilename == "onboarding_scene_5" else { return }
+                self.onOpenMailbox()
             }
         }
 
@@ -217,6 +249,27 @@ struct OnboardingHeroView: UIViewRepresentable {
             // script already retried, this catches the case where the view was
             // still 0-sized then.
             webView.evaluateJavaScript(OnboardingHeroView.fitScript, completionHandler: nil)
+            syncActivity(webView)
+        }
+
+        func syncActivity(_ webView: WKWebView) {
+            let value = isActive ? "true" : "false"
+            webView.evaluateJavaScript(
+                "window.__grapmailHostActive=\(value); if(window.GrapMail3D) window.GrapMail3D.setHostActive(\(value));",
+                completionHandler: nil
+            )
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            // A killed WebContent process is different from a recoverable GL
+            // context loss. Reload once, not an unbounded crash/reload loop.
+            guard !recoveryAttempted else { return }
+            recoveryAttempted = true
+            if isActive {
+                load(lastLoadedFilename, into: webView, still: lastReducedMotion)
+            } else {
+                needsReload = true
+            }
         }
 
         func webView(
@@ -225,14 +278,11 @@ struct OnboardingHeroView: UIViewRepresentable {
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
             let url = navigationAction.request.url
-            if let scheme = url?.scheme, scheme == "grapmail" {
-                decisionHandler(.cancel)
-                DispatchQueue.main.async { self.onOpenMailbox() }
-                return
-            }
-            // The scene is a picture, not a browser: only the initial load is
-            // allowed, and every other navigation is refused.
-            if navigationAction.navigationType == .other, url?.isFileURL == true {
+            // The final button uses the exact script-message bridge. Do not
+            // interpret arbitrary custom-scheme navigations as account actions.
+            if navigationAction.navigationType == .other,
+               navigationAction.targetFrame?.isMainFrame == true,
+               url?.isFileURL == true || url?.absoluteString == "about:blank" {
                 decisionHandler(.allow)
             } else {
                 decisionHandler(.cancel)

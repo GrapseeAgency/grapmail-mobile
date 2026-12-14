@@ -8,12 +8,13 @@ name: Onboarding scenes screenshot (iOS)
 on:
   workflow_dispatch:
   push:
-    branches: ["welcome-living-mailbox", "codex/**", "feat/**"]
+    branches: ["main", "welcome-living-mailbox", "codex/**", "feat/**"]
     paths:
       - ".github/workflows/onboarding-ios-shot.yml"
       - "ios/GrapMail/OnboardingViews.swift"
       - "ios/GrapMail/RootView.swift"
       - "ios/GrapMail/onboarding/**"
+      - "scripts/check-onboarding-pixels.py"
 
 concurrency:
   group: onboarding-ios-shot-${{ github.ref }}
@@ -61,6 +62,11 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "Using simulator $LINE"
 
+      - name: Install image validation tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/onboarding-pixels"
+          "$RUNNER_TEMP/onboarding-pixels/bin/python" -m pip install pillow==11.1.0
+
       - name: Boot, install, launch each scene, photograph
         run: |
           set -euo pipefail
@@ -100,7 +106,8 @@ jobs:
             shasum "$OUT"/*.png
             exit 1
           fi
-          echo "PASS: five distinct frames"
+          "$RUNNER_TEMP/onboarding-pixels/bin/python" scripts/check-onboarding-pixels.py "$OUT"
+          echo "PASS: five distinct, painted illustration crops"
           ls -la "$OUT"
 
       - name: Upload the evidence

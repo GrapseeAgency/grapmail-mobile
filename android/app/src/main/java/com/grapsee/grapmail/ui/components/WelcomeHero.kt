@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.graphics.ColorUtils
 import java.io.ByteArrayInputStream
 
 /**
@@ -96,6 +98,8 @@ internal fun BundledAnimation(
     still: Boolean = false,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val currentOpenMailbox by rememberUpdatedState(onOpenMailbox)
+    val isOnboardingFilm = asset.startsWith("onboarding/")
     // A holder, not state: this must not key the effect below. Keying it made
     // the first effect's dispose clear the state, which recomposed, disposed the
     // effect that owned the WebView, and destroyed the view one frame after it
@@ -125,7 +129,8 @@ internal fun BundledAnimation(
                     .use { themeAnimationHtml(it.readText(), accent) }
                     .let { document ->
                         val background = (backdrop.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0')
-                        val style = "<style>:root { --grapmail-native-background: #$background; color-scheme: only light; }</style>"
+                        val caption = if (ColorUtils.calculateLuminance(backdrop.toArgb()) > 0.45) "#34435d" else "#c7d9f4"
+                        val style = "<style>:root { --grapmail-native-background: #$background; --grapmail-host-caption: $caption; color-scheme: only light; }</style>"
                         val stillStyle = if (still) STILL_STYLE else ""
                         val themed = document.replaceFirst("</head>", "$style$stillStyle</head>")
                         // Reduced motion: never start the scripted tour. The page
@@ -172,12 +177,22 @@ internal fun BundledAnimation(
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     }
 
-                    if (onOpenMailbox != null) {
+                    if (asset == "onboarding/onboarding_scene_5.html" && onOpenMailbox != null) {
+                        val sourceView = this
+                        var mailboxOpened = false
                         addJavascriptInterface(object {
                             @JavascriptInterface
                             fun postMessage(message: String) {
-                                if (runCatching { org.json.JSONObject(message).optString("type") }.getOrNull()
-                                    == "grapmail:open-mailbox") post { onOpenMailbox() }
+                                val payload = runCatching { org.json.JSONObject(message) }.getOrNull() ?: return
+                                if (payload.optString("type") != "grapmail:open-mailbox" ||
+                                    payload.optInt("scene", -1) != 5) return
+                                sourceView.post {
+                                    if (holder[0] === sourceView && !mailboxOpened &&
+                                        lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                                        mailboxOpened = true
+                                        currentOpenMailbox?.invoke()
+                                    }
+                                }
                             }
                         }, "ReactNativeWebView")
                     }
@@ -198,6 +213,13 @@ internal fun BundledAnimation(
                     }
 
                     webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            super.onPageFinished(view, url)
+                            if (isOnboardingFilm && holder[0] === view) {
+                                view.setFilmActive(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+                            }
+                        }
+
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
                             request: WebResourceRequest?,
@@ -223,8 +245,14 @@ internal fun BundledAnimation(
                         }
                     }
 
-                    loadDataWithBaseURL(ASSET_BASE, html, "text/html", "UTF-8", null)
                     holder[0] = this
+                    val active = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                    val initialHtml = if (isOnboardingFilm) html.replaceFirst(
+                        "</head>",
+                        "<script>window.__grapmailHostActive=$active;</script></head>",
+                    ) else html
+                    loadDataWithBaseURL(ASSET_BASE, initialHtml, "text/html", "UTF-8", null)
+                    if (!active) onPause()
                 }
             },
             onRelease = { view ->
@@ -243,8 +271,14 @@ internal fun BundledAnimation(
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> holder[0]?.onResume()
-                Lifecycle.Event.ON_PAUSE -> holder[0]?.onPause()
+                Lifecycle.Event.ON_RESUME -> holder[0]?.let {
+                    it.onResume()
+                    if (isOnboardingFilm) it.setFilmActive(true)
+                }
+                Lifecycle.Event.ON_PAUSE -> holder[0]?.let {
+                    if (isOnboardingFilm) it.setFilmActive(false)
+                    it.onPause()
+                }
                 else -> Unit
             }
         }
@@ -253,6 +287,14 @@ internal fun BundledAnimation(
             lifecycle.removeObserver(observer)
         }
     }
+}
+
+// A per-view pause, never pauseTimers(), which would pause unrelated WebViews.
+private fun WebView.setFilmActive(active: Boolean) {
+    evaluateJavascript(
+        "window.__grapmailHostActive=$active; if(window.GrapMail3D) window.GrapMail3D.setHostActive($active);",
+        null,
+    )
 }
 
 private const val ASSET_BASE = "file:///android_asset/"

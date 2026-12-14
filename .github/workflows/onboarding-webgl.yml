@@ -1,0 +1,42 @@
+name: Onboarding WebGL regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Onboarding_Scenes/**'
+      - 'android/app/src/main/assets/onboarding/**'
+      - 'ios/GrapMail/onboarding/**'
+      - 'scripts/verify-threejs-onboarding.py'
+      - '.github/workflows/onboarding-webgl.yml'
+  pull_request:
+    paths:
+      - 'Onboarding_Scenes/**'
+      - 'android/app/src/main/assets/onboarding/**'
+      - 'ios/GrapMail/onboarding/**'
+      - 'scripts/verify-threejs-onboarding.py'
+      - '.github/workflows/onboarding-webgl.yml'
+permissions:
+  contents: read
+concurrency:
+  group: onboarding-webgl-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned review tools
+        run: python -m pip install playwright==1.51.0 pillow==11.1.0
+      - name: Verify offline WebGL, context recovery, and five scenes
+        run: python scripts/verify-threejs-onboarding.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: onboarding-webgl-evidence
+          path: onboarding-webgl/
+          if-no-files-found: warn
