@@ -20,5 +20,5 @@
       the authority: only Google's push infrastructure can reach the app's
       non-exported messaging service.
     -->
-    <string name="notification_authority_public_key" translatable="false">unconfigured</string>
+    <string name="notification_authority_public_key" translatable="false">MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeD/hGAdhWxJZptM/Sr3H2aSLj4KyeW3f7qCIq9bwyFsZiyS2CbXavac2pulPiYw6+Lb0QI3njFynXGbAEfB7ug==</string>
 </resources>
