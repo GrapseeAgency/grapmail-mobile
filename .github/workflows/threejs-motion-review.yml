@@ -1,0 +1,29 @@
+name: Three.js motion rebuild visual review
+on:
+  push:
+    branches: [preview/threejs-motion-rebuild-20261214]
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0 pillow==11.1.0
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: python scripts/review-threejs-motion.py ${{ matrix.scene }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grapmail-motion-scene-${{ matrix.scene }}
+          path: recordings/
+          if-no-files-found: warn
+          retention-days: 7
