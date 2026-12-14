@@ -58,5 +58,7 @@ jobs:
         if: always()
         with:
           name: onboarding-shots-android
-          path: screenshots-release/*.png
+          path: |
+            screenshots-release/*.png
+            screenshots-release/*.txt
           if-no-files-found: warn

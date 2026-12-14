@@ -508,7 +508,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: grapmail-onboarding-diagnostics
-          path: screenshots-release/*.png
+          path: |
+            screenshots-release/*.png
+            screenshots-release/*.txt
           if-no-files-found: ignore
 
       - name: Upload verified release artifacts

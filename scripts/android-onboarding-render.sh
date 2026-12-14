@@ -8,6 +8,8 @@ adb shell wm density 160
 adb shell cmd uimode night yes
 adb shell 'settings put secure theme_customization_overlay_packages "{\"android.theme.customization.system_palette\":\"e5c500\",\"android.theme.customization.theme_style\":\"VIBRANT\",\"android.theme.customization.color_source\":\"preset\"}"'
 mkdir -p screenshots-release
+# Fresh log buffer for this walk; dumped to the diagnostics artifact on failure.
+adb logcat -c || true
 
 for scene in {1..5}; do
     adb shell am force-stop "$package"
@@ -49,6 +51,11 @@ PY
     done
     if ! "$painted"; then
         echo "::error::No usable frame passed the artwork and system accent check for onboarding scene $scene"
+        # Why is the WebGL canvas empty? The filtered logcat (JS console on
+        # debuggable builds, Chromium/EGL/GPU errors everywhere) is the
+        # difference between guessing and knowing - keep it with the frames.
+        adb logcat -d -v brief 2>/dev/null | grep -E "chromium|CONSOLE|WebGL|EGL|GLES|gpu|GPU|AndroidRuntime|cr_|viz|OpenGLRenderer|hwui|BufferQueue|GrapMail" > "screenshots-release/logcat-scene$scene.txt" || true
+        tail -n 100 "screenshots-release/logcat-scene$scene.txt" || true
         exit 1
     fi
 done
