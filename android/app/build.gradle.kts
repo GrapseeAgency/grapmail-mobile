@@ -53,7 +53,7 @@ android {
         // first Play upload used versionCode 1.
         //
         // Keep the public version aligned with iOS and increment the Play build number.
-        versionCode = 7
+        versionCode = 8
         versionName = "0.0.1"
         // Real account API â€” same contract the website uses.
         buildConfigField("String", "API_BASE", "\"https://grapsee.com/api\"")
