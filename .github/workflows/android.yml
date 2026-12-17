@@ -440,8 +440,8 @@ jobs:
             echo "::error::This release must use tag v$WANT"
             exit 1
           fi
-          grep -q "versionCode='6'" /tmp/badging.txt \
-            || { echo "::error::APK versionCode is not 6"; exit 1; }
+          grep -q "versionCode='7'" /tmp/badging.txt \
+            || { echo "::error::APK versionCode is not 7"; exit 1; }
           grep -q "versionName='$WANT'" /tmp/badging.txt \
             || { echo "::error::APK versionName is not $WANT — the tag and the build disagree"; exit 1; }
           if "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -Ew "debuggable"; then
