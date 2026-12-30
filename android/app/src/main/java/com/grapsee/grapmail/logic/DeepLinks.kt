@@ -50,6 +50,7 @@ object DeepLinks {
     sealed interface Link {
         data class Thread(val threadId: String) : Link
         data class Message(val messageId: String) : Link
+        data class SignIn(val sessionId: String) : Link
         data object Scheduled : Link
         /** The mailbox home on the Inbox: the graph pops to HOME, clears the
          *  two-pane reader and any multi-select, and switches the folder.
@@ -70,6 +71,21 @@ object DeepLinks {
 
     private val UUID_RE =
         Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    private val SESSION_RE = Regex("^gns_[A-Za-z0-9_-]{20,128}$")
+
+    fun signInSession(raw: String?): String? = raw?.takeIf { SESSION_RE.matches(it) }
+
+    /** JVM-testable sign-in parse: custom scheme or the verified HTTPS path. */
+    fun signInLink(scheme: String?, host: String?, pathSegments: List<String>, session: String?): Link.SignIn? {
+        val id = signInSession(session) ?: return null
+        val schemeName = scheme?.lowercase()
+        val hostName = host?.lowercase()
+        if (schemeName == SCHEME && hostName == "signin" && pathSegments.isEmpty()) return Link.SignIn(id)
+        if (schemeName == "https" && hostName == WEB_HOST && pathSegments == listOf("oauth", "native", "signin")) {
+            return Link.SignIn(id)
+        }
+        return null
+    }
 
     /** A deliberately plain address check: one @, no whitespace, no characters
      *  that would let a link smuggle a second recipient or a header, a dot in
@@ -114,6 +130,7 @@ object DeepLinks {
             // Exactly `grapmail://inbox` (a trailing slash adds nothing); a path
             // under it is not a place this app has.
             "inbox" -> if (segments.isEmpty()) Link.Inbox else null
+            "signin" -> signInLink(SCHEME, "signin", segments, uri.getQueryParameter("session"))
             "compose" -> {
                 if (segments.isNotEmpty()) return null
                 val to = runCatching { uri.getQueryParameter("to") }.getOrNull()
@@ -133,6 +150,7 @@ object DeepLinks {
         if (uri.host?.lowercase() != WEB_HOST) return null
         if (uri.port != -1 || uri.userInfo != null) return null
         val segments = uri.pathSegments.orEmpty()
+        signInLink("https", uri.host, segments, uri.getQueryParameter("session"))?.let { return it }
         if (segments.size != 3 || segments[0] != "mail" || segments[1] != "thread") return null
         return mailId(segments[2])?.let { Link.Thread(it) }
     }

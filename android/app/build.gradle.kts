@@ -236,6 +236,7 @@ dependencies {
     // tapping the icon and the first composed frame is the system's blank
     // default â€” the smallest form of "this is not a native app".
     implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("com.android.installreferrer:installreferrer:2.2")
 
     // The new-mail poll. WorkManager is Android's answer to "do this again
     // later even if the app is closed", it enforces a real minimum interval,

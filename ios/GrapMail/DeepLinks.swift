@@ -52,6 +52,7 @@ enum DeepLink: Equatable {
     case inbox
     /// `recipient` is "" for a blank composer.
     case compose(recipient: String)
+    case signIn(sessionId: String)
 
     static let scheme = "grapmail"
 
@@ -76,6 +77,11 @@ enum DeepLink: Equatable {
     }
 
     /// The canonical, lowercased mail id, or nil for anything else.
+    static func signInSession(_ raw: String?) -> String? {
+        guard let raw, raw.range(of: "^gns_[A-Za-z0-9_-]{20,128}$", options: .regularExpression) != nil else { return nil }
+        return raw
+    }
+
     static func mailId(_ raw: String?) -> String? {
         guard let raw,
               raw.range(of: "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
@@ -118,6 +124,11 @@ enum DeepLink: Equatable {
             // Exactly `grapmail://inbox` (a trailing slash adds nothing); a
             // path under it is not a place this app has.
             return parts.isEmpty ? .inbox : nil
+        case "signin"?:
+            guard parts.isEmpty else { return nil }
+            let session = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "session" })?.value
+            return signInSession(session).map { .signIn(sessionId: $0) }
         case "compose"?:
             guard parts.isEmpty else { return nil }
             let to = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -139,6 +150,11 @@ enum DeepLink: Equatable {
     private static func web(_ url: URL) -> DeepLink? {
         guard url.host?.lowercased() == DeepLink.webHost, url.port == nil, url.user == nil else { return nil }
         let parts = segments(url)
+        if parts == ["oauth", "native", "signin"] {
+            let session = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "session" })?.value
+            return signInSession(session).map { .signIn(sessionId: $0) }
+        }
         guard parts.count == 3, parts[0] == "mail", parts[1] == "thread",
               let id = mailId(parts[2]) else { return nil }
         return .thread(id: id)

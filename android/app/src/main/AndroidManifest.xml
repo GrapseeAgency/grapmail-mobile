@@ -99,6 +99,7 @@
                 <!-- No pathPrefix here: path attributes merge across every <data> of this
                      filter and would restrict thread/message/... too. ProviderOAuth.isCallback checks /callback. -->
                 <data android:scheme="grapmail" android:host="providers" />
+                <data android:scheme="grapmail" android:host="signin" />
             </intent-filter>
             <!--
                 The web form of a thread link: https://grapsee.com/mail/thread/<id>.
@@ -120,6 +121,10 @@
                     android:scheme="https"
                     android:host="grapsee.com"
                     android:pathPrefix="/mail/thread/" />
+                <data
+                    android:scheme="https"
+                    android:host="grapsee.com"
+                    android:pathPrefix="/oauth/native/signin" />
             </intent-filter>
             <!--
                 Another app's "send email" (SENDTO) and a tapped mailto: link

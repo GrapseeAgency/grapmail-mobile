@@ -180,6 +180,8 @@ struct RootView: View {
     /// It replaces the widget's old `pendingScheduled` flag: grapmail://scheduled
     /// is one of the links now, parked and opened by the same rule.
     @State private var pendingLink: DeepLink?
+    @State private var signInSession: String?
+    @State private var signInParkedForMailbox = false
     @State private var restoredSession = false
     @State private var renewingSession = false
     /// The ten codes live in SecurityFlow.backupCodes, not a view @State, so
@@ -254,6 +256,20 @@ struct RootView: View {
             // and a photograph set that contradicts itself screen by screen.
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
+            // Overlay sits under the lock, matching the mailbox: the lock cover
+            // is applied last so it stays in front of every sensitive surface.
+            .overlay {
+                if let sessionId = signInSession, !signInParkedForMailbox, !appLock.locked {
+                    SignInWithGrapseeOverlay(
+                        sessionId: sessionId,
+                        onClose: {
+                            signInSession = nil
+                            signInParkedForMailbox = false
+                        },
+                        onNeedSignIn: { signInParkedForMailbox = true }
+                    )
+                }
+            }
             // -- App lock: one cover over the whole signed-in stack (AppLock.swift).
             // Scene changes arm it; a cold launch checks once the first frame exists.
             .overlay {
@@ -416,6 +432,12 @@ struct RootView: View {
     /// instant before the cover goes up and load (and mark itself read)
     /// behind it. Already active means the scene hook has decided.
     private func receive(_ link: DeepLink) {
+        if case let .signIn(sessionId) = link {
+            signInSession = sessionId
+            signInParkedForMailbox = false
+            if scenePhase != .active { appLock.checkOnActive() }
+            return
+        }
         pendingLink = link
         if scenePhase != .active { appLock.checkOnActive() }
         openPendingLink()
@@ -450,6 +472,8 @@ struct RootView: View {
             // The composer's existing prefilled-recipient slot -- the same one
             // the contact screen's "Write" fills. Nothing else is carried.
             path.append(.mailCompose(reply: "", mode: "reply", recipient: recipient))
+        case let .signIn(sessionId):
+            signInSession = sessionId
         case .inbox:
             // The widget's unread count: the mailbox home (the line above has
             // already popped everything pushed over it), on the Inbox, with
@@ -1169,6 +1193,7 @@ struct RootView: View {
         // who just proved the account is theirs gets the thread they tapped
         // (still behind the app lock's rule -- openPendingLink checks it).
         openPendingLink()
+        signInParkedForMailbox = false
     }
 
     private func showRemainingAccount(or fallback: [Route]) {

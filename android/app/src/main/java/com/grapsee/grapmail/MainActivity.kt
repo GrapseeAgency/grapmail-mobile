@@ -151,6 +151,8 @@ internal class GrapMailLaunchRequests : androidx.lifecycle.ViewModel() {
     val security = mutableStateOf(false)
     val notification = mutableStateOf<com.grapsee.grapmail.logic.Notifications.MailTarget?>(null)
     val link = mutableStateOf<com.grapsee.grapmail.logic.DeepLinks.Link?>(null)
+    val signInSession = mutableStateOf<String?>(null)
+    val signInParkedForMailbox = mutableStateOf(false)
     val inbox = mutableStateOf(false)
     /** A campaign notification's requested screen, by its wire name. */
     val screen = mutableStateOf<String?>(null)
@@ -162,6 +164,8 @@ internal class GrapMailLaunchRequests : androidx.lifecycle.ViewModel() {
         security.value = false
         notification.value = null
         link.value = null
+        signInSession.value = null
+        signInParkedForMailbox.value = false
         inbox.value = false
         screen.value = null
     }
@@ -202,6 +206,8 @@ class MainActivity : FragmentActivity() {
      *  is opened by the graph only once a session exists and the app lock's
      *  door is open, and cleared the moment it is opened. */
     private val deepLinkRequest get() = launchRequests.link
+    private val signInSessionRequest get() = launchRequests.signInSession
+    private val signInParkedForMailbox get() = launchRequests.signInParkedForMailbox
     /** An official notification's "open this screen" request, parked like the
      *  shortcuts: it is answered only once a session exists. */
     private val openScreenRequest get() = launchRequests.screen
@@ -235,6 +241,10 @@ class MainActivity : FragmentActivity() {
         }
         lifecycleScope.launch {
             com.grapsee.grapmail.logic.AppUpdate.checkOnOpen(this@MainActivity)
+        }
+        lifecycleScope.launch {
+            val session = com.grapsee.grapmail.logic.SignInWithGrapsee.installReferrerSession(this@MainActivity)
+            if (session != null && signInSessionRequest.value == null) signInSessionRequest.value = session
         }
         // The server's configuration: minimum build, paused features, notice.
         com.grapsee.grapmail.logic.RemoteConfig.loadCached(this)
@@ -319,6 +329,11 @@ class MainActivity : FragmentActivity() {
                             onDeepLinkConsumed = { deepLinkRequest.value = null },
                             openScreen = openScreenRequest.value,
                             onOpenScreenConsumed = { openScreenRequest.value = null },
+                            onMailboxSignedIn = { signInParkedForMailbox.value = false },
+                            onSignInSession = { sessionId ->
+                                signInSessionRequest.value = sessionId
+                                signInParkedForMailbox.value = false
+                            },
                         )
 
                         // The Play-driven update overlay: drawn above whatever
@@ -345,6 +360,20 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
+                // Overlay sits under the lock: the mailbox lock is the last
+                // child and covers every sensitive surface, including this one.
+                if (!signInParkedForMailbox.value) {
+                    signInSessionRequest.value?.let { sessionId ->
+                        com.grapsee.grapmail.ui.screens.account.SignInWithGrapseeOverlay(
+                            sessionId = sessionId,
+                            onClose = {
+                                signInSessionRequest.value = null
+                                signInParkedForMailbox.value = false
+                            },
+                            onNeedSignIn = { signInParkedForMailbox.value = true },
+                        )
+                    }
+                }
                 // The app lock's door — the last child of the root box, so it
                 // draws above everything and covers the whole window. It emits
                 // nothing when the preference is off; while it is closed it
@@ -487,6 +516,12 @@ class MainActivity : FragmentActivity() {
         if (com.grapsee.grapmail.logic.ProviderOAuth.capture(intent)) { intent.data = null; return }
         if (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val link = com.grapsee.grapmail.logic.DeepLinks.parse(intent) ?: return
+        if (link is com.grapsee.grapmail.logic.DeepLinks.Link.SignIn) {
+            signInSessionRequest.value = link.sessionId
+            intent.action = null
+            intent.data = null
+            return
+        }
         deepLinkRequest.value = link
         intent.action = null
         intent.data = null
@@ -708,6 +743,8 @@ fun GrapMailNav(
     onOpenScreenConsumed: () -> Unit = {},
     launcherInbox: Boolean = false,
     onLauncherInboxConsumed: () -> Unit = {},
+    onMailboxSignedIn: () -> Unit = {},
+    onSignInSession: (String) -> Unit = {},
 ) {
     val nav = rememberNavController()
     LaunchedEffect(nav) {
@@ -900,6 +937,7 @@ fun GrapMailNav(
             // The composer already takes a prefilled recipient (the contact
             // screen's "Write" uses the same slot); nothing else is carried.
             is com.grapsee.grapmail.logic.DeepLinks.Link.Compose -> nav.navigate(Routes.mailCompose("", "reply", link.to))
+            is com.grapsee.grapmail.logic.DeepLinks.Link.SignIn -> onSignInSession(link.sessionId)
         }
     }
 
@@ -958,6 +996,7 @@ fun GrapMailNav(
             onDeepLinkConsumed()
             openDeepLink(deepLink)
         }
+        onMailboxSignedIn()
     }
 
     // Sign-out and deletion share the same teardown: the push registration is
