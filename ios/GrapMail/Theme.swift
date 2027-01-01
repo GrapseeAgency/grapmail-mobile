@@ -173,6 +173,8 @@ enum GM {
     static let errorFill             = color(light: 0xD92D2D, dark: 0xD92D2D)
     /// Error banners, `passwordChangeRequired` banner.
     static let errorContainer        = color(light: 0xFDECEC, dark: 0x3B1A1A)
+    /// Error text color on an `errorContainer` background.
+    static let onErrorContainer      = color(light: 0xD92D2D, dark: 0xF87171)
     /// Alias of `warnChipBg`.
     static let warningContainer      = warnChipBg
     /// There is no separate info colour (§1.5): it is `primaryText`.

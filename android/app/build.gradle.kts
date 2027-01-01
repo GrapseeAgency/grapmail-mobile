@@ -55,8 +55,12 @@ android {
         // Keep the public version aligned with iOS and increment the Play build number.
         versionCode = 8
         versionName = "0.0.1"
-        // Real account API â€” same contract the website uses.
-        buildConfigField("String", "API_BASE", "\"https://grapsee.com/api\"")
+        // Real account API — same contract the website uses.
+        // Override for local/staging APKs with `-PgrapmailApiBase=http://10.0.2.2:5000/api` or `GRAPMAIL_API_BASE`.
+        val apiBase = (System.getenv("GRAPMAIL_API_BASE")?.takeIf { it.isNotBlank() }
+            ?: project.findProperty("grapmailApiBase")?.toString()?.takeIf { it.isNotBlank() }
+            ?: "https://grapsee.com/api").replace("\"", "").trimEnd('/')
+        buildConfigField("String", "API_BASE", "\"$apiBase\"")
         // Emulator-walk test token for human verification, sourced from the
         // GRAPMAIL_HUMAN_VERIFICATION_TEST_TOKEN environment variable (CI sets
         // it from the ANDROID_HUMAN_VERIFICATION_TEST_TOKEN repository secret)

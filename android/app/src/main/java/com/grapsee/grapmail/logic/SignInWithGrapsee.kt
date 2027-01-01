@@ -17,15 +17,27 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import kotlin.coroutines.resume
 
+data class NativeSignInScope(
+    val name: String,
+    val description: String,
+    val sensitivity: String = "basic",
+)
+
 data class NativeSignInRequest(
     val sessionId: String,
     val clientName: String,
-    val scopes: List<String>,
+    val clientVerified: Boolean,
+    val logoUri: String?,
+    val policyUri: String?,
+    val tosUri: String?,
+    val scopes: List<NativeSignInScope>,
     val redirectUri: String,
+    val redirectHost: String,
     val status: String,
 )
 
@@ -41,6 +53,31 @@ object SignInWithGrapsee {
     private fun parseBody(raw: String): JSONObject =
         runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
 
+    private fun safeHttps(raw: String?): String? {
+        val v = raw?.trim().orEmpty()
+        if (v.isEmpty()) return null
+        val uri = runCatching { URI(v) }.getOrNull() ?: return null
+        return if (uri.scheme?.equals("https", ignoreCase = true) == true) v else null
+    }
+
+    private fun hostOrScheme(redirectUri: String): String {
+        val uri = runCatching { URI(redirectUri) }.getOrNull() ?: return ""
+        return uri.host?.takeIf { it.isNotBlank() } ?: uri.scheme.orEmpty()
+    }
+
+    private fun fallbackScopeDescription(name: String): String = when (name) {
+        "openid" -> "Confirm which Grapsee account you are using."
+        "profile" -> "Your name and profile picture."
+        "email" -> "Your email address and whether it is verified."
+        "offline_access" -> "Stay connected after you close the app."
+        "mail.readonly" -> "Read your GrapMail messages."
+        "mail.modify" -> "Read and organize your GrapMail messages."
+        "mail.send" -> "Send mail from your GrapMail address."
+        "grapmail" -> "Your GrapMail address."
+        "premium" -> "Your plan and account type."
+        else -> name
+    }
+
     suspend fun load(sessionId: String): NativeSignInRequest = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url("/oauth/native/sessions/$sessionId")).get().build()
         client.newCall(request).execute().use { response ->
@@ -48,14 +85,41 @@ object SignInWithGrapsee {
             if (!response.isSuccessful) {
                 throw IllegalStateException(body.optString("error_description", "This sign-in session is not available."))
             }
-            val scopes = body.optJSONArray("scopes")
+            val clientObj = body.optJSONObject("client")
+            val detailsArr = body.optJSONArray("scope_details")
+            val scopeNames = body.optJSONArray("scopes")
+            val parsedScopes = buildList {
+                if (detailsArr != null && detailsArr.length() > 0) {
+                    for (i in 0 until detailsArr.length()) {
+                        val item = detailsArr.optJSONObject(i) ?: continue
+                        val name = item.optString("name")
+                        if (name.isBlank()) continue
+                        add(
+                            NativeSignInScope(
+                                name = name,
+                                description = item.optString("description").ifBlank { fallbackScopeDescription(name) },
+                                sensitivity = item.optString("sensitivity", "basic"),
+                            ),
+                        )
+                    }
+                } else if (scopeNames != null) {
+                    for (i in 0 until scopeNames.length()) {
+                        val name = scopeNames.getString(i)
+                        add(NativeSignInScope(name = name, description = fallbackScopeDescription(name)))
+                    }
+                }
+            }
+            val redirectUri = body.optString("redirect_uri")
             NativeSignInRequest(
                 sessionId = sessionId,
-                clientName = body.optJSONObject("client")?.optString("name").orEmpty().ifBlank { "An app" },
-                scopes = buildList {
-                    if (scopes != null) for (i in 0 until scopes.length()) add(scopes.getString(i))
-                },
-                redirectUri = body.optString("redirect_uri"),
+                clientName = clientObj?.optString("name").orEmpty().ifBlank { "An app" },
+                clientVerified = clientObj?.optBoolean("verified", false) == true,
+                logoUri = safeHttps(clientObj?.optString("logo_uri")),
+                policyUri = safeHttps(clientObj?.optString("policy_uri")),
+                tosUri = safeHttps(clientObj?.optString("tos_uri")),
+                scopes = parsedScopes,
+                redirectUri = redirectUri,
+                redirectHost = hostOrScheme(redirectUri),
                 status = body.optString("status"),
             )
         }
@@ -108,7 +172,7 @@ object SignInWithGrapsee {
      */
     fun safeReturn(redirect: String?): String? {
         if (redirect.isNullOrBlank()) return null
-        val uri = runCatching { java.net.URI(redirect) }.getOrNull() ?: return null
+        val uri = runCatching { URI(redirect) }.getOrNull() ?: return null
         val params = queryMap(uri.rawQuery ?: uri.query)
         if (TOKEN_KEYS.any { params.containsKey(it) }) return null
         val fragment = uri.rawFragment ?: uri.fragment.orEmpty()

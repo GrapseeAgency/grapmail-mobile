@@ -1931,7 +1931,13 @@ private struct SignOutEverywhereRequest: Codable { var signOutEverywhere: Bool }
 private struct VerifyPasswordRequest: Codable { var password: String }
 
 struct ApiClient {
-    static let base = "https://grapsee.com/api"
+    static let base: String = {
+        if let override = Bundle.main.object(forInfoDictionaryKey: "GRAPMAIL_API_BASE") as? String,
+           !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return override.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        }
+        return "https://grapsee.com/api"
+    }()
 
     /// The relying-party id passkeys bind to: the deployment origin's host,
     /// derived from the same base every call uses — one constant, no second
