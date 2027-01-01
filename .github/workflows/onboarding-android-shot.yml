@@ -46,11 +46,18 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: default
-          profile: pixel
+          # Same bundle the welcome walk proves captures this app's WebView
+          # (google_apis + pixel_6 + swiftshader_indirect, native geometry):
+          # run 53105851935's SurfaceFlinger dump shows the onboarding failure
+          # is upstream of capture - no WebView overlay layer exists, the
+          # window buffer itself lacks the page - under the old
+          # default/pixel/skin-360x800/direct-SwiftShader bundle, which every
+          # failed onboarding run shared and no passing WebView capture used.
+          target: google_apis
+          profile: pixel_6
           emulator-boot-timeout: 900
           disable-animations: false
-          emulator-options: -no-window -no-audio -no-boot-anim -skin 360x800 -gpu swiftshader -feature -Vulkan -no-snapshot
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             bash scripts/android-onboarding-render.sh "$RUNNER_TEMP/onboarding-pixels/bin/python"

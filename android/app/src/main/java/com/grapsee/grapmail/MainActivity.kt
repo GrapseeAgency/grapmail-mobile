@@ -1383,6 +1383,21 @@ fun GrapMailNav(
             // wallpaper only when the person opts in (match-wallpaper), so a
             // fresh install would pass brand blue and the recolour would be
             // a no-op. Force dynamic colour for the snapshot host only.
+            //
+            // Also snapshot-only: whole-document draw. Evidence (run
+            // 53105851935): the scene script renders (probe: draw calls,
+            // caption in DOM, canvas sized) yet no composited page ever
+            // reaches the window buffer - SurfaceFlinger shows no WebView
+            // overlay layer, screencap and screenrecord agree, and a software
+            // view layer (465d0f0, reverted) changed nothing. The page
+            // presents to the framework as one GPU texture sampled by the
+            // draw functor; that sampling path is what never presents on the
+            // CI emulator. enableSlowWholeDocumentDraw makes the WebView
+            // rasterise the whole document itself instead, bypassing the
+            // functor texture. Called here, before the scene's WebView is
+            // created and only on the gmSnapshot path; real launches never
+            // carry the extra and keep the hardware path.
+            WebView.enableSlowWholeDocumentDraw()
             GrapMailTheme(dynamicColor = true) {
                 OnboardingScreen(onFinish = {}, initialScene = scene - 1)
             }

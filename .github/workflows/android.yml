@@ -494,11 +494,16 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: default
-          profile: pixel
+          # Same emulator bundle as the standalone onboarding gate and the
+          # welcome walk (google_apis + pixel_6 + swiftshader_indirect, native
+          # geometry, animations enabled so WebView does not report reduced
+          # motion): the old default/pixel/skin/direct-SwiftShader bundle is
+          # the one config family in which the WebView page never presents.
+          target: google_apis
+          profile: pixel_6
           emulator-boot-timeout: 900
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -skin 360x800 -gpu swiftshader -feature -Vulkan -no-snapshot
+          disable-animations: false
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           script: |
             bash scripts/android-release-launch.sh android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/grapmail-icons/bin/python"
             bash scripts/android-onboarding-render.sh "$RUNNER_TEMP/grapmail-icons/bin/python"

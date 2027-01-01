@@ -3,8 +3,14 @@ set -euo pipefail
 
 python=${1:?Provide Python with Pillow installed}
 package=com.grapsee.grapmail
-adb shell wm size 320x740
-adb shell wm density 160
+# Native display geometry only: reset any wm size/density override an earlier
+# step in the same emulator session may have left (the release-job caller sets
+# one before this script runs). The welcome walk, which captures this app's
+# WebView on the same emulator family, never overrides geometry, and every
+# onboarding failure to date either forced 320x740@160 or ran under a forced
+# 360x800 skin - runtime-resized geometry is one of the confounds this removes.
+adb shell wm size reset
+adb shell wm density reset
 adb shell cmd uimode night yes
 adb shell 'settings put secure theme_customization_overlay_packages "{\"android.theme.customization.system_palette\":\"e5c500\",\"android.theme.customization.theme_style\":\"VIBRANT\",\"android.theme.customization.color_source\":\"preset\"}"'
 mkdir -p screenshots-release
