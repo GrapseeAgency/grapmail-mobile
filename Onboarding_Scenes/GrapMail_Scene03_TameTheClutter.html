@@ -59,14 +59,14 @@ if(SCENE===2){button('decline','Decline').onclick=()=>choose('decline');button('
 if(SCENE===3){button('snooze','Snooze').onclick=()=>choose('snooze');button('unsubscribe','Unsubscribe').onclick=()=>choose('unsubscribe')}
 if(SCENE===4){button('theme','Theme: Dark',true).onclick=()=>choose('theme');button('alerts','Important only').onclick=()=>choose('alerts')}
 if(SCENE===5)button('open','Open my mailbox',true).onclick=openMailbox;
-function fail(){stage.classList.add('unavailable');say('3D preview unavailable');if(SCENE!==5)controls.replaceChildren();else if($('open'))$('open').disabled=false}
+function fail(){stage.classList.add('unavailable');say('3D preview unavailable');if(SCENE!==5)(controls.textContent='');else if($('open'))$('open').disabled=false}
 function start2DFallback(){
 if(disposed)return;
 if(renderer){try{renderer.dispose();if(renderer.domElement&&renderer.domElement.parentNode)renderer.domElement.remove()}catch(e){}}
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d');
 if(!ctx){fail();return}
-view.replaceChildren(canvas);
+while(view.firstChild)view.removeChild(view.firstChild);view.appendChild(canvas);
 const C={blue:'#1050cd',enamel:'#1467ef',soft:'#238bfd',edge:'#63caff',deep:'#0b2052',dark:'#122344',metal:'#b6c7de',porcelain:'#f5faff',jade:'#02b78e',coral:'#ff535b',amber:'#efac46'};
 const lightHost2d=matchMedia('(prefers-color-scheme: light)').matches;
 let fMode='dark',fAlert='important',fCount=0,fManualBase=0,fFromMode='dark',fFromAlert='important',fAction='intro',fPayload='',fClock=0,fEndTime=0,fPlaying=false,fRaf=0,fStart=0,fLast=0,fW=0,fH=0,fDpr=0,fFrame=0,fDisposed=false,fRo;
@@ -344,9 +344,9 @@ say(captions[SCENE-1]);fFit();fReset();
 }
 const androidWebView=/Android.*(; wv\)|Version\/\d)/i.test(navigator.userAgent||'');
 if(!window.THREE){fail();return}const T=THREE;
-try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});}catch(e){fail();return}
-let softwareGL=false;try{const gl=renderer.getContext(),dx=gl.getExtension('WEBGL_debug_renderer_info');softwareGL=/swiftshader|llvmpipe|software/i.test(dx?String(gl.getParameter(dx.UNMASKED_RENDERER_WEBGL)):'');}catch(e){}
-if(softwareGL&&androidWebView){start2DFallback();return}
+try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});}catch(e){console.log('[onboarding] WebGLRenderer unavailable:',e&&e.message);if(androidWebView||softwareGLHint()){start2DFallback();return}fail();return}
+let softwareGL=false;try{const gl=renderer.getContext(),dx=gl.getExtension('WEBGL_debug_renderer_info');const unmasked=dx?String(gl.getParameter(dx.UNMASKED_RENDERER_WEBGL)):'';const plain=String(gl.getParameter(gl.RENDERER)||'');softwareGL=/swiftshader|llvmpipe|software|mesa|angle.*(swiftshader|llvmpipe)/i.test(unmasked+' '+plain)||(!dx&&/swiftshader|llvmpipe/i.test(plain));console.log('[onboarding] GL renderer:',unmasked,'|',plain,'| softwareGL='+softwareGL,'| androidWebView='+androidWebView);}catch(e){console.log('[onboarding] GL probe failed:',e&&e.message)}
+if(softwareGL&&androidWebView){console.log('[onboarding] software GL, 2D fallback');start2DFallback();return}
 renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;renderer.shadowMap.enabled=!softwareGL;renderer.shadowMap.type=T.PCFSoftShadowMap;view.appendChild(renderer.domElement);
 world=new T.Scene();camera=new T.OrthographicCamera(-3,3,3,-3,.1,80);
 // Environment reflections are generated entirely inside Three.js. No image assets.
