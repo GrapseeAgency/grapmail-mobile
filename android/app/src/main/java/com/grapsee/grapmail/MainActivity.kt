@@ -1398,6 +1398,12 @@ fun GrapMailNav(
             // created and only on the gmSnapshot path; real launches never
             // carry the extra and keep the hardware path.
             WebView.enableSlowWholeDocumentDraw()
+            // Last presentation lever on the CI emulator: clear the window's
+            // hardware-accelerated flag BEFORE this snapshot branch composes so
+            // the WebView and Compose draw into one software window buffer
+            // rather than a GPU texture path that never reaches screencap on
+            // SwiftShader. gmSnapshot-only; real launches keep hardware accel.
+            hostActivity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
             GrapMailTheme(dynamicColor = true) {
                 OnboardingScreen(onFinish = {}, initialScene = scene - 1)
             }
