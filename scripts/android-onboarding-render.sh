@@ -65,6 +65,14 @@ for scene in {1..5}; do
     # identical check on it. The mp4 is kept either way as evidence.
     for attempt in {1..25}; do
         sleep 3
+        # On google_apis the launcher can take foreground back while the
+        # snapshot host is loading. Re-assert our activity before each
+        # capture (a home-screen frame can never satisfy the artwork check,
+        # but a transient launcher overlay must not burn the whole budget).
+        if ! adb shell dumpsys activity activities 2>/dev/null | grep -q "mResumedActivity.*$package/.MainActivity"; then
+            adb shell am start -W -n "$package/.MainActivity" --es gmSnapshot "onboarding-$scene" >/dev/null 2>&1 || true
+            sleep 2
+        fi
         if ! timeout --kill-after=3s 20s adb exec-out screencap -p > "$temporary_frame" || [[ ! -s "$temporary_frame" ]]; then
             echo "Onboarding scene $scene: capture attempt $attempt did not produce a frame" >&2
             rm -f "$temporary_frame"
@@ -81,7 +89,10 @@ for scene in {1..5}; do
             if adb shell screenrecord --time-limit 3 "/sdcard/gm-rec-$scene.mp4" >/dev/null 2>&1 \
                 && adb pull "/sdcard/gm-rec-$scene.mp4" "$record" >/dev/null 2>&1 \
                 && [[ -s "$record" ]]; then
-                if ffmpeg -loglevel error -y -i "$record" -ss 1.5 -frames:v 1 "$temporary_record_png" \
+                # screenrecord on this emulator produces a single frame
+                # (nb_frames=1, duration=N/A); seek past 0 would discard it.
+                # Extract the first frame with -update so a 1-frame mp4 works.
+                if ffmpeg -loglevel error -y -i "$record" -frames:v 1 -update 1 "$temporary_record_png" \
                     && [[ -s "$temporary_record_png" ]] \
                     && passes_accent_check "$temporary_record_png"; then
                     mv "$temporary_record_png" "$frame"
