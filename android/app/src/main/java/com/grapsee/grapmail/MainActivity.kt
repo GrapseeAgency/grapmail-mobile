@@ -1423,7 +1423,11 @@ fun GrapMailNav(
             // functor texture. Called here, before the scene's WebView is
             // created and only on the gmSnapshot path; real launches never
             // carry the extra and keep the hardware path.
-            WebView.enableSlowWholeDocumentDraw()
+            // enableSlowWholeDocumentDraw() was tried here and did not make
+            // the WebView reach screencap on the emulator; the welcome hero
+            // (same BundledAnimation, never calls it) captures fine on the same
+            // emulator family, so the call is removed while the 2D fallback is
+            // what should now present.
             GrapMailTheme(dynamicColor = true) {
                 OnboardingScreen(onFinish = {}, initialScene = scene - 1)
             }
