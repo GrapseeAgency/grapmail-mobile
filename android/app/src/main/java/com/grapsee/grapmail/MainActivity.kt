@@ -1378,7 +1378,14 @@ fun GrapMailNav(
         // `onboarding-5`, one scene each, with the real pager state.
         if (snapshot.startsWith("onboarding-")) {
             val scene = snapshot.removePrefix("onboarding-").toIntOrNull() ?: 1
-            OnboardingScreen(onFinish = {}, initialScene = scene - 1)
+            // Test-only: the render gate presets a system palette and expects
+            // the artwork recoloured to it. The shipped theme follows the
+            // wallpaper only when the person opts in (match-wallpaper), so a
+            // fresh install would pass brand blue and the recolour would be
+            // a no-op. Force dynamic colour for the snapshot host only.
+            GrapMailTheme(dynamicColor = true) {
+                OnboardingScreen(onFinish = {}, initialScene = scene - 1)
+            }
             return
         }
         if (snapshot.startsWith("mail-") || snapshot.startsWith("account-") ||

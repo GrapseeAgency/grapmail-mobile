@@ -511,6 +511,7 @@ jobs:
           path: |
             screenshots-release/*.png
             screenshots-release/*.txt
+            screenshots-release/*.mp4
           if-no-files-found: ignore
 
       - name: Upload verified release artifacts

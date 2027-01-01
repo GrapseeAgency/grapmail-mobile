@@ -11,25 +11,15 @@ mkdir -p screenshots-release
 # Fresh log buffer for this walk; dumped to the diagnostics artifact on failure.
 adb logcat -c || true
 
-for scene in {1..5}; do
-    adb shell am force-stop "$package"
-    adb shell am start -W -n "$package/.MainActivity" --es gmSnapshot "onboarding-$scene"
-    frame="screenshots-release/onboarding-$scene.png"
-    temporary_frame="${frame}.tmp"
-    painted=false
-    # First frame on the SwiftShader emulator is slow by construction: the
-    # themed 931 KB page loads async, then PMREM environment generation and
-    # physical-material shader compilation run before anything presents.
-    # 25 x 3s of polling (success breaks early) covers that latency without
-    # weakening the check - a frame either paints the accent or it does not.
-    for attempt in {1..25}; do
-        sleep 3
-        if ! timeout --kill-after=3s 20s adb exec-out screencap -p > "$temporary_frame" || [[ ! -s "$temporary_frame" ]]; then
-            echo "Onboarding scene $scene: capture attempt $attempt did not produce a frame" >&2
-            rm -f "$temporary_frame"
-            continue
-        fi
-        if "$python" - "$temporary_frame" <<'PY'
+have_ffmpeg=false
+if command -v ffmpeg >/dev/null 2>&1; then
+    have_ffmpeg=true
+fi
+
+# The unchanged artwork/accent check: the central crop must contain at least
+# 120 pixels painted with the emulator's yellow system accent.
+passes_accent_check() {
+    "$python" - "$1" <<'PY'
 import sys
 from PIL import Image
 
@@ -41,13 +31,61 @@ with Image.open(sys.argv[1]) as image:
     gold = sum(10 <= h <= 52 and s >= 65 and v >= 65 for h, s, v in art.getdata())
     sys.exit(0 if gold >= 120 else 1)
 PY
-        then
+}
+
+for scene in {1..5}; do
+    adb shell am force-stop "$package"
+    adb shell am start -W -n "$package/.MainActivity" --es gmSnapshot "onboarding-$scene"
+    frame="screenshots-release/onboarding-$scene.png"
+    temporary_frame="${frame}.tmp"
+    record="screenshots-release/record-$scene.mp4"
+    temporary_record_png="${frame}.tmp-rec.png"
+    painted=false
+    # First frame on the SwiftShader emulator is slow by construction: the
+    # themed 931 KB page loads async, then PMREM environment generation and
+    # physical-material shader compilation run before anything presents.
+    # 25 polls (success breaks early) cover that latency without weakening
+    # the check - a frame either paints the accent or it does not.
+    #
+    # Two capture stacks per poll: screencap first, then a screenrecord of
+    # the same display. Probe evidence (renderer draw calls > 0, caption set
+    # in the DOM, context alive) with screencap showing only the WebView
+    # backdrop at every geometry/GPU mode means the WebGL presentation is
+    # dropped by the screencap path on this emulator, not by the app. The
+    # mirrored-virtual-display recording composites the display differently;
+    # it was never actually inspected before (the mp4 was excluded from the
+    # failure upload, and the failure-path record asked for 720x1600 on a
+    # 320x740 display). Record at native size, extract a frame, and run the
+    # identical check on it. The mp4 is kept either way as evidence.
+    for attempt in {1..25}; do
+        sleep 3
+        if ! timeout --kill-after=3s 20s adb exec-out screencap -p > "$temporary_frame" || [[ ! -s "$temporary_frame" ]]; then
+            echo "Onboarding scene $scene: capture attempt $attempt did not produce a frame" >&2
+            rm -f "$temporary_frame"
+            continue
+        fi
+        if passes_accent_check "$temporary_frame"; then
             mv "$temporary_frame" "$frame"
             painted=true
             echo "Onboarding scene $scene painted with the system accent"
             break
         fi
         mv "$temporary_frame" "$frame"
+        if [[ "$have_ffmpeg" == "true" ]]; then
+            if adb shell screenrecord --time-limit 3 "/sdcard/gm-rec-$scene.mp4" >/dev/null 2>&1 \
+                && adb pull "/sdcard/gm-rec-$scene.mp4" "$record" >/dev/null 2>&1 \
+                && [[ -s "$record" ]]; then
+                if ffmpeg -loglevel error -y -i "$record" -ss 1.5 -frames:v 1 "$temporary_record_png" \
+                    && [[ -s "$temporary_record_png" ]] \
+                    && passes_accent_check "$temporary_record_png"; then
+                    mv "$temporary_record_png" "$frame"
+                    painted=true
+                    echo "Onboarding scene $scene painted with the system accent (screenrecord frame)"
+                    break
+                fi
+                rm -f "$temporary_record_png"
+            fi
+        fi
     done
     if ! "$painted"; then
         echo "::error::No usable frame passed the artwork and system accent check for onboarding scene $scene"
@@ -58,11 +96,15 @@ PY
         tail -n 100 "screenshots-release/logcat-scene$scene.txt" || true
         # Presentation-stack evidence: is the WebView a dropped HWC overlay
         # in capture, and does a mirrored-virtual-display recording (which
-        # composites every layer) show what screencap cannot?
+        # composites every layer) show what screencap cannot? The recording
+        # from the polls above is already in screenshots-release; refresh it
+        # at the display's native size (no --size upscale) if it is missing.
         adb shell dumpsys SurfaceFlinger > "screenshots-release/surfaceflinger-$scene.txt" 2>/dev/null || true
         adb shell dumpsys gfxinfo "$package" > "screenshots-release/gfxinfo-$scene.txt" 2>/dev/null || true
         adb shell screencap -p /sdcard/gm-shell-cap.png && adb pull /sdcard/gm-shell-cap.png "screenshots-release/shellcap-$scene.png" >/dev/null 2>&1 || true
-        adb shell screenrecord --time-limit 3 --size 720x1600 "/sdcard/gm-rec-$scene.mp4" >/dev/null 2>&1 && adb pull "/sdcard/gm-rec-$scene.mp4" "screenshots-release/record-$scene.mp4" >/dev/null 2>&1 || true
+        if [[ ! -s "$record" ]]; then
+            adb shell screenrecord --time-limit 3 "/sdcard/gm-rec-$scene.mp4" >/dev/null 2>&1 && adb pull "/sdcard/gm-rec-$scene.mp4" "$record" >/dev/null 2>&1 || true
+        fi
         exit 1
     fi
 done
