@@ -60,9 +60,293 @@ if(SCENE===3){button('snooze','Snooze').onclick=()=>choose('snooze');button('uns
 if(SCENE===4){button('theme','Theme: Dark',true).onclick=()=>choose('theme');button('alerts','Important only').onclick=()=>choose('alerts')}
 if(SCENE===5)button('open','Open my mailbox',true).onclick=openMailbox;
 function fail(){stage.classList.add('unavailable');say('3D preview unavailable');if(SCENE!==5)controls.replaceChildren();else if($('open'))$('open').disabled=false}
+function start2DFallback(){
+if(disposed)return;
+if(renderer){try{renderer.dispose();if(renderer.domElement&&renderer.domElement.parentNode)renderer.domElement.remove()}catch(e){}}
+const canvas=document.createElement('canvas');
+const ctx=canvas.getContext('2d');
+if(!ctx){fail();return}
+view.replaceChildren(canvas);
+const C={blue:'#1050cd',enamel:'#1467ef',soft:'#238bfd',edge:'#63caff',deep:'#0b2052',dark:'#122344',metal:'#b6c7de',porcelain:'#f5faff',jade:'#02b78e',coral:'#ff535b',amber:'#efac46'};
+const lightHost2d=matchMedia('(prefers-color-scheme: light)').matches;
+let fMode='dark',fAlert='important',fCount=0,fManualBase=0,fFromMode='dark',fFromAlert='important',fAction='intro',fPayload='',fClock=0,fEndTime=0,fPlaying=false,fRaf=0,fStart=0,fLast=0,fW=0,fH=0,fDpr=0,fFrame=0,fDisposed=false,fRo;
+const durations=[4.6,4.3,5.3,8,4.5];duration=durations[SCENE-1];
+function rrect(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
+function fBox(x,y,w,h,r,col){rrect(x,y,w,h,r);ctx.fillStyle=col;ctx.fill()}
+function fDot(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function fText(s,x,y,sz,col='#10265b',wt=700,align='left'){ctx.fillStyle=col;ctx.font=wt+' '+sz+'px system-ui,sans-serif';ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillText(s,x,y)}
+function fBadge(x,y,r,kind){
+  ctx.save();ctx.translate(x,y);
+  fDot(0,0,r,C.porcelain);
+  fDot(0,0,r*.88,kind==='check'?C.jade:kind==='stop'?C.coral:kind==='clock'?C.enamel:C.amber);
+  ctx.strokeStyle=C.porcelain;ctx.lineCap='round';ctx.lineJoin='round';
+  if(kind==='check'){ctx.lineWidth=r*.22;ctx.beginPath();ctx.moveTo(-r*.42,0);ctx.lineTo(-r*.12,r*.28);ctx.lineTo(r*.44,-r*.30);ctx.stroke()}
+  else if(kind==='stop'){ctx.lineWidth=r*.24;ctx.beginPath();ctx.moveTo(-r*.42,0);ctx.lineTo(r*.42,0);ctx.stroke()}
+  else if(kind==='clock'){ctx.lineWidth=r*.18;ctx.beginPath();ctx.moveTo(0,-r*.46);ctx.lineTo(0,0);ctx.lineTo(r*.34,r*.20);ctx.stroke()}
+  else{ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#402005';ctx.font='800 '+Math.round(r*1.15)+'px system-ui,sans-serif';ctx.fillText('?',0,r*.06)}
+  ctx.restore();
+}
+function fStars(W,H,t){
+  let seed=SCENE*913;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const phase=fAction==='intro'?cue(t,0,duration):1;
+  ctx.save();ctx.translate(W/2,H/2);ctx.rotate(.13*phase);
+  const R=Math.min(W,H)*.48;
+  for(let i=0;i<36;i++){
+    const a=rand()*Math.PI*2,radR=.38+rand()*.56;
+    const x=Math.cos(a)*R*radR,y=Math.sin(a)*R*radR;
+    const s=i%9===0?3.4:1.2+rand()*1.3;
+    ctx.fillStyle=i%5?C.edge:'#ffe5a0';ctx.globalAlpha=.25+rand()*.5;
+    ctx.beginPath();ctx.arc(x,y,s,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();ctx.globalAlpha=1;
+}
+function fShadow(cx,cy,rx,ry){
+  ctx.save();ctx.translate(cx,cy);ctx.scale(1,ry/rx);
+  const g=ctx.createRadialGradient(0,0,0,0,0,rx);
+  g.addColorStop(0,'rgba(0,9,25,0.55)');g.addColorStop(1,'rgba(0,9,25,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function fLetter(cx,cy,S,open,rise,done){
+  ctx.save();ctx.translate(cx,cy);
+  const ew=S*.78,eh=S*.45,r=S*.04;
+  // Back slab
+  fBox(-ew/2,-eh/2,ew,eh,r,C.blue);
+  // Open flap behind card
+  if(open>.45){
+    const fy=-eh/2-eh*.52*Math.min(1,(open-.45)/.55);
+    ctx.fillStyle=C.enamel;ctx.beginPath();ctx.moveTo(-ew*.48,-eh/2+r*.3);ctx.lineTo(0,fy);ctx.lineTo(ew*.48,-eh/2+r*.3);ctx.closePath();ctx.fill();
+  }
+  // Rising address card
+  if(open>.4){
+    const cw=ew*.84,ch=eh*1.25,cy0=-eh*.18-eh*.56*rise;
+    fBox(-cw/2,cy0-ch/2,cw,ch,r*.9,C.porcelain);
+    fText('@',0,cy0-ch*.04,Math.round(S*.21),C.enamel,800,'center');
+    fText('GrapMail',0,cy0+ch*.24,Math.round(S*.085),'#10265b',700,'center');
+    fBox(-cw*.36,cy0+ch*.32,cw*.72,S*.018,S*.009,C.edge);
+  }
+  // Front pocket sides
+  ctx.fillStyle=C.soft;ctx.beginPath();
+  ctx.moveTo(-ew/2,-eh/2+r);ctx.lineTo(0,eh*.06);ctx.lineTo(ew/2,-eh/2+r);
+  ctx.lineTo(ew/2,eh/2-r);ctx.quadraticCurveTo(ew/2,eh/2,ew/2-r,eh/2);
+  ctx.lineTo(-ew/2+r,eh/2);ctx.quadraticCurveTo(-ew/2,eh/2,-ew/2,eh/2-r);ctx.closePath();ctx.fill();
+  // Front bottom fold
+  ctx.fillStyle=C.enamel;ctx.beginPath();
+  ctx.moveTo(-ew*.48,eh/2-r*.2);ctx.lineTo(0,-eh*.02);ctx.lineTo(ew*.48,eh/2-r*.2);
+  ctx.quadraticCurveTo(ew*.46,eh/2,ew*.42,eh/2);ctx.lineTo(-ew*.42,eh/2);ctx.quadraticCurveTo(-ew*.46,eh/2,-ew*.48,eh/2-r*.2);ctx.closePath();ctx.fill();
+  // Closed flap in front
+  if(open<=.45){
+    const fy=eh*.10*(1-open/.45)-eh/2*(open/.45);
+    ctx.fillStyle=C.enamel;ctx.beginPath();ctx.moveTo(-ew*.48,-eh/2+r*.2);ctx.lineTo(0,fy);ctx.lineTo(ew*.48,-eh/2+r*.2);ctx.closePath();ctx.fill();
+  }
+  if(done>0)fBadge(ew*.38,eh*.34,S*.095*done,'check');
+  ctx.restore();
+}
+function fSenderCard(cx,cy,cw,ch,name,subject,known,badgeKind){
+  ctx.save();ctx.translate(cx,cy);
+  const r=ch*.14;
+  fBox(-cw/2,-ch/2,cw,ch,r,C.porcelain);
+  ctx.strokeStyle=C.edge;ctx.lineWidth=Math.max(1.5,ch*.028);rrect(-cw/2,-ch/2,cw,ch,r);ctx.stroke();
+  const ax=-cw*.34,ar=ch*.30;
+  fDot(ax,0,ar,known?'#c8f5ea':'#ffeaca');
+  if(known){
+    fDot(ax,-ar*.04,ar*.74,'#593235');fDot(ax,ar*.08,ar*.54,'#f9b389');
+    fDot(ax-ar*.16,ar*.08,ar*.07,'#302037');fDot(ax+ar*.16,ar*.08,ar*.07,'#302037');
+  }else{
+    fDot(ax,-ar*.22,ar*.36,'#bd701f');
+    ctx.fillStyle='#bd701f';ctx.beginPath();ctx.arc(ax,ar*.58,ar*.58,Math.PI,2*Math.PI);ctx.fill();
+  }
+  fText(name,-cw*.17,-ch*.08,Math.round(ch*.26),'#10265b',700);
+  fText(subject,-cw*.17,ch*.24,Math.round(ch*.20),'#466186',550);
+  if(badgeKind)fBadge(cw*.44,0,ch*.26,badgeKind);
+  ctx.restore();
+}
+function fResetState(){
+  if(SCENE===2){$('accept').disabled=$('decline').disabled=false}
+  else if(SCENE===3){for(const id of ['snooze','unsubscribe'])$(id).setAttribute('aria-pressed','false')}
+  else if(SCENE===4){fCount=0;fMode='dark';fAlert='important';fButtons4()}
+  else if(SCENE===5){opened=false;$('open').textContent='Open my mailbox';$('open').disabled=true}
+}
+function fButtons4(){
+  $('theme').textContent='Theme: '+fMode[0].toUpperCase()+fMode.slice(1);
+  $('alerts').textContent=fAlert==='silent'?'Stay silent':'Important only';
+  $('alerts').setAttribute('aria-pressed',String(fAlert==='silent'));
+}
+choose=v=>{
+  if(SCENE===2){if(fAction==='decision')return;$('accept').disabled=$('decline').disabled=true;fPlay('decision',1.45,v)}
+  else if(SCENE===3){$(v).setAttribute('aria-pressed','true');fPlay(v,1.35,v)}
+  else if(SCENE===4){if(v==='theme'){fFromMode=fMode;fMode=['dark','light','system'][(['dark','light','system'].indexOf(fMode)+1)%3];fButtons4();fPlay('theme',1.6)}else{fFromAlert=fAlert;fAlert=fAlert==='silent'?'important':'silent';fManualBase=fCount;fButtons4();fPlay('alert',2.8)}}
+};
+function fDraw(t){
+  const W=fW,H=fH,S=Math.min(W,H);
+  ctx.save();ctx.scale(fDpr,fDpr);ctx.clearRect(0,0,W,H);
+  fStars(W,H,t);
+  fShadow(W/2,H*.86,S*.40,S*.055);
+  if(SCENE===1){
+    const open=cue(t,.1,1.3),rise=cue(t,1.1,2.95),done=cue(t,2.85,3.55);
+    fLetter(W/2,H*(.53+.11*rise),S,open,rise,done);
+    say(t<1.3?'Welcome to GrapMail':done<1?'Your personal address':'Your address is ready');
+  }else if(SCENE===2){
+    const deciding=fAction==='decision',ok=fPayload==='accept';
+    const a=deciding?1:.76+.24*cue(t,0,.85),b=deciding?1:cue(t,.78,1.86);
+    const u=deciding?cue(t,0,1.25):0;
+    const cw=S*.82,ch=S*.27;
+    if(a>0)fSenderCard(W/2,H*(.34+(deciding&&!ok?.14*u:0))-(1-a)*S*.1,cw*a,ch*a,'Lina','In your inbox',true,'check');
+    if(b>0){
+      const ox=W/2-(deciding&&!ok?W*.95*u:0),oy=H*.66+(deciding&&ok?-S*.03*Math.sin(Math.PI*u):0)+(1-b)*S*.1;
+      const showAcc=deciding&&ok&&u>.48;
+      fSenderCard(ox,oy,cw*b,ch*b,'New sender',showAcc?'In your inbox':'In Screener',false,showAcc?'check':deciding&&!ok?'stop':'ask');
+    }
+    say(deciding?(ok?'Accepted. Two messages in your inbox.':'Declined. Your inbox still has one message.'):b===0?'Known senders reach your inbox':'New sender waiting for your approval');
+  }else if(SCENE===3){
+    const cw=S*.82,ch=S*.28;
+    ['Field Notes','Shop Digest'].forEach((name,i)=>{
+      const intro=fAction==='intro',focus=fAction===(i?'unsubscribe':'snooze');
+      const u=intro?cue(t,1.1+1.8*i,2.1+1.8*i):focus?cue(t,0,.91):1;
+      const sc=intro?cue(t,i*.34,.7+i*.34):1;
+      if(sc<=0)return;
+      const cx=W/2+S*.04*Math.sin(u*Math.PI),cy=H*(i?.64:.30);
+      ctx.save();ctx.translate(cx,cy);ctx.scale(sc,sc);
+      fBox(-cw/2,-ch/2,cw,ch,ch*.14,C.porcelain);
+      ctx.strokeStyle=C.edge;ctx.lineWidth=Math.max(1.5,ch*.026);rrect(-cw/2,-ch/2,cw,ch,ch*.14);ctx.stroke();
+      const tx=-cw*.43,ty=-ch*.34,ts=ch*.68;
+      if(i===0){
+        fBox(tx,ty,ts,ts,ts*.14,C.enamel);
+        fDot(tx+ts*.70,ty+ts*.34,ts*.14,'#fff2c9');
+        ctx.fillStyle=C.soft;ctx.beginPath();ctx.moveTo(tx,ty+ts);ctx.lineTo(tx+ts*.35,ty+ts*.52);ctx.lineTo(tx+ts*.72,ty+ts*.78);ctx.lineTo(tx+ts,ty+ts*.60);ctx.lineTo(tx+ts,ty+ts);ctx.closePath();ctx.fill();
+      }else{
+        fBox(tx,ty,ts,ts,ts*.14,'#ffe5df');
+        ctx.strokeStyle='#b5424b';ctx.lineWidth=Math.max(2,ts*.07);ctx.beginPath();ctx.arc(tx+ts*.5,ty+ts*.44,ts*.22,Math.PI,2*Math.PI);ctx.stroke();
+        fBox(tx+ts*.22,ty+ts*.44,ts*.56,ts*.38,ts*.08,C.coral);
+      }
+      fText(name,-cw*.10,-ch*.08,Math.round(ch*.24),'#10265b',700);
+      fBox(-cw*.10,ch*.08,cw*.44,ch*.08,ch*.04,C.edge);
+      fBox(-cw*.10,ch*.22,cw*.30,ch*.08,ch*.04,'#cfdeed');
+      if(u>0)fBadge(cw*.44,0,ch*.27*u,i?'stop':'clock');
+      if(u>.88)fText(i?'Unsubscribed':'Snoozed until tomorrow',0,ch*.76,Math.round(S*.055),lightHost2d?'#143d79':i?'#ffb9b9':C.edge,700,'center');
+      ctx.restore();
+    });
+    say(fAction==='snooze'?'This message will return tomorrow.':fAction==='unsubscribe'?'Future newsletters stopped.':t<1.1?'Choose what stays in your inbox':t<2.9?'Save a newsletter for tomorrow':'Stop future emails from a subscription');
+  }else if(SCENE===4){
+    let light,quiet,show=false,ring=0,slide=0;
+    if(fAction==='intro'){
+      fCount=Number(t>=1.60)+Number(t>=4.52)+Number(t>=7.25);
+      fMode=t>=2.92?'light':'dark';fAlert=t>=5.44?'silent':'important';
+      light=fMode==='light';quiet=fAlert==='silent';
+      show=t>=1.60&&t<2.92;ring=show?Math.sin((t-1.60)*23)*Math.pow(1-cue(t,1.60,2.90),1.3):0;
+      slide=cue(t,5.0,5.65);fButtons4();
+      say(t<1.60?'A priority message arrives':t<2.92?'Important alert delivered':t<3.40?'Switch to daylight appearance':t<4.52?'A routine message arrives':t<5.0?'Routine mail. No alert.':t<5.88?'Silence the notification bell':t<7.25?'Silent mode still receives mail':'Mail received. No interruption.');
+    }else{
+      light=fMode==='light'||fMode==='system'&&matchMedia('(prefers-color-scheme: light)').matches;quiet=fAlert==='silent';
+      if(fAction==='alert'){
+        const u=cue(t,.65,1.91);fCount=fManualBase+Number(u>=.999);
+        slide=lerp(fFromAlert==='silent'?1:0,quiet?1:0,cue(t,0,.50));
+        show=u>=.999&&!quiet;ring=show?Math.sin((t-1.91)*24)*(1-cue(t,1.91,2.8)):0;
+        say(t<.65?(quiet?'Engage silent mode':'Release the notification bell'):u>=.999?(quiet?'Mail received silently':'Priority alert delivered'):'A new priority message');
+      }else{slide=quiet?1:0;if(t<.65)light=fFromMode==='light'||fFromMode==='system'&&matchMedia('(prefers-color-scheme: light)').matches;say(fMode==='system'?'Follow system appearance':fMode==='light'?'Daylight appearance':'Midnight appearance')}
+    }
+    // Phone
+    const pw=S*.46,ph=S*.80,px=W*.38-pw/2,py=H*.50-ph/2;
+    fBox(px-4,py-4,pw+8,ph+8,S*.065,C.blue);
+    fBox(px,py,pw,ph,S*.055,C.dark);
+    const sx=px+pw*.06,sy=py+ph*.05,sw=pw*.88,sh=ph*.90;
+    fBox(sx,sy,sw,sh,S*.04,light?'#eff4fb':'#102038');
+    const fg=light?'#203958':'#eef5ff',muted=light?'#64758e':'#99afca',chip=light?'#dce8fb':C.blue;
+    fText('GrapMail',sx+sw*.08,sy+sh*.13,Math.round(S*.046),fg,750);
+    fBox(sx+sw*.08,sy+sh*.17,sw*.84,sh*.07,sh*.035,chip);
+    fText('Inbox',sx+sw*.08,sy+sh*.31,Math.round(S*.052),fg,750);
+    fText(fCount+' unread',sx+sw*.92,sy+sh*.31,Math.round(S*.030),muted,600,'right');
+    for(let i=0;i<3;i++){
+      const ry=sy+sh*(.36+i*.15);
+      fDot(sx+sw*.14,ry+sh*.05,sw*.055,i===0&&fCount>0?C.enamel:chip);
+      fBox(sx+sw*.25,ry+sh*.02,sw*.56,sh*.035,sh*.018,i===0?C.soft:muted);
+      fBox(sx+sw*.25,ry+sh*.07,sw*.40,sh*.025,sh*.012,muted);
+    }
+    if(show&&!quiet)fBox(sx+sw*.08,sy+sh*.79,sw*.84,sh*.11,sh*.025,C.enamel);
+    // Bell
+    const bx=W*.76,by=H*.40,br=S*.13;
+    ctx.save();ctx.translate(bx,by);ctx.rotate(ring*.32);
+    fDot(0,-br*.85,br*.18,C.metal);
+    ctx.fillStyle=C.amber;ctx.beginPath();ctx.arc(0,-br*.1,br*.72,Math.PI,0);ctx.lineTo(br*.92,br*.55);ctx.lineTo(-br*.92,br*.55);ctx.closePath();ctx.fill();
+    fBox(-br*.96,br*.48,br*1.92,br*.18,br*.09,C.metal);
+    fDot(0,br*.78,br*.22,C.dark);
+    if(slide>.01){
+      ctx.save();ctx.scale(slide,slide);
+      ctx.strokeStyle=C.porcelain;ctx.lineWidth=br*.28;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-br*.9,-br*.8);ctx.lineTo(br*.9,br*.8);ctx.stroke();
+      ctx.strokeStyle=C.coral;ctx.lineWidth=br*.18;ctx.beginPath();ctx.moveTo(-br*.9,-br*.8);ctx.lineTo(br*.9,br*.8);ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    fText(quiet?'Silent':'Priority',bx,by+br*1.55,Math.round(S*.058),lightHost2d?'#143d79':C.edge,700,'center');
+  }else if(SCENE===5){
+    const u=cue(t,.14,3.24),ready=cue(t,2.87,3.55);
+    // Inbox tray
+    const tw=S*.76,th=S*.30,tx=W/2,ty=H*.68;
+    fBox(tx-tw*.47,ty-th*.72,tw*.94,th*.62,S*.04,C.blue);
+    fBox(tx-tw*.42,ty-th*.56,tw*.84,th*.32,S*.03,C.deep);
+    ctx.fillStyle=C.enamel;ctx.beginPath();
+    const r=S*.045,x0=tx-tw/2,x1=tx+tw/2,y0=ty-th*.28,y1=ty+th*.50;
+    ctx.moveTo(x0,y0+r);ctx.quadraticCurveTo(x0,y0,x0+r,y0);
+    ctx.lineTo(tx-tw*.20,y0);ctx.lineTo(tx-tw*.12,y0+th*.26);ctx.lineTo(tx+tw*.12,y0+th*.26);ctx.lineTo(tx+tw*.20,y0);
+    ctx.lineTo(x1-r,y0);ctx.quadraticCurveTo(x1,y0,x1,y0+r);
+    ctx.lineTo(x1,y1-r);ctx.quadraticCurveTo(x1,y1,x1-r,y1);
+    ctx.lineTo(x0+r,y1);ctx.quadraticCurveTo(x0,y1,x0,y1-r);ctx.closePath();ctx.fill();
+    fText('Inbox',tx,ty+th*.30,Math.round(S*.072),'#ffffff',750,'center');
+    if(ready>0)fBadge(tx+tw*.42,ty+th*.18,S*.092*ready,'check');
+    // Paper plane & trail
+    const pts=(v)=>{const p0=[W*.16,H*.42],p1=[W*.30,H*.10],p2=[W*.36,H*.50],p3=[W*.58,H*.28];const m=1-v;return[m*m*m*p0[0]+3*m*m*v*p1[0]+3*m*v*v*p2[0]+v*v*v*p3[0],m*m*m*p0[1]+3*m*m*v*p1[1]+3*m*v*v*p2[1]+v*v*v*p3[1]]};
+    for(let i=0;i<12;i++){if(u>i/17+.1){const [dx,dy]=pts(i/17);fDot(dx,dy,S*(.008+i*.0006),C.edge)}}
+    const [px,py]=pts(u);
+    ctx.save();ctx.translate(px,py);ctx.scale(.32+.68*u,.32+.68*u);ctx.rotate(-.45*Math.sin(u*Math.PI));
+    const ps=S*.24;
+    ctx.fillStyle=C.porcelain;ctx.beginPath();ctx.moveTo(ps,-ps*.65);ctx.lineTo(-ps*.95,-ps*.10);ctx.lineTo(-ps*.22,ps*.16);ctx.closePath();ctx.fill();
+    ctx.fillStyle=C.edge;ctx.beginPath();ctx.moveTo(ps,-ps*.65);ctx.lineTo(-ps*.22,ps*.16);ctx.lineTo(-ps*.16,ps*.62);ctx.closePath();ctx.fill();
+    ctx.fillStyle=C.blue;ctx.beginPath();ctx.moveTo(ps,-ps*.65);ctx.lineTo(-ps*.16,ps*.62);ctx.lineTo(ps*.12,ps*.34);ctx.closePath();ctx.fill();
+    ctx.fillStyle=C.porcelain;ctx.beginPath();ctx.moveTo(ps,-ps*.65);ctx.lineTo(-ps*.08,ps*.22);ctx.lineTo(ps*.48,ps*.52);ctx.closePath();ctx.fill();
+    ctx.restore();
+    $('open').disabled=ready<1;
+    say(ready<1?'A fresh start for your mail':'Your inbox is ready');
+  }
+  ctx.restore();
+  fFrame++;
+}
+function fCanRender(){return !fDisposed&&hostActive&&!document.hidden&&fW>0&&fH>0}
+function fRender(t){if(fDisposed)return;fClock=t;if(!fCanRender())return;fDraw(t)}
+function fFit(){
+  if(fDisposed)return;
+  const vw=document.documentElement.clientWidth||window.innerWidth,vh=document.documentElement.clientHeight||window.innerHeight;
+  if(!(vw>0&&vh>0))return;
+  const w=Math.min(vw,vh*440/560,440);stage.style.width=w+'px';stage.style.height=w*560/440+'px';
+  const W=view.clientWidth,H=view.clientHeight;if(!(W>0&&H>0)){fW=fH=0;return}
+  if(!hostActive||document.hidden)return;
+  const dpr=Math.min(devicePixelRatio||1,2);
+  if(W!==fW||H!==fH||dpr!==fDpr){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);fW=W;fH=H;fDpr=dpr}
+  fRender(fClock);
+}
+function fSuspend(){cancelAnimationFrame(fRaf);fRaf=0;if(fPlaying)fClock=fEndTime;fPlaying=false}
+function fSetHostActive(active){if(fDisposed)return;const next=!!active;window.__grapmailHostActive=next;if(next===hostActive)return;hostActive=next;if(next)fFit();else fSuspend()}
+function fPlay(kind='intro',seconds=duration,value='',explicit=false){
+  if(fDisposed)return;cancelAnimationFrame(fRaf);fAction=kind;fPayload=value;fEndTime=seconds;
+  fPlaying=(explicit||!still())&&hostActive&&!document.hidden;fStart=performance.now();fLast=0;
+  if(!fPlaying){fRender(seconds);return}
+  fRender(0);
+  function frame(now){if(fDisposed||!hostActive||document.hidden){fSuspend();return}const t=Math.min(seconds,(now-fStart)/1000);if(now-fLast>=32||t>=seconds){fLast=now;fRender(t)}if(t<seconds)fRaf=requestAnimationFrame(frame);else{fRaf=0;fPlaying=false}}
+  fRaf=requestAnimationFrame(frame);
+}
+function fReset(explicit=false){if(fDisposed)return;fResetState();fPlay('intro',duration,'',explicit)}
+replay.onclick=()=>fReset(true);
+const fResize=()=>fFit();if(window.ResizeObserver){fRo=new ResizeObserver(fResize);fRo.observe(view)}window.addEventListener('resize',fResize,{passive:true});
+const fVis=()=>{if(document.hidden)fSuspend();else fFit()};document.addEventListener('visibilitychange',fVis);
+const fCalm=()=>{fSuspend();if(still())fClock=fEndTime;fFit()};if(mq.addEventListener)mq.addEventListener('change',fCalm);else if(mq.addListener)mq.addListener(fCalm);
+function fDispose(){if(fDisposed)return;fDisposed=true;fSuspend();if(fRo)fRo.disconnect();window.removeEventListener('resize',fResize);document.removeEventListener('visibilitychange',fVis);if(mq.removeEventListener)mq.removeEventListener('change',fCalm);else if(mq.removeListener)mq.removeListener(fCalm);canvas.remove()}
+window.GrapMail3D={revision:'2d-fallback',scene:SCENE,setHostActive:fSetHostActive,dispose:fDispose,resize:fFit,get active(){return hostActive},get contextLost(){return false},seek(t){if(fDisposed)return;fSuspend();fRender(Math.max(0,Math.min(fEndTime||duration,t)))},get actionDuration(){return fEndTime||duration},get playing(){return fPlaying},get time(){return fClock},get duration(){return duration},get meshes(){return 1},get renderer(){return {calls:fFrame,frame:fFrame}},get webgl(){return 0}};
+say(captions[SCENE-1]);fFit();fReset();
+}
+const androidWebView=/Android.*(; wv\)|Version\/\d)/i.test(navigator.userAgent||'');
 if(!window.THREE){fail();return}const T=THREE;
 try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});}catch(e){fail();return}
 let softwareGL=false;try{const gl=renderer.getContext(),dx=gl.getExtension('WEBGL_debug_renderer_info');softwareGL=/swiftshader|llvmpipe|software/i.test(dx?String(gl.getParameter(dx.UNMASKED_RENDERER_WEBGL)):'');}catch(e){}
+if(softwareGL&&androidWebView){start2DFallback();return}
 renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;renderer.shadowMap.enabled=!softwareGL;renderer.shadowMap.type=T.PCFSoftShadowMap;view.appendChild(renderer.domElement);
 world=new T.Scene();camera=new T.OrthographicCamera(-3,3,3,-3,.1,80);
 // Environment reflections are generated entirely inside Three.js. No image assets.
@@ -417,6 +701,6 @@ function dispose(){if(disposed)return;disposed=true;suspend();if(resizeObserver)
 const pagehide=e=>{if(e.persisted)suspend();else dispose()},pageshow=e=>{if(e.persisted)fit()};window.addEventListener('pagehide',pagehide);window.addEventListener('pageshow',pageshow);
 // Deterministic review hook. The native app never invokes this.
 window.GrapMail3D={revision:T.REVISION,scene:SCENE,setHostActive,dispose,resize:fit,get active(){return hostActive},get contextLost(){return contextLost},seek(t){if(disposed||contextLost)return;suspend();render(Math.max(0,Math.min(endTime||duration,t)))},get actionDuration(){return endTime||duration},get playing(){return playing},get time(){return clock},get duration(){return duration},get meshes(){let n=0;world.traverse(o=>{if(o.isMesh)n++});return n},get renderer(){return renderer.info.render},get webgl(){return renderer.capabilities.isWebGL2?2:1}};
-say(captions[SCENE-1]);try{fit();reset()}catch(e){console.error('GrapMail 3D render failed',e);dispose();fail()}
+say(captions[SCENE-1]);try{fit();reset()}catch(e){console.error('GrapMail 3D render failed',e);dispose();disposed=false;start2DFallback()}
 })();
 </script></body></html>

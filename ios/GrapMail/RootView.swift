@@ -191,6 +191,10 @@ struct RootView: View {
     // MARK: Round 8 — welcome back (state)
     /// The sign-out sheet's account, while the sheet is up.
     @State private var signOutPrompt: SignOutPrompt?
+    /// Active native "Sign in with Grapsee" session (`gns_...`).
+    @State private var activeNativeSignIn: NativeSignInItem?
+    @State private var parkedNativeSignIn: String?
+    private struct NativeSignInItem: Identifiable { let id: String }
     /// "Signed in as {address}" after a passkey picked another account (§2.3).
     @State private var welcomeBackToast: String?
     /// The server's reason when a welcome-back account turned out to be
@@ -391,6 +395,25 @@ struct RootView: View {
                 guard prompt.generation == SessionStore.generation else { return }
                 performSignOut(removeFromDevice: remove)
             })
+            .sheet(item: $activeNativeSignIn) { item in
+                NativeSignInSheet(
+                    sessionId: item.id,
+                    onUseAnotherAccount: {
+                        parkedNativeSignIn = item.id
+                        activeNativeSignIn = nil
+                        path.append(.signIn)
+                    },
+                    onCreateAccount: {
+                        parkedNativeSignIn = item.id
+                        activeNativeSignIn = nil
+                        path.append(.stepName)
+                    },
+                    onDismiss: {
+                        activeNativeSignIn = nil
+                        parkedNativeSignIn = nil
+                    }
+                )
+            }
         }
     }
 
@@ -430,8 +453,14 @@ struct RootView: View {
         // a warm app is still a session -- the reader's first request renews
         // it through the single-flight path, as it does for a notification
         // tap -- and nothing would ever retry a link parked on "expired".
-        guard let link = pendingLink, restoredSession, !renewingSession, !appLock.locked,
-              SessionStore.token != nil else { return }
+        guard let link = pendingLink, restoredSession, !renewingSession, !appLock.locked else { return }
+        if case let .nativeSignIn(sessionId) = link {
+            pendingLink = nil
+            parkedNativeSignIn = nil
+            activeNativeSignIn = NativeSignInItem(id: sessionId)
+            return
+        }
+        guard SessionStore.token != nil else { return }
         pendingLink = nil
         if path.last != .home { path = [.home] }
         switch link {
@@ -457,6 +486,9 @@ struct RootView: View {
             inlineMail = nil
             mail.clearSelection()
             mail.open(.inbox)
+        case let .nativeSignIn(sessionId):
+            parkedNativeSignIn = nil
+            activeNativeSignIn = NativeSignInItem(id: sessionId)
         }
     }
 
@@ -464,6 +496,7 @@ struct RootView: View {
     /// answer the compose shortcut gives. The link stays parked and
     /// `enterMailbox` opens it once the person has proved the account.
     private func routeSignedOutLink() {
+        if case .nativeSignIn = pendingLink { return }
         guard pendingLink != nil, restoredSession, !renewingSession,
               SessionStore.token == nil, SecuritySnapshot.requested() == nil,
               !path.contains(where: { isSignInSurface($0) }) else { return }
@@ -1169,6 +1202,10 @@ struct RootView: View {
         // who just proved the account is theirs gets the thread they tapped
         // (still behind the app lock's rule -- openPendingLink checks it).
         openPendingLink()
+        if let sid = parkedNativeSignIn {
+            parkedNativeSignIn = nil
+            activeNativeSignIn = NativeSignInItem(id: sid)
+        }
     }
 
     private func showRemainingAccount(or fallback: [Route]) {

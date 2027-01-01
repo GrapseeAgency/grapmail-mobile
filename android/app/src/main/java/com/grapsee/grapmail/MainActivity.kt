@@ -900,6 +900,11 @@ fun GrapMailNav(
             // The composer already takes a prefilled recipient (the contact
             // screen's "Write" uses the same slot); nothing else is carried.
             is com.grapsee.grapmail.logic.DeepLinks.Link.Compose -> nav.navigate(Routes.mailCompose("", "reply", link.to))
+            is com.grapsee.grapmail.logic.DeepLinks.Link.NativeSignIn -> {
+                parkedNativeSignIn = null
+                nativeSignInAccountsVersion++
+                activeNativeSignIn = link.sessionId
+            }
         }
     }
 
@@ -957,6 +962,11 @@ fun GrapMailNav(
         if (deepLink != null) {
             onDeepLinkConsumed()
             openDeepLink(deepLink)
+        }
+        parkedNativeSignIn?.let { sid ->
+            parkedNativeSignIn = null
+            nativeSignInAccountsVersion++
+            activeNativeSignIn = sid
         }
     }
 
@@ -1024,6 +1034,13 @@ fun GrapMailNav(
     // "Also remove from this device" choice (SignOutConfirmDialog). With the
     // feature off it signs out at once, as before.
     var signOutAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // Active native "Sign in with Grapsee" OAuth session (`gns_...`).
+    // When the user taps "Use another account" or "Create a GrapMail account",
+    // the session id is parked in `parkedNativeSignIn` while the sheet hides
+    // and automatically re-opens once the new account signs in.
+    var activeNativeSignIn by rememberSaveable { mutableStateOf<String?>(null) }
+    var parkedNativeSignIn by rememberSaveable { mutableStateOf<String?>(null) }
+    var nativeSignInAccountsVersion by remember { mutableStateOf(0) }
     fun requestSignOut() {
         scope.launch {
             val active = SessionStore.snapshot(nav.context.applicationContext)
@@ -1233,6 +1250,14 @@ fun GrapMailNav(
     // for whoever is holding the phone. Consumed only when actually opened.
     LaunchedEffect(deepLink, dest) {
         val link = deepLink ?: return@LaunchedEffect
+        if (link is com.grapsee.grapmail.logic.DeepLinks.Link.NativeSignIn) {
+            com.grapsee.grapmail.logic.AppLock.awaitOpen()
+            onDeepLinkConsumed()
+            parkedNativeSignIn = null
+            nativeSignInAccountsVersion++
+            activeNativeSignIn = link.sessionId
+            return@LaunchedEffect
+        }
         val ctx = nav.context.applicationContext
         val stored = SessionStore.snapshot(ctx)
         val ready = stored?.unexpired == true ||
@@ -1398,12 +1423,6 @@ fun GrapMailNav(
             // created and only on the gmSnapshot path; real launches never
             // carry the extra and keep the hardware path.
             WebView.enableSlowWholeDocumentDraw()
-            // Last presentation lever on the CI emulator: clear the window's
-            // hardware-accelerated flag BEFORE this snapshot branch composes so
-            // the WebView and Compose draw into one software window buffer
-            // rather than a GPU texture path that never reaches screencap on
-            // SwiftShader. gmSnapshot-only; real launches keep hardware accel.
-            hostActivity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
             GrapMailTheme(dynamicColor = true) {
                 OnboardingScreen(onFinish = {}, initialScene = scene - 1)
             }
@@ -2654,6 +2673,27 @@ fun GrapMailNav(
                 signOutOfMailbox(removeFromDevice = removeFromDevice, address = address, sessionId = sessionId)
             },
             onDismiss = { signOutAsk = null },
+        )
+    }
+
+    activeNativeSignIn?.let { sid ->
+        com.grapsee.grapmail.ui.screens.account.NativeSignInSheet(
+            sessionId = sid,
+            accountsVersion = nativeSignInAccountsVersion,
+            onUseAnotherAccount = {
+                parkedNativeSignIn = sid
+                activeNativeSignIn = null
+                nav.navigate(Routes.SIGN_IN)
+            },
+            onCreateAccount = {
+                parkedNativeSignIn = sid
+                activeNativeSignIn = null
+                nav.navigate(Routes.STEP_NAME)
+            },
+            onDismiss = {
+                activeNativeSignIn = null
+                parkedNativeSignIn = null
+            },
         )
     }
 }

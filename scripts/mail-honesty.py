@@ -3824,7 +3824,7 @@ _UUID_KT = 'Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-
 _UUID_SW = '"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"'
 # Every grapmail:// host either app answers; one list so a new link (the
 # widget's grapmail://inbox was the latest) cannot land on one phone only.
-_LINK_HOSTS = ("thread", "message", "scheduled", "inbox", "compose")
+_LINK_HOSTS = ("thread", "message", "scheduled", "inbox", "compose", "signin")
 pin("both apps parse the same link formats and refuse ids that are not uuids",
     _UUID_KT in code_only(KT_DEEP) and _UUID_SW in code_only(SW_DEEP)
     and all(f'"{h}" ->' in code_only(KT_DEEP) for h in _LINK_HOSTS)

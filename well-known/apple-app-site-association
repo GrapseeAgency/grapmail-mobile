@@ -7,6 +7,10 @@
           {
             "/": "/mail/thread/*",
             "comment": "A GrapMail conversation: https://grapsee.com/mail/thread/<threadId> opens the thread in the app (ios/GrapMail/DeepLinks.swift)."
+          },
+          {
+            "/": "/oauth/native/signin",
+            "comment": "Sign in with Grapsee native handoff: https://grapsee.com/oauth/native/signin?session=<id> opens the native account picker and consent sheet in GrapMail."
           }
         ]
       }

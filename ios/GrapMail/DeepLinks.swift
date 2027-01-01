@@ -52,6 +52,8 @@ enum DeepLink: Equatable {
     case inbox
     /// `recipient` is "" for a blank composer.
     case compose(recipient: String)
+    /// Native Sign in with Grapsee session (`gns_...`).
+    case nativeSignIn(sessionId: String)
 
     static let scheme = "grapmail"
 
@@ -97,6 +99,13 @@ enum DeepLink: Equatable {
         return value
     }
 
+    static func nativeSessionId(_ raw: String?) -> String? {
+        guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              value.range(of: "^gns_[A-Za-z0-9_-]{20,128}$", options: .regularExpression) != nil
+        else { return nil }
+        return value
+    }
+
     /// The path's segments without the leading "/" — `grapmail://thread/<id>`
     /// has host "thread" and segments [<id>]; a trailing slash adds nothing.
     private static func segments(_ url: URL) -> [String] {
@@ -129,6 +138,11 @@ enum DeepLink: Equatable {
                 return .compose(recipient: "")
             }
             return address(to).map { DeepLink.compose(recipient: $0) }
+        case "signin"?:
+            guard parts.isEmpty else { return nil }
+            let sid = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "session" })?.value
+            return nativeSessionId(sid).map { DeepLink.nativeSignIn(sessionId: $0) }
         default:
             // grapmail://footer and anything else in-app text happens to use
             // is not a navigation.
@@ -139,6 +153,11 @@ enum DeepLink: Equatable {
     private static func web(_ url: URL) -> DeepLink? {
         guard url.host?.lowercased() == DeepLink.webHost, url.port == nil, url.user == nil else { return nil }
         let parts = segments(url)
+        if parts.count == 3, parts[0] == "oauth", parts[1] == "native", parts[2] == "signin" {
+            let sid = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "session" })?.value
+            return nativeSessionId(sid).map { DeepLink.nativeSignIn(sessionId: $0) }
+        }
         guard parts.count == 3, parts[0] == "mail", parts[1] == "thread",
               let id = mailId(parts[2]) else { return nil }
         return .thread(id: id)

@@ -96,12 +96,15 @@
                 <data android:scheme="grapmail" android:host="scheduled" />
                 <data android:scheme="grapmail" android:host="inbox" />
                 <data android:scheme="grapmail" android:host="compose" />
+                <data android:scheme="grapmail" android:host="signin" />
                 <!-- No pathPrefix here: path attributes merge across every <data> of this
                      filter and would restrict thread/message/... too. ProviderOAuth.isCallback checks /callback. -->
                 <data android:scheme="grapmail" android:host="providers" />
             </intent-filter>
             <!--
-                The web form of a thread link: https://grapsee.com/mail/thread/<id>.
+                The web form of a thread link: https://grapsee.com/mail/thread/<id>,
+                plus the native Sign in with Grapsee App Link:
+                https://grapsee.com/oauth/native/signin?session=<id>.
                 Its own filter, https only, so autoVerify covers exactly one
                 host. Verification passes only while
                 https://grapsee.com/.well-known/assetlinks.json serves the file
@@ -120,6 +123,10 @@
                     android:scheme="https"
                     android:host="grapsee.com"
                     android:pathPrefix="/mail/thread/" />
+                <data
+                    android:scheme="https"
+                    android:host="grapsee.com"
+                    android:pathPrefix="/oauth/native/signin" />
             </intent-filter>
             <!--
                 Another app's "send email" (SENDTO) and a tapped mailto: link

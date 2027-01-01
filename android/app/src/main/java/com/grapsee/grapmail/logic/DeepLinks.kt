@@ -57,6 +57,8 @@ object DeepLinks {
         data object Inbox : Link
         /** [to] is "" for a blank composer. */
         data class Compose(val to: String) : Link
+        /** Native Sign in with Grapsee session (`gns_...`). */
+        data class NativeSignIn(val sessionId: String) : Link
     }
 
     const val SCHEME = "grapmail"
@@ -70,6 +72,11 @@ object DeepLinks {
 
     private val UUID_RE =
         Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+    private val NATIVE_SESSION_RE = Regex("^gns_[A-Za-z0-9_-]{20,128}$")
+
+    fun nativeSessionId(raw: String?): String? =
+        raw?.trim()?.takeIf { NATIVE_SESSION_RE.matches(it) }
 
     /** A deliberately plain address check: one @, no whitespace, no characters
      *  that would let a link smuggle a second recipient or a header, a dot in
@@ -122,6 +129,11 @@ object DeepLinks {
                 // person tapped a link that promised a recipient.
                 if (to.isNullOrBlank()) Link.Compose("") else address(to)?.let { Link.Compose(it) }
             }
+            "signin" -> {
+                if (segments.isNotEmpty()) return null
+                val sid = runCatching { uri.getQueryParameter("session") }.getOrNull()
+                nativeSessionId(sid)?.let { Link.NativeSignIn(it) }
+            }
             // "notification" is the data URI the notification's own explicit
             // intents carry for PendingIntent identity; it is not a link and
             // the manifest does not advertise it.
@@ -133,6 +145,10 @@ object DeepLinks {
         if (uri.host?.lowercase() != WEB_HOST) return null
         if (uri.port != -1 || uri.userInfo != null) return null
         val segments = uri.pathSegments.orEmpty()
+        if (segments.size == 3 && segments[0] == "oauth" && segments[1] == "native" && segments[2] == "signin") {
+            val sid = runCatching { uri.getQueryParameter("session") }.getOrNull()
+            return nativeSessionId(sid)?.let { Link.NativeSignIn(it) }
+        }
         if (segments.size != 3 || segments[0] != "mail" || segments[1] != "thread") return null
         return mailId(segments[2])?.let { Link.Thread(it) }
     }
