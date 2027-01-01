@@ -878,6 +878,14 @@ fun GrapMailNav(
         nav.navigate(Routes.mailThread(id, isThread, focus, more, reply)) { launchSingleTop = true }
     }
 
+    // Active native "Sign in with Grapsee" OAuth session (`gns_...`).
+    // When the user taps "Use another account" or "Create a GrapMail account",
+    // the session id is parked in `parkedNativeSignIn` while the sheet hides
+    // and automatically re-opens once the new account signs in.
+    var activeNativeSignIn by rememberSaveable { mutableStateOf<String?>(null) }
+    var parkedNativeSignIn by rememberSaveable { mutableStateOf<String?>(null) }
+    var nativeSignInAccountsVersion by remember { mutableStateOf(0) }
+
     // A validated link, opened. Callers guarantee a session exists (and, from
     // the parked path, that the app lock's door is open). Every destination is
     // a signed-in screen whose models hang off HOME (signedInViewModel), so
@@ -1034,13 +1042,6 @@ fun GrapMailNav(
     // "Also remove from this device" choice (SignOutConfirmDialog). With the
     // feature off it signs out at once, as before.
     var signOutAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
-    // Active native "Sign in with Grapsee" OAuth session (`gns_...`).
-    // When the user taps "Use another account" or "Create a GrapMail account",
-    // the session id is parked in `parkedNativeSignIn` while the sheet hides
-    // and automatically re-opens once the new account signs in.
-    var activeNativeSignIn by rememberSaveable { mutableStateOf<String?>(null) }
-    var parkedNativeSignIn by rememberSaveable { mutableStateOf<String?>(null) }
-    var nativeSignInAccountsVersion by remember { mutableStateOf(0) }
     fun requestSignOut() {
         scope.launch {
             val active = SessionStore.snapshot(nav.context.applicationContext)
