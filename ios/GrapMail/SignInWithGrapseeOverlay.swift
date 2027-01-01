@@ -288,7 +288,7 @@ private struct AccountRow: View {
         let display = account.name.isEmpty ? account.address : account.name
         Button(action: action) {
             HStack(spacing: 12) {
-                GMAvatarView(address: account.address, displayName: account.name, size: 40)
+                GMAvatarView(name: account.name, address: account.address, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(display)
                         .gmFont(14, .medium)
@@ -328,7 +328,7 @@ private struct SelectedAccountChip: View {
     var body: some View {
         let display = account.name.isEmpty ? account.address : account.name
         HStack(spacing: 10) {
-            GMAvatarView(address: account.address, displayName: account.name, size: 32)
+            GMAvatarView(name: account.name, address: account.address, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text(display)
                     .gmFont(13, .medium)
